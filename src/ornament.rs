@@ -104,6 +104,9 @@ pub fn apply(song: &Song, ch: u8, style: Style, tonic: u8) -> Song {
     let mut mine: Vec<(f64, u8, SongEv)> = Vec::new();
     for (j, (t, k, vel)) in segs.iter().enumerate() {
         let vel = *vel;
+        if *k == 0 {
+            continue; // the chanter shut for a moment (a pop)
+        }
         let end = ends[j].max(*t + 0.004);
         mine.push((*t, 1, SongEv { t: *t, ch, st: 0x90, d1: *k, d2: vel }));
         mine.push((end, 0, SongEv { t: end, ch, st: 0x80, d1: *k, d2: 0 }));
@@ -206,6 +209,32 @@ fn irish(kind: Kind, beat: f64, _s: f64, d: f64, k: u8, tonic: u8, repeated: boo
         Kind::Other | Kind::Mazurka | Kind::Swung => d >= beat * 1.4,
     };
     let short = kind == Kind::Reel && d >= beat * 0.9 && d < beat * 1.4;
+    // a crotchet in a mazurka, waltz or hornpipe: a piper never just sits on it — a short roll,
+    // a cut, a strike from below, or the chanter popped shut on the knee before a cut, in turn
+    let crotchet = matches!(kind, Kind::Mazurka | Kind::Other | Kind::Swung) && d >= beat * 0.9 && d < beat * 1.4;
+    if crotchet {
+        let mut o = none();
+        if k == tonic {
+            let step = (d * 0.14).min(0.06);
+            o.on.push((k, 0.0));
+            for (i, gk) in [tonic + 5, tonic + 4, tonic + 2].iter().enumerate() {
+                let at = step * (i as f64 + 1.0);
+                o.on.push((*gk, at));
+                o.on.push((k, at + g * 0.8));
+            }
+            return o;
+        }
+        match h % 5 {
+            0 | 1 if !bottom => o.on = vec![(cut, 0.0), (k, g), (tap, d * 0.5), (k, d * 0.5 + g)],
+            2 => o.on = vec![(cut, 0.0), (k, g)],
+            3 if !bottom => o.on = vec![(k, 0.0), (tap, d * 0.4), (k, d * 0.4 + g)],
+            _ => {
+                o.pre = vec![(0, 0.045)];
+                o.on = vec![(cut, 0.0), (k, g)];
+            }
+        }
+        return o;
+    }
     let mut o = none();
     if (long || short) && bottom && k == tonic {
         // cran: D, then cuts by the G, F♯ and E fingers between repeats of D
