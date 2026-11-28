@@ -172,6 +172,9 @@ pub struct Settings {
     pub uil_regs_rec: bool,
     /// a sound from your banks used as a pipe's chanter (pipe index, bank, program)
     pub pipe_sounds: Vec<(usize, i32, i32)>,
+    /// 1 = pipe_sounds cleaned of the picks 0.36–0.38 recorded by mistake (a sound still loading)
+    #[serde(default)]
+    pub pipe_sounds_v: u8,
     pub drone_level: f32,
     pub shruti_pat: usize,
     pub shruti_low: bool,
@@ -318,6 +321,7 @@ impl Default for Settings {
             gpipe_rec: true,
             uil_regs_rec: true,
             pipe_sounds: Vec::new(),
+            pipe_sounds_v: 1,
             drone_level: 0.6,
             shruti_pat: 0,
             shruti_low: true,

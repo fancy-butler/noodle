@@ -231,6 +231,10 @@ pub struct App {
     orn_marks: Vec<(f64, u8, crate::ornament::Mark)>,
     /// the ornaments how-to window
     orn_help: bool,
+    /// width of the header's right-hand cluster, last frame
+    hdr_right_w: f32,
+    /// each module card's width, last frame (fx, wind, looper, drums, arp, drone)
+    card_w: [f32; 6],
     /// the chanter sound last put on the pipes (to tell your own pick from ours)
     chanter_set: Option<(i32, i32)>,
     reg_mouse: Option<(usize, usize)>,
@@ -530,6 +534,12 @@ impl App {
         let music_font = setup_fonts(&cc.egui_ctx);
         setup_style(&cc.egui_ctx);
         let mut s = Settings::load();
+        if s.pipe_sounds_v < 1 {
+            // 0.36–0.38 could save the sound that was up before a recorded chanter loaded as if you'd
+            // picked it, which kept the pipes off their recording: start these picks over
+            s.pipe_sounds.clear();
+            s.pipe_sounds_v = 1;
+        }
         s.drone_mode = 0; // performance modes never come back on by themselves
         s.pipe_cont = false;
         if let Ok(f) = std::env::var("NOODLE_FING") {
@@ -638,6 +648,8 @@ impl App {
             orn_mine: 0,
             orn_marks: Vec::new(),
             orn_help: false,
+            hdr_right_w: 600.0,
+            card_w: [280.0, 200.0, 210.0, 580.0, 210.0, 330.0],
             chanter_set: None,
             reg_mouse: None,
             reg_mouse_row: None,
@@ -1791,8 +1803,30 @@ impl App {
     }
 
     fn header(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("NOODLE").size(24.0).strong().color(LIVE));
+            // the version, and the update when there is one: right by the name, never off the edge
+            match self.updater.get() {
+                crate::update::State::Available(r) => {
+                    if ui.add(egui::Button::new(RichText::new(format!("⬆ Update to {}", r.version)).strong().color(Color32::BLACK)).fill(GOOD)).on_hover_text("A new Noodle is out: see what's new and update").clicked() {
+                        self.update_open = true;
+                    }
+                }
+                crate::update::State::Done(v) => {
+                    if ui.add(egui::Button::new(RichText::new(format!("↻ Restart into {v}")).strong().color(Color32::BLACK)).fill(GOOD)).clicked() {
+                        crate::update::restart();
+                    }
+                }
+                crate::update::State::Installing(_) => {
+                    ui.add(egui::Spinner::new());
+                }
+                _ => {
+                    if ui.add(egui::Button::new(RichText::new(format!("v{}", crate::VERSION)).size(11.0).color(text_dim())).frame(false)).on_hover_text("Check for a newer Noodle").clicked() {
+                        self.updater.check(ui.ctx().clone());
+                        self.update_open = true;
+                    }
+                }
+            }
             ui.add_space(8.0);
             // the three ways to use Noodle, up front
             let cur_mode = if self.acc_mode { 1 } else if self.game_mode { 2 } else if self.oc_mode { 3 } else { 0 };
@@ -1928,7 +1962,7 @@ impl App {
                 }
             }
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let mut tr = self.p.transpose.load(Relaxed);
             ui.label(RichText::new("Transpose").color(text_dim()));
             if ui.small_button("−8va").clicked() {
@@ -2021,7 +2055,15 @@ impl App {
             if let Some(p) = pick {
                 self.load_sf(p);
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            // the right-hand cluster: right-aligned when it fits, on its own line below when the
+            // window is too narrow (it was cut off before). Its width is measured the frame before.
+            let w = self.hdr_right_w.max(120.0);
+            let avail = ui.available_width();
+            if avail > w + 8.0 {
+                ui.add_space(avail - w - 8.0);
+            }
+            let h = ui.spacing().interact_size.y;
+            ui.allocate_ui_with_layout(Vec2::new(w, h), egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.menu_button("▦ Panels", |ui| {
                     ui.checkbox(&mut self.s.show_loop, "Looper");
                     ui.checkbox(&mut self.s.show_drums, "Drums");
@@ -2049,23 +2091,6 @@ impl App {
                 });
                 if ui.button("?").on_hover_text("Keys & shortcuts (F1)").clicked() {
                     self.show_help = !self.show_help;
-                }
-                match self.updater.get() {
-                    crate::update::State::Available(r) => {
-                        if ui.add(egui::Button::new(RichText::new(format!("⬆ Noodle {}", r.version)).strong().color(Color32::BLACK)).fill(GOOD)).on_hover_text("A new Noodle is out: click to see what's new and update").clicked() {
-                            self.update_open = true;
-                        }
-                    }
-                    crate::update::State::Done(v) => {
-                        if ui.add(egui::Button::new(RichText::new(format!("↻ Restart into {v}")).strong().color(Color32::BLACK)).fill(GOOD)).clicked() {
-                            crate::update::restart();
-                        }
-                    }
-                    crate::update::State::Installing(m) => {
-                        ui.add(egui::Spinner::new());
-                        ui.label(RichText::new(m).size(11.5));
-                    }
-                    _ => {}
                 }
                 let (icon, tip) = match self.s.theme {
                     1 => ("☀", "Light mode — click for follow-system"),
@@ -2175,36 +2200,62 @@ impl App {
                         *b = self.s.midi_off.clone();
                     }
                 }
+                let used = ui.min_rect().width();
+                if (used - self.hdr_right_w).abs() > 1.0 {
+                    self.hdr_right_w = used;
+                    ui.ctx().request_repaint();
+                }
             });
         });
     }
 
     // ---------- module cards ----------
     fn modules(&mut self, ui: &mut egui::Ui) {
-        egui::ScrollArea::horizontal().auto_shrink([false, true]).show(ui, |ui| {
+        // the cards in order; each row takes as many as fit the window (widths from the last
+        // frame), so a narrow window gets a second row instead of cards running off the edge
+        let mut ids: Vec<u8> = vec![0];
+        if self.wind_active {
+            ids.push(1);
+        }
+        for (on, id) in [(self.s.show_loop, 2u8), (self.s.show_drums, 3), (self.s.show_arp, 4), (self.s.show_drone, 5)] {
+            if on {
+                ids.push(id);
+            }
+        }
+        let gap = ui.spacing().item_spacing.x;
+        let avail = ui.available_width();
+        let mut rows: Vec<Vec<u8>> = vec![Vec::new()];
+        let mut x = 0.0;
+        for id in ids {
+            let w = self.card_w[id as usize].max(120.0);
+            if x > 0.0 && x + w > avail {
+                rows.push(Vec::new());
+                x = 0.0;
+            }
+            rows.last_mut().unwrap().push(id);
+            x += w + gap;
+        }
+        for row in rows {
             ui.horizontal_top(|ui| {
-                if self.s.layout == 1 {
-                    self.minilab_card(ui);
-                } else {
-                    self.fx_card(ui);
-                }
-                if self.wind_active {
-                    self.wind_card(ui);
-                }
-                if self.s.show_loop {
-                    self.loop_card(ui);
-                }
-                if self.s.show_drums {
-                    self.drum_card(ui);
-                }
-                if self.s.show_arp {
-                    self.arp_card(ui);
-                }
-                if self.s.show_drone {
-                    self.drone_card(ui);
+                for id in row {
+                    let x0 = ui.cursor().min.x;
+                    match id {
+                        0 if self.s.layout == 1 => self.minilab_card(ui),
+                        0 => self.fx_card(ui),
+                        1 => self.wind_card(ui),
+                        2 => self.loop_card(ui),
+                        3 => self.drum_card(ui),
+                        4 => self.arp_card(ui),
+                        _ => self.drone_card(ui),
+                    }
+                    let w = ui.cursor().min.x - x0 - gap;
+                    if w > 10.0 && (w - self.card_w[id as usize]).abs() > 1.0 {
+                        self.card_w[id as usize] = w;
+                        ui.ctx().request_repaint();
+                    }
                 }
             });
-        });
+        }
     }
 
     fn fx_card(&mut self, ui: &mut egui::Ui) {
@@ -5146,6 +5197,7 @@ impl App {
     fn rec_wanted(&self, pipe: usize) -> bool {
         match pipe {
             0 => self.s.ghb_rec,
+            1 => self.s.ssp_rec,
             3 => self.s.uil_rec,
             9 | 10 => self.s.gpipe_rec,
             _ => false,
@@ -5154,6 +5206,7 @@ impl App {
     fn set_rec_wanted(&mut self, pipe: usize, on: bool) {
         match pipe {
             0 => self.s.ghb_rec = on,
+            1 => self.s.ssp_rec = on,
             3 => self.s.uil_rec = on,
             9 | 10 => self.s.gpipe_rec = on,
             _ => {}
@@ -5206,7 +5259,9 @@ impl App {
         } else if let Some(prev) = self.rec_prev_main.take() {
             self.set_preset(false, prev);
         }
-        self.chanter_set = if on { bp } else { None };
+        // only once it has actually become the sound: until then (still loading, just downloaded)
+        // a different main is not you picking another sound
+        self.chanter_set = if on && bp.is_some() && Some(self.s.main) == bp { bp } else { None };
         self.p.pipe_rec.store(bp.is_some() && Some(self.s.main) == bp, Relaxed);
     }
 
@@ -6718,7 +6773,11 @@ impl eframe::App for App {
         }
         if !self.s.hide_modules && !self.game_mode && !self.oc_mode {
             egui::TopBottomPanel::top("modules").frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(10, 8))).show(ctx, |ui| {
-                self.modules(ui);
+                // never more than ~40% of the window: past that the cards scroll and the staff stays
+                let maxh = (ctx.content_rect().height() * 0.4).max(200.0);
+                egui::ScrollArea::vertical().max_height(maxh).min_scrolled_height(maxh).auto_shrink([false, true]).show(ui, |ui| {
+                    self.modules(ui);
+                });
             });
         }
         egui::TopBottomPanel::bottom("kbbar").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 10, right: 10, top: 5, bottom: 0 })).show(ctx, |ui| {
