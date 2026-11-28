@@ -1210,7 +1210,8 @@ fn tune_demo(out: &str, events: &str) {
         }
     }
     p.drone_on.store(true, Relaxed);
-    p.pipe_mode.store(true, Relaxed);
+    // a whistle or flute plays as itself (velocity, expression), not through the bagpipe chanter
+    p.pipe_mode.store(std::env::var("NOODLE_DEMO_WIND").is_err(), Relaxed);
     let mut wav = hound::WavWriter::create(out, hound::WavSpec { channels: 2, sample_rate: sr, bits_per_sample: 16, sample_format: hound::SampleFormat::Int }).unwrap();
     let block = 64;
     let (mut l, mut r) = (vec![0.0f32; block], vec![0.0f32; block]);
@@ -1237,12 +1238,16 @@ fn tune_demo(out: &str, events: &str) {
                 n.key = (n.key as i32 + tr).clamp(0, 127) as u8;
             }
         }
+        // NOODLE_DEMO_FEEL=0 plays it exactly as written; NOODLE_DEMO_WIND: a wind instrument (not pipes)
+        let wind = std::env::var("NOODLE_DEMO_WIND").is_ok();
+        let song = if std::env::var("NOODLE_DEMO_FEEL").as_deref() != Ok("0") { ornament::feel(&song, 0, wind, 11) } else { song };
         let song = match style { Some(st) => ornament::apply(&song, 0, st, tonic), None => song };
         let lead = 2.0;
         let mut lines = Vec::new();
         for e in song.evs.iter().filter(|e| e.ch == 0) {
             match e.st {
-                0x90 if e.d2 > 0 => lines.push(format!("{:.4} on {}", e.t + lead, e.d1)),
+                0x90 if e.d2 > 0 => lines.push(format!("{:.4} on {} {}", e.t + lead, e.d1, e.d2)),
+                0xB0 if e.d1 == 11 => lines.push(format!("{:.4} expr {}", e.t + lead, e.d2)),
                 _ => {}
             }
         }
@@ -1275,7 +1280,8 @@ fn tune_demo(out: &str, events: &str) {
         match w.first().map(|s| s.as_str()) {
             Some("on") => {
                 let k: u8 = w[1].parse().unwrap();
-                tx.send(Cmd::Midi([0x90, k, 100])).unwrap();
+                let v: u8 = w.get(2).and_then(|x| x.parse().ok()).unwrap_or(100);
+                tx.send(Cmd::Midi([0x90, k, v])).unwrap();
                 if let Some(pk) = cur {
                     if pk != k {
                         tx.send(Cmd::Midi([0x80, pk, 0])).unwrap();

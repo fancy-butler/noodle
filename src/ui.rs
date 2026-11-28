@@ -3705,6 +3705,7 @@ impl App {
                 }
 
                 // the melody plays on your instrument, or on the tune's own
+                ui.checkbox(&mut self.s.tune_feel, "Feel").on_hover_text("Play the melody like a person: a reel's swing, a jig's lilt, a little push and pull through each phrase, and — on whistles, flutes and other winds — accents, swells and breaths. Off: exactly as written.");
                 ui.label(RichText::new("Melody on").color(text_dim()));
                 let mine = self.s.tune_mine;
                 if ui.selectable_label(mine, format!("your sound ({})", self.preset_name(self.s.main))).on_hover_text("The tune's melody plays on the instrument you're on").clicked() {
@@ -4882,31 +4883,52 @@ impl App {
         }
     }
 
-    /// A tune's melody on the pipes gets ornamented (in the sound only; the score stays plain).
+    /// A tune's melody on your sound gets a player's feel (lilt, push and pull, accents, breaths)
+    /// and, on pipes, whistles and flutes, their ornaments — in the sound only; the score stays plain.
     fn sync_ornaments(&mut self, mine: u16) {
         let Some(song) = self.song.clone() else {
             self.orn_sent.clear();
             return;
         };
-        let style = if self.s.pipe_orn && self.s.drone_mode == 1 && mine != 0 { Self::orn_style(self.s.pipe_idx) } else { None };
-        let tonic = self.p.pipe_tonic.load(Relaxed);
-        let key = format!("{:p}|{:?}|{}|{}", Arc::as_ptr(&song), style, tonic, mine);
+        let ch = mine.trailing_zeros() as u8;
+        let on_pipes = self.s.drone_mode == 1 && Self::orn_style(self.s.pipe_idx).is_some();
+        let name = self.preset_name(self.s.main).to_lowercase();
+        let winds = !on_pipes && (name.contains("whistle") || (name.contains("flute") && !name.contains("pan")));
+        let style = if mine == 0 {
+            None
+        } else if on_pipes {
+            if self.s.pipe_orn { Self::orn_style(self.s.pipe_idx) } else { None }
+        } else if winds && self.s.pipe_orn {
+            Some(crate::ornament::Style::Irish)
+        } else {
+            None
+        };
+        let feel = mine != 0 && self.s.tune_feel;
+        let tonic = if on_pipes {
+            self.p.pipe_tonic.load(Relaxed)
+        } else {
+            // a whistle or flute in D: the D at or below the tune's lowest note
+            let lo = song.notes.iter().filter(|n| n.ch == ch).map(|n| n.key).min().unwrap_or(62);
+            lo - ((lo as i32 + 12 - 2) % 12) as u8
+        };
+        let key = format!("{:p}|{:?}|{}|{}|{}|{}", Arc::as_ptr(&song), style, tonic, mine, feel, on_pipes);
         if key == self.orn_sent {
             return;
         }
-        let was_ornamented = self.orn_sent.contains("Some(");
+        let was = self.orn_sent.contains("|true|") || self.orn_sent.contains("Some(");
         self.orn_sent = key;
-        match style {
-            Some(st) => {
-                let ch = mine.trailing_zeros() as u8;
-                let o = crate::ornament::apply(&song, ch, st, tonic);
-                let _ = self.tx.send(Cmd::SongSwap(Arc::new(o)));
-            }
-            None if was_ornamented => {
+        if style.is_none() && !feel {
+            if was {
                 let _ = self.tx.send(Cmd::SongSwap(song));
             }
-            None => {}
+            return;
         }
+        let seed = song.name.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
+        let mut s = if feel { crate::ornament::feel(&song, ch, !on_pipes, seed) } else { (*song).clone() };
+        if let Some(st) = style {
+            s = crate::ornament::apply(&s, ch, st, tonic);
+        }
+        let _ = self.tx.send(Cmd::SongSwap(Arc::new(s)));
     }
 
     /// Hold (or let go of) the sample set's own drone notes; re-strike when the sound changes.

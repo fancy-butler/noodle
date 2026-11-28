@@ -149,6 +149,8 @@ pub struct Settings {
     pub oc_bank: bool,
     /// tunes played on the pipes get the pipes' ornaments (Irish on uilleann, Highland on Scottish pipes)
     pub pipe_orn: bool,
+    /// a tune's melody on your sound gets a player's feel: lilt, push and pull, accents, breaths
+    pub tune_feel: bool,
     /// Highland pipes use the recorded chanter when it's downloaded
     pub ghb_rec: bool,
     /// uilleann pipes use the recorded chanter when it's downloaded
@@ -295,6 +297,7 @@ impl Default for Settings {
             tune_mine: true,
             oc_bank: false,
             pipe_orn: true,
+            tune_feel: true,
             ghb_rec: true,
             uil_rec: true,
             uil_drones_rec: true,

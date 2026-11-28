@@ -62,7 +62,7 @@ pub fn apply(song: &Song, ch: u8, style: Style, tonic: u8) -> Song {
         x < beat * 0.08 || beat - x < beat * 0.08
     };
     // every change of the chanter: (time, key, owner note's end)
-    let mut segs: Vec<(f64, u8, f64)> = Vec::new();
+    let mut segs: Vec<(f64, u8, f64, u8)> = Vec::new();
     for i in 0..m.len() {
         let (s, e, k, _) = m[i];
         let d = e - s;
@@ -79,27 +79,27 @@ pub fn apply(song: &Song, ch: u8, style: Style, tonic: u8) -> Song {
         if !orn.pre.is_empty() && legato_from_prev && prev.map(|p| (p.1 - p.0) * 0.5 >= pre_total).unwrap_or(false) {
             let mut t = s - pre_total;
             for (g, len) in &orn.pre {
-                segs.push((t, *g, e));
+                segs.push((t, *g, e, m[i].3));
                 t += len;
             }
         }
         if orn.on.is_empty() {
-            segs.push((s, k, e));
+            segs.push((s, k, e, m[i].3));
         } else {
             for (g, at) in &orn.on {
-                segs.push((s + at.min(d * 0.9), *g, e));
+                segs.push((s + at.min(d * 0.9), *g, e, m[i].3));
             }
         }
     }
     segs.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
     // each change sounds until the next one, or until its note ends (a gap = the chanter closed)
     let ends: Vec<f64> = (0..segs.len()).map(|j| match segs.get(j + 1) { Some(n) => n.0.min(segs[j].2).max(segs[j].0 + 0.004), None => segs[j].2 }).collect();
-    let segs: Vec<(f64, u8)> = segs.into_iter().map(|x| (x.0, x.1)).collect();
+    let segs: Vec<(f64, u8, u8)> = segs.into_iter().map(|x| (x.0, x.1, x.3.max(1))).collect();
     // rebuild that channel's events: each segment is a note; the next one starts before this one stops
     let mut evs: Vec<SongEv> = song.evs.iter().filter(|e| !(e.ch == ch && (e.st == 0x90 || e.st == 0x80))).copied().collect();
-    let vel = m.iter().map(|x| x.3).max().unwrap_or(100).max(1);
     let mut mine: Vec<(f64, u8, SongEv)> = Vec::new();
-    for (j, (t, k)) in segs.iter().enumerate() {
+    for (j, (t, k, vel)) in segs.iter().enumerate() {
+        let vel = *vel;
         let end = ends[j].max(*t + 0.004);
         mine.push((*t, 1, SongEv { t: *t, ch, st: 0x90, d1: *k, d2: vel }));
         mine.push((end, 0, SongEv { t: end, ch, st: 0x80, d1: *k, d2: 0 }));
@@ -345,5 +345,172 @@ mod tests {
         let ons: Vec<u8> = o.evs.iter().filter(|x| x.st == 0x90).map(|x| x.d1).collect();
         assert!(ons.contains(&79), "High G gracenotes: {ons:?}");
         assert!(ons.iter().filter(|k| **k == 79).count() >= 3);
+    }
+}
+
+/// Make a tune breathe: the lilt of its kind (a reel's long-short eighths, a jig's
+/// long-short-medium), a little push and pull through each phrase (airs most), onsets that
+/// aren't machine-exact, and — for wind instruments that can do it — accents on the beats,
+/// a swell through long notes and a breath at the ends of phrases. Pipes keep a steady tone
+/// (their bag does), so they only get the timing.
+/// All channels are moved with the same clock so a backing stays with the melody; each phrase
+/// ends where it began, so the score's cursor never drifts more than a fraction of a bar.
+pub fn feel(song: &Song, ch: u8, wind: bool, seed: u32) -> Song {
+    let mut m: Vec<(f64, f64, u8, u8)> = song.notes.iter().filter(|n| n.ch == ch).map(|n| (n.start, n.end, n.key, n.vel)).collect();
+    m.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+    let mut out = song.clone();
+    if m.len() < 4 {
+        return out;
+    }
+    let (kind, beat) = shape(song, &m);
+    let bars: Vec<f64> = if song.bars.len() >= 2 {
+        song.bars.clone()
+    } else {
+        let bl = beat * if matches!(kind, Kind::Jig) { 2.0 } else { 4.0 };
+        (0..((song.dur / bl) as usize + 2)).map(|i| i as f64 * bl).collect()
+    };
+    let bar_len = |i: usize| -> f64 { if i + 1 < bars.len() { bars[i + 1] - bars[i] } else { bars[i] - bars[i.saturating_sub(1)] } };
+    // tempo push and pull: bars of a 4-bar phrase; the phrase as a whole keeps its length
+    let rub: &[f64] = match kind {
+        Kind::Air => &[0.97, 0.96, 0.98, 1.09],
+        Kind::Other => &[0.99, 0.985, 0.99, 1.035],
+        _ => &[1.0, 0.995, 1.0, 1.005],
+    };
+    let mut starts: Vec<f64> = Vec::with_capacity(bars.len());
+    let mut acc = bars[0];
+    for i in 0..bars.len() {
+        starts.push(acc);
+        let wob = 1.0 + (hash(seed.wrapping_add(i as u32), 7) % 1000) as f64 / 1000.0 * 0.02 - 0.01;
+        acc += bar_len(i) * rub[i % 4] * if kind == Kind::Air { wob } else { 1.0 };
+    }
+    let swing = |u: f64| -> f64 {
+        match kind {
+            // a reel's pairs of eighths: the first a little long
+            Kind::Reel => if u < 0.5 { u * (0.56 / 0.5) } else { 0.56 + (u - 0.5) * (0.44 / 0.5) },
+            // a jig's three eighths: long, short, medium
+            Kind::Jig | Kind::SlipJig => {
+                let (a, b) = (0.36, 0.66);
+                if u < 1.0 / 3.0 { u * 3.0 * a } else if u < 2.0 / 3.0 { a + (u - 1.0 / 3.0) * 3.0 * (b - a) } else { b + (u - 2.0 / 3.0) * 3.0 * (1.0 - b) }
+            }
+            _ => u,
+        }
+    };
+    let warp = |t: f64| -> f64 {
+        if t < bars[0] {
+            return t;
+        }
+        let bi = bars.iter().rposition(|b| *b <= t + 1e-6).unwrap_or(0);
+        let bl = bar_len(bi);
+        let x = t - bars[bi];
+        let bi_beat = (x / beat).floor();
+        let u = ((x - bi_beat * beat) / beat).clamp(0.0, 1.0);
+        let x2 = bi_beat * beat + swing(u) * beat;
+        let k = if bl > 0.0 { (starts.get(bi + 1).copied().unwrap_or(starts[bi] + bl) - starts[bi]) / bl } else { 1.0 };
+        starts[bi] + x2 * k
+    };
+    // melody onsets: a few ms early or late, never twice the same
+    let jitter = |i: usize, k: u8| -> f64 { ((hash(seed ^ (i as u32).wrapping_mul(97), k) % 2001) as f64 / 1000.0 - 1.0) * if kind == Kind::Air { 0.014 } else { 0.007 } };
+    let phrase_end = |t: f64| -> bool {
+        // the last note before a 2-bar (airs) or 4-bar line ends
+        let span = if kind == Kind::Air { 2 } else { 4 };
+        let bi = bars.iter().rposition(|b| *b <= t + 1e-6).unwrap_or(0);
+        (bi + 1) % span == 0
+    };
+    let mut evs: Vec<SongEv> = song.evs.iter().filter(|e| !(e.ch == ch && (e.st == 0x90 || e.st == 0x80))).map(|e| SongEv { t: warp(e.t), ..*e }).collect();
+    let mut mine: Vec<(f64, u8, SongEv)> = Vec::new();
+    let mut fin: Vec<(f64, u8, f64, f64, u8)> = Vec::new(); // (old start, key) → new start, end, vel
+    for (i, n) in m.iter().enumerate() {
+        let s = warp(n.0) + jitter(i, n.2);
+        let mut e = warp(n.1);
+        let next = m.get(i + 1).map(|x| warp(x.0) + jitter(i + 1, x.2));
+        if let Some(nx) = next {
+            if e > nx - 0.002 || nx - e < 0.03 {
+                e = nx; // legato stays legato after the jitter
+            }
+            // a breath at the end of a line (winds), taken from the long note before it
+            if wind && phrase_end(n.0) && !phrase_end(m[i + 1].0) && e - s > 0.3 {
+                e = (nx - 0.12).max(s + 0.15);
+            }
+        }
+        let on_beat = {
+            let bi = bars.iter().rposition(|b| *b <= n.0 + 1e-6).unwrap_or(0);
+            let x = (n.0 - bars[bi]).rem_euclid(beat);
+            x < beat * 0.08 || beat - x < beat * 0.08
+        };
+        let downbeat = bars.iter().any(|b| (b - n.0).abs() < 0.01);
+        let vel = if wind {
+            let base = n.3 as i32;
+            let acc = if downbeat { 14 } else if on_beat { 8 } else { -6 };
+            let rnd = (hash(seed.wrapping_add(31), i as u8) % 13) as i32 - 6;
+            (base + acc + rnd).clamp(30, 127) as u8
+        } else {
+            n.3
+        };
+        fin.push((n.0, n.2, s, e.max(s + 0.01), vel));
+        mine.push((s, 1, SongEv { t: s, ch, st: 0x90, d1: n.2, d2: vel }));
+        mine.push((e.max(s + 0.01), 0, SongEv { t: e.max(s + 0.01), ch, st: 0x80, d1: n.2, d2: 0 }));
+        // a swell through long notes (winds): in softer, grow, ease off before the next
+        if wind && e - s > 0.45 {
+            let steps = 8;
+            for j in 0..=steps {
+                let f = j as f64 / steps as f64;
+                let v = 96.0 + 31.0 * (std::f64::consts::PI * f).sin().powf(0.8);
+                let t = s + f * (e - s) * 0.95;
+                mine.push((t, 2, SongEv { t, ch, st: 0xB0, d1: 11, d2: v.round() as u8 }));
+            }
+        } else if wind {
+            mine.push((s, 2, SongEv { t: s, ch, st: 0xB0, d1: 11, d2: 118 }));
+        }
+    }
+    mine.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap().then(b.1.cmp(&a.1)));
+    evs.extend(mine.into_iter().map(|x| x.2));
+    evs.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap());
+    // the melody's notes move too (the ornaments read them); the score keeps the original song
+    for n in out.notes.iter_mut() {
+        if n.ch == ch {
+            if let Some(f) = fin.iter().find(|f| (f.0 - n.start).abs() < 1e-6 && f.1 == n.key) {
+                n.start = f.2;
+                n.end = f.3;
+                n.vel = f.4;
+                continue;
+            }
+        }
+        let (s, e) = (warp(n.start), warp(n.end));
+        n.start = s;
+        n.end = e;
+    }
+    out.evs = evs;
+    out.bars = bars.iter().map(|b| warp(*b)).collect();
+    out.dur = warp(song.dur).max(song.dur * 0.98);
+    out
+}
+
+#[cfg(test)]
+mod feel_tests {
+    use super::*;
+    use crate::song::SongNote;
+
+    #[test]
+    fn reel_swings_and_phrases_keep_their_length() {
+        let e = 0.15;
+        let mut notes = Vec::new();
+        let mut evs = Vec::new();
+        for i in 0..64 {
+            let t = i as f64 * e;
+            notes.push(SongNote { start: t, end: t + e, key: 74 + (i % 5) as u8, vel: 90, ch: 0 });
+            evs.push(SongEv { t, ch: 0, st: 0x90, d1: 74 + (i % 5) as u8, d2: 90 });
+            evs.push(SongEv { t: t + e, ch: 0, st: 0x80, d1: 74 + (i % 5) as u8, d2: 0 });
+        }
+        let bars: Vec<f64> = (0..9).map(|i| i as f64 * 8.0 * e).collect();
+        let s = Song { name: "r".into(), notes, evs, dur: 64.0 * e, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm: 200.0, bars };
+        let o = feel(&s, 0, true, 1);
+        let ons: Vec<f64> = o.evs.iter().filter(|x| x.st == 0x90).map(|x| x.t).collect();
+        // first eighth of a pair longer than the second
+        let a = ons[1] - ons[0];
+        let b = ons[2] - ons[1];
+        assert!(a > b, "{a} {b}");
+        // 4 bars later we're back where the score is (within a few ms)
+        assert!((o.bars[4] - s.bars[4]).abs() < 0.02, "{} {}", o.bars[4], s.bars[4]);
+        assert!(o.evs.iter().any(|x| x.st == 0xB0 || x.d2 != 90));
     }
 }

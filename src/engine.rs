@@ -2427,6 +2427,10 @@ impl Engine {
             let mine = song.own_sound || bit(self.p.song_mine.load(Relaxed), e.ch as usize);
             if mine && e.ch != 9 && (is_note || e.st == 0xC0 || e.st == 0xB0) {
                 // scales and drills, and a tune's melody: play on the sound the player has picked
+                if e.st == 0xB0 && e.d1 == 11 && !song.own_sound && !self.p.pipe_mode.load(Relaxed) {
+                    // the tune's phrasing (a swell through a long note) on your sound
+                    self.msg(MAIN_CH, 0xB0, 11, e.d2 as i32);
+                }
                 if is_note && !is_user {
                     let on = e.st == 0x90 && e.d2 > 0;
                     let k = e.d1 as usize & 127;
