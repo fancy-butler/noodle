@@ -20,6 +20,8 @@ mod game_screen;
 mod acc_screen;
 #[path = "oc_screen.rs"]
 mod oc_screen;
+#[path = "orn_help.rs"]
+mod orn_help;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -225,6 +227,12 @@ pub struct App {
     /// what the engine's copy of the song was last ornamented for
     orn_sent: String,
     orn_mine: u16,
+    /// the ornaments the staff shows: (plain melody note start, its key, the ornament)
+    orn_marks: Vec<(f64, u8, crate::ornament::Mark)>,
+    /// the ornaments how-to window
+    orn_help: bool,
+    /// the chanter sound last put on the pipes (to tell your own pick from ours)
+    chanter_set: Option<(i32, i32)>,
     reg_mouse: Option<(usize, usize)>,
     reg_mouse_row: Option<usize>,
     /// semitones the song is moved from its written key
@@ -628,6 +636,9 @@ impl App {
             rescanned_for: None,
             orn_sent: String::new(),
             orn_mine: 0,
+            orn_marks: Vec::new(),
+            orn_help: false,
+            chanter_set: None,
             reg_mouse: None,
             reg_mouse_row: None,
             song_key: 0,
@@ -722,7 +733,7 @@ impl App {
         let (chart, mask, name) = if from_song {
             let Some(song) = self.song.clone() else { return };
             if self.song_user == 0 {
-                self.song_err = Some("Pick the part you play first (You play: …)".into());
+                self.song_err = Some("Pick the part you play first (Play along — mute: …)".into());
                 return;
             }
             let name = format!("{} · song", song.name);
@@ -3706,30 +3717,59 @@ impl App {
 
                 // the melody plays on your instrument, or on the tune's own
                 ui.checkbox(&mut self.s.tune_feel, "Feel").on_hover_text("Play the melody like a person: a reel's swing, a jig's lilt, a little push and pull through each phrase, and — on whistles, flutes and other winds — accents, swells and breaths. Off: exactly as written.");
+                ui.label(RichText::new("Ornaments").color(text_dim()));
+                let orn_names = ["Auto", "Irish", "Highland", "Off"];
+                egui::ComboBox::from_id_salt("tune_orn")
+                    .selected_text(orn_names[(self.s.tune_orn as usize).min(3)])
+                    .width(78.0)
+                    .show_ui(ui, |ui| {
+                        for (i, (n, tip)) in [
+                            ("Auto", "Irish on uilleann pipes, whistles and flutes; Highland on Scottish pipes; nothing on anything else"),
+                            ("Irish", "Cuts, taps, rolls, crans and pops on any tune, on any sound"),
+                            ("Highland", "Gracenotes, doublings, grips, taorluaths, throws and birls on any tune"),
+                            ("Off", "Just the notes"),
+                        ]
+                        .iter()
+                        .enumerate()
+                        {
+                            ui.selectable_value(&mut self.s.tune_orn, i as u8, *n).on_hover_text(*tip);
+                        }
+                    });
+                if !self.orn_marks.is_empty() {
+                    ui.checkbox(&mut self.s.orn_colour, "colour").on_hover_text("Colour each ornament on the staff by kind");
+                }
+                if ui.button("?").on_hover_text("How Irish ornaments work, and how to finger them").clicked() {
+                    self.orn_help = !self.orn_help;
+                }
                 ui.label(RichText::new("Melody on").color(text_dim()));
                 let mine = self.s.tune_mine;
-                if ui.selectable_label(mine, format!("your sound ({})", self.preset_name(self.s.main))).on_hover_text("The tune's melody plays on the instrument you're on").clicked() {
+                if ui.selectable_label(mine, "your sound").on_hover_text(format!("The tune's melody plays on the instrument you're on ({})", self.preset_name(self.s.main))).clicked() {
                     self.s.tune_mine = true;
                 }
                 if ui.selectable_label(!mine, "the tune's own").on_hover_text("The tune plays on the instruments written in it").clicked() {
                     self.s.tune_mine = false;
                 }
-                ui.separator();
-                ui.label(RichText::new("You play:").color(YOURS)).on_hover_text("Pick the part(s) you want to play. They go silent and light up yellow.");
+                ui.end_row();
+                ui.label(RichText::new("Play along — mute:").color(YOURS)).on_hover_text("Click a part to mute it so YOU play it instead. It turns yellow on the staff and the notes you should hit show there. Turn on \"Wait for me\" and the tune pauses until you hit each note. Click again to hear it played.");
                 for ch in 0..16u16 {
                     if song.channels & (1 << ch) == 0 {
                         continue;
                     }
                     let prog = song.programs[ch as usize];
+                    let is_tune = self.tune_info.is_some();
                     let inst = if ch == 9 {
                         "Drums".to_string()
+                    } else if is_tune && ch == 0 {
+                        "Melody".to_string()
+                    } else if is_tune && ch == 1 {
+                        "Chords".to_string()
                     } else if prog >= 0 {
                         self.presets.iter().find(|p| p.bank == 0 && p.prog == prog as i32).map(|p| p.name.clone()).unwrap_or(format!("Prog {}", prog + 1))
                     } else {
                         "Piano".into()
                     };
                     let on = self.song_user & (1 << ch) != 0;
-                    let txt = RichText::new(format!("{} · {} ({})", ch + 1, inst, song.notes_per_ch[ch as usize])).size(11.5).color(if on { Color32::BLACK } else { fg() });
+                    let txt = RichText::new(if self.tune_info.is_some() { format!("{}{}", if on { "🔇 " } else { "" }, inst) } else { format!("{}{} · {} ({})", if on { "🔇 " } else { "" }, ch + 1, inst, song.notes_per_ch[ch as usize]) }).size(11.5).color(if on { Color32::BLACK } else { fg() });
                     if ui.add(egui::Button::new(txt).fill(if on { YOURS } else { card_hi() }).corner_radius(10.0)).clicked() {
                         self.song_user ^= 1 << ch;
                         self.p.song_user.store(self.song_user, Relaxed);
@@ -4137,6 +4177,67 @@ impl App {
                 let xe = now_x + ((n.end - pos) * px_per_s) as f32;
                 let col = if yours { if dark { YOURS } else { Color32::from_rgb(0xb0, 0x7a, 0x00) } } else { ink };
                 draw_note(n.key, x, xe, col, true, Some(((n.end - n.start) as f32 * song.qpm / 60.0).max(0.01)));
+            }
+        }
+        // ornaments: small grace notes before the written note, ~ over rolls, ʼ over pops
+        if let (Some(_), false) = (&self.song, self.orn_marks.is_empty()) {
+            let pos = self.p.song_pos.get();
+            let mut seen: Vec<&'static str> = Vec::new();
+            for (t, key, mk) in self.orn_marks.iter() {
+                let x = now_x + ((*t - pos) * px_per_s) as f32;
+                if x < clip_left + sp * 3.0 || x > right {
+                    continue;
+                }
+                let col = if self.s.orn_colour { orn_colour(mk.name, dark) } else { ink.gamma_multiply(0.75) };
+                if !seen.contains(&mk.name) {
+                    seen.push(mk.name);
+                }
+                let gs = sp * 0.62; // grace notehead size
+                let n = mk.graces.len();
+                for (j, g) in mk.graces.iter().enumerate() {
+                    let gx = x - sp * 1.5 - (n - 1 - j) as f32 * gs * 1.5;
+                    let (step, _) = theory::staff_step(&speller, wk(*g));
+                    let gy = y_of(step);
+                    if *g >= 60 && step >= 12 {
+                        let mut l = 12;
+                        while l <= step {
+                            painter.line_segment([Pos2::new(gx - gs * 0.9, y_of(l)), Pos2::new(gx + gs * 0.9, y_of(l))], Stroke::new(1.0_f32, ink.gamma_multiply(0.8)));
+                            l += 2;
+                        }
+                    }
+                    painter.add(egui::Shape::ellipse_filled(Pos2::new(gx, gy), Vec2::new(gs * 0.55, gs * 0.4), col));
+                    let sx = gx + gs * 0.5;
+                    let top = y_of(step + 5);
+                    painter.line_segment([Pos2::new(sx, gy), Pos2::new(sx, top)], Stroke::new(1.1_f32, col));
+                    if n == 1 {
+                        // a single grace: flag and slash (an acciaccatura)
+                        painter.line_segment([Pos2::new(sx, top), Pos2::new(sx + gs * 0.7, top + gs * 0.9)], Stroke::new(1.1_f32, col));
+                        painter.line_segment([Pos2::new(sx - gs * 0.6, top + gs * 1.6), Pos2::new(sx + gs * 0.7, top + gs * 0.5)], Stroke::new(1.0_f32, col));
+                    }
+                }
+                if n > 1 {
+                    // several: one beam across their stems
+                    let x0 = x - sp * 1.5 - (n - 1) as f32 * gs * 1.5 + gs * 0.5;
+                    let x1 = x - sp * 1.5 + gs * 0.5;
+                    let top = mk.graces.iter().map(|g| theory::staff_step(&speller, wk(*g)).0 + 5).max().unwrap_or(14);
+                    let yb = y_of(top);
+                    painter.line_segment([Pos2::new(x0, yb), Pos2::new(x1, yb)], Stroke::new(2.2_f32, col));
+                    painter.line_segment([Pos2::new(x0, yb + gs * 0.6), Pos2::new(x1, yb + gs * 0.6)], Stroke::new(2.2_f32, col));
+                }
+                if let Some(sign) = mk.sign {
+                    let (step, _) = theory::staff_step(&speller, wk(*key));
+                    painter.text(Pos2::new(x, y_of(step.max(10) + 4)), Align2::CENTER_BOTTOM, sign, FontId::proportional(sp * 2.2), col);
+                }
+            }
+            if self.s.orn_colour && !seen.is_empty() {
+                let mut lx = right - 6.0;
+                let ly = rect.bottom() - 8.0;
+                for nm in seen.iter().rev() {
+                    let g = painter.layout_no_wrap(nm.to_string(), FontId::proportional(11.5), orn_colour(nm, dark));
+                    lx -= g.size().x;
+                    painter.galley(Pos2::new(lx, ly - g.size().y), g, ink);
+                    lx -= 12.0;
+                }
             }
         }
         for b in &self.bars {
@@ -4888,35 +4989,52 @@ impl App {
     fn sync_ornaments(&mut self, mine: u16) {
         let Some(song) = self.song.clone() else {
             self.orn_sent.clear();
+            self.orn_marks.clear();
             return;
         };
-        let ch = mine.trailing_zeros() as u8;
-        let on_pipes = self.s.drone_mode == 1 && Self::orn_style(self.s.pipe_idx).is_some();
+        let forced = matches!(self.s.tune_orn, 1 | 2);
+        // the melody channel: the one on your sound, or (ornaments asked for by name) the tune's melody
+        let ch = if mine != 0 {
+            mine.trailing_zeros() as u8
+        } else if song.channels & 1 != 0 {
+            0
+        } else {
+            (0..16u8).filter(|c| *c != 9 && song.channels & (1 << c) != 0).max_by_key(|c| song.notes_per_ch[*c as usize]).unwrap_or(0)
+        };
+        let on_pipes = mine != 0 && self.s.drone_mode == 1 && Self::orn_style(self.s.pipe_idx).is_some();
         let name = self.preset_name(self.s.main).to_lowercase();
         let winds = !on_pipes && (name.contains("whistle") || (name.contains("flute") && !name.contains("pan")));
-        let style = if mine == 0 {
-            None
-        } else if on_pipes {
-            if self.s.pipe_orn { Self::orn_style(self.s.pipe_idx) } else { None }
-        } else if winds && self.s.pipe_orn {
-            Some(crate::ornament::Style::Irish)
-        } else {
-            None
+        use crate::ornament::Style;
+        let style = match self.s.tune_orn {
+            1 => Some(Style::Irish),
+            2 => Some(Style::Highland),
+            3 => None,
+            _ if mine == 0 => None,
+            _ if on_pipes => {
+                if self.s.pipe_orn { Self::orn_style(self.s.pipe_idx) } else { None }
+            }
+            _ if winds && self.s.pipe_orn => Some(Style::Irish),
+            _ => None,
         };
         let feel = mine != 0 && self.s.tune_feel;
-        let tonic = if on_pipes {
+        let pipe_style = if on_pipes { Self::orn_style(self.s.pipe_idx) } else { None };
+        let lo = song.notes.iter().filter(|n| n.ch == ch).map(|n| n.key).min().unwrap_or(62);
+        let tonic = if on_pipes && pipe_style == style {
             self.p.pipe_tonic.load(Relaxed)
+        } else if style == Some(Style::Highland) {
+            // Highland: low A, a tone above the low G at or below the tune's lowest note
+            lo - ((lo as i32 + 12 - 7) % 12) as u8 + 2
         } else {
-            // a whistle or flute in D: the D at or below the tune's lowest note
-            let lo = song.notes.iter().filter(|n| n.ch == ch).map(|n| n.key).min().unwrap_or(62);
+            // Irish, D chanter / whistle: the D at or below the tune's lowest note
             lo - ((lo as i32 + 12 - 2) % 12) as u8
         };
-        let key = format!("{:p}|{:?}|{}|{}|{}|{}", Arc::as_ptr(&song), style, tonic, mine, feel, on_pipes);
+        let key = format!("{:p}|{:?}|{}|{}|{}|{}|{}", Arc::as_ptr(&song), style, tonic, mine, feel, on_pipes, ch);
         if key == self.orn_sent {
             return;
         }
         let was = self.orn_sent.contains("|true|") || self.orn_sent.contains("Some(");
         self.orn_sent = key;
+        self.orn_marks.clear();
         if style.is_none() && !feel {
             if was {
                 let _ = self.tx.send(Cmd::SongSwap(song));
@@ -4926,7 +5044,14 @@ impl App {
         let seed = song.name.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
         let mut s = if feel { crate::ornament::feel(&song, ch, !on_pipes, seed) } else { (*song).clone() };
         if let Some(st) = style {
-            s = crate::ornament::apply(&s, ch, st, tonic);
+            let felt_len = crate::ornament::melody(&s, ch).len();
+            let (o, marks) = crate::ornament::apply_marked(&s, ch, st, tonic);
+            s = o;
+            // the staff shows the tune as written: pin each mark to the written note
+            let plain = crate::ornament::melody(&song, ch);
+            if plain.len() == felt_len {
+                self.orn_marks = marks.into_iter().filter_map(|(i, mk)| plain.get(i).map(|n| (n.0, n.2, mk))).collect();
+            }
         }
         let _ = self.tx.send(Cmd::SongSwap(Arc::new(s)));
     }
@@ -5007,7 +5132,19 @@ impl App {
         let pi = self.s.pipe_idx;
         let rec_bp = Self::rec_pack(pi).filter(crate::packs::installed).map(|pk| (sounds::SAMPLE_BANK, sounds::inst_id(&crate::packs::installed_path(&pk))));
         // the chanter sound for this pipe: one you picked from your banks, or its recorded one
-        let picked = self.s.pipe_sounds.iter().find(|x| x.0 == pi).map(|x| (x.1, x.2));
+        let mut picked = self.s.pipe_sounds.iter().find(|x| x.0 == pi).map(|x| (x.1, x.2));
+        // you picked another sound while the pipes are up: it becomes the chanter (over the
+        // drones), instead of being put back every frame
+        if on {
+            if let Some(was) = self.chanter_set {
+                if self.s.main != was && Some(self.s.main) != picked {
+                    let m = self.s.main;
+                    self.s.pipe_sounds.retain(|x| x.0 != pi);
+                    self.s.pipe_sounds.push((pi, m.0, m.1));
+                    picked = Some(m);
+                }
+            }
+        }
         let bp = if !on {
             None
         } else if let Some(bp) = picked {
@@ -5032,6 +5169,7 @@ impl App {
         } else if let Some(prev) = self.rec_prev_main.take() {
             self.set_preset(false, prev);
         }
+        self.chanter_set = if on { bp } else { None };
         self.p.pipe_rec.store(bp.is_some() && Some(self.s.main) == bp, Relaxed);
     }
 
@@ -6592,6 +6730,7 @@ impl eframe::App for App {
         self.tunes_window(ctx);
         self.sound_browser(ctx);
         self.regs_window(ctx);
+        self.orn_help_window(ctx);
         self.packs_window(ctx);
         self.chain_window(ctx);
         let now = now_s(&self.t0);
@@ -6657,4 +6796,20 @@ fn setup_fonts(ctx: &egui::Context) -> bool {
     fonts.families.entry(FontFamily::Proportional).or_default().push("bravura".into());
     ctx.set_fonts(fonts);
     true
+}
+
+/// Each ornament's colour on the staff and in the how-to.
+pub(crate) fn orn_colour(name: &str, dark: bool) -> Color32 {
+    let (r, g, b) = match name {
+        "cut" | "gracenote" => (0xe8, 0x6a, 0x1c),
+        "tap" | "doubling" => (0x2f, 0x7f, 0xe0),
+        "roll" | "grip" => (0x2f, 0xa8, 0x4f),
+        "short roll" | "D throw" => (0x14, 0xa3, 0x9a),
+        "cran" | "taorluath" => (0x9a, 0x4f, 0xd8),
+        "pop" | "birl" => (0xd8, 0x3f, 0x8a),
+        "slide" => (0xb8, 0x9a, 0x10),
+        _ => (0x80, 0x80, 0x80),
+    };
+    let c = Color32::from_rgb(r, g, b);
+    if dark { c } else { c.gamma_multiply(0.9) }
 }

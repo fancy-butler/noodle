@@ -96,11 +96,11 @@ impl App {
             ui.separator();
             self.range_switch(ui);
             ui.separator();
-            // which ocarina you hear: the recording (VCSL) or the sound bank's
+            // which ocarina you hear: the recording (FreePats) or the sound bank's
             ui.label(RichText::new("Sound").size(12.0).color(text_dim()));
             let rec = !self.s.oc_bank;
             let have = crate::packs::better_for_gm(79).map(crate::packs::installed).unwrap_or(false);
-            if have && ui.selectable_label(rec, "Recorded").on_hover_text("A real ocarina recorded with vibrato (VCSL, CC0)").clicked() {
+            if have && ui.selectable_label(rec, "Recorded").on_hover_text("A real 12-hole ocarina, recorded with its breath and edge noise (FreePats, CC0)").clicked() {
                 self.s.oc_bank = false;
                 let bp = self.best_sound(79);
                 self.set_preset(false, bp);

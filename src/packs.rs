@@ -61,6 +61,7 @@ pub const PACKS: &[Pack] = &[
     vcsl("Alto recorder (vibrato)", "Pipes & whistles", "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder - SusVib.sfz"),
     vcsl("Tenor recorder (vibrato)", "Pipes & whistles", "Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder - SusVib.sfz"),
     vcsl("Bass recorder", "Pipes & whistles", "Aerophones/Edge-blown Aerophones/Baroque Bass Recorder - Sustain.sfz"),
+    Pack { name: "Ocarina (FreePats)", group: "Pipes & whistles", src: Src::Sfz("freepats", "ocarina1", "main", "Ocarina 20241002.sfz"), credit: "FreePats · Xavimart, Gonzalo, Roberto · CC0" },
     vcsl("Ocarina (vibrato)", "Pipes & whistles", "Aerophones/Edge-blown Aerophones/Ocarina, Typical - SusVib.sfz"),
     vcsl("Ocarina, small", "Pipes & whistles", "Aerophones/Edge-blown Aerophones/Ocarina, Small - Sustain.sfz"),
     vcsl("Ocarina (no vibrato)", "Pipes & whistles", "Aerophones/Edge-blown Aerophones/Ocarina, Typical - Sus.sfz"),
@@ -218,7 +219,7 @@ pub fn better_for_gm(prog: i32) -> Option<&'static Pack> {
         73 => "Flute (vibrato)",
         74 => "Soprano recorder",
         78 => "Whistle in D (recorded)",
-        79 => "Ocarina (vibrato)",
+        79 => "Ocarina (FreePats)",
         109 => "Bagpipe in G (with drones)",
         _ => return None,
     };

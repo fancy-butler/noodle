@@ -37,9 +37,74 @@ enum Kind {
 /// The ornamented copy of `song`: channel `ch`'s notes replaced by note + grace-note changes.
 /// `tonic` is the chanter's tonic as it sounds now (uilleann D, Highland Low A).
 pub fn apply(song: &Song, ch: u8, style: Style, tonic: u8) -> Song {
+    apply_marked(song, ch, style, tonic).0
+}
+
+/// An ornament as the score shows it: its name, the grace notes (in playing order) and a sign.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mark {
+    pub name: &'static str,
+    pub graces: Vec<u8>,
+    /// drawn over the note instead of (or as well as) grace notes: "~" for a roll
+    pub sign: Option<&'static str>,
+}
+
+/// What an ornament is, read off its shape.
+fn classify(style: Style, o: &Orn, k: u8, tonic: u8) -> Option<Mark> {
+    if o.pre.is_empty() && o.on.is_empty() {
+        return None;
+    }
+    let graces: Vec<u8> = o.pre.iter().map(|x| x.0).chain(o.on.iter().map(|x| x.0)).filter(|g| *g != 0 && *g != k).collect();
+    let popped = o.pre.iter().any(|x| x.0 == 0);
+    let on: Vec<u8> = o.on.iter().map(|x| x.0).collect();
+    let pre: Vec<u8> = o.pre.iter().map(|x| x.0).filter(|g| *g != 0).collect();
+    let m = |name: &'static str, sign: Option<&'static str>, graces: Vec<u8>| Some(Mark { name, graces, sign });
+    match style {
+        Style::Irish => {
+            if popped {
+                return m("pop", Some("ʼ"), graces);
+            }
+            if on.len() >= 7 {
+                return m("cran", None, graces);
+            }
+            if on.len() == 5 {
+                return m("roll", Some("~"), Vec::new());
+            }
+            if on.len() == 4 {
+                return m("short roll", Some("~"), Vec::new());
+            }
+            if on.len() == 3 && on[0] == k {
+                return m("tap", None, graces);
+            }
+            m("cut", None, graces)
+        }
+        Style::Highland => {
+            let (lg, d, c, e) = (tonic - 2, tonic + 5, tonic + 4, tonic + 7);
+            if pre.len() == 5 {
+                return m("birl", None, graces);
+            }
+            if pre == vec![lg, d, c] {
+                return m("D throw", None, graces);
+            }
+            if pre == vec![lg, d, lg, e] {
+                return m("taorluath", None, graces);
+            }
+            if pre == vec![lg, d, lg] {
+                return m("grip", None, graces);
+            }
+            if on.len() == 4 {
+                return m("doubling", None, graces);
+            }
+            m("gracenote", None, graces)
+        }
+    }
+}
+
+/// One channel's melody as a chanter plays it, one note at a time (start, end, key, vel):
+/// chords keep their top note, overlaps are cut. Marks from `apply_marked` index into this.
+pub fn melody(song: &Song, ch: u8) -> Vec<(f64, f64, u8, u8)> {
     let mut mel: Vec<(f64, f64, u8, u8)> = song.notes.iter().filter(|n| n.ch == ch).map(|n| (n.start, n.end, n.key, n.vel)).collect();
     mel.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
-    // one note at a time, as a chanter plays it: chords keep their top note
     let mut m: Vec<(f64, f64, u8, u8)> = Vec::new();
     for n in mel {
         if let Some(last) = m.last_mut() {
@@ -55,11 +120,19 @@ pub fn apply(song: &Song, ch: u8, style: Style, tonic: u8) -> Song {
         }
         m.push(n);
     }
+    m
+}
+
+/// `apply`, plus the ornament each melody note got (by its place in the melody, first note = 0).
+pub fn apply_marked(song: &Song, ch: u8, style: Style, tonic: u8) -> (Song, Vec<(usize, Mark)>) {
+    let mut marks: Vec<(usize, Mark)> = Vec::new();
+    let m = melody(song, ch);
     let mut out = song.clone();
     if m.len() < 2 {
-        return out;
+        return (out, marks);
     }
     let (kind, beat) = shape(song, &m);
+    let sc = tune_scale(tonic, &m);
     let bar0 = |t: f64| -> f64 { song.bars.iter().rev().find(|b| **b <= t + 0.02).copied().unwrap_or(song.bars.first().copied().unwrap_or(0.0)) };
     let on_beat = |t: f64| -> bool {
         let x = (t - bar0(t)).rem_euclid(beat);
@@ -75,12 +148,17 @@ pub fn apply(song: &Song, ch: u8, style: Style, tonic: u8) -> Song {
         let repeated = prev.map(|p| p.2 == k && legato_from_prev).unwrap_or(false);
         let h = hash(i as u32, k);
         let orn = match style {
-            Style::Irish => irish(kind, beat, s, d, k, tonic, repeated, on_beat(s), h),
+            Style::Irish => irish(kind, beat, s, d, k, tonic, &sc, repeated, on_beat(s), h),
             Style::Highland => highland(kind, beat, s, d, k, tonic, repeated, on_beat(s), prev.map(|p| (p.2, p.1 - p.0)), h),
         };
         // anticipatory graces take their time from the note before (at most half of it)
         let pre_total: f64 = orn.pre.iter().map(|g| g.1).sum();
-        if !orn.pre.is_empty() && legato_from_prev && prev.map(|p| (p.1 - p.0) * 0.5 >= pre_total).unwrap_or(false) {
+        let pre_ok = !orn.pre.is_empty() && legato_from_prev && prev.map(|p| (p.1 - p.0) * 0.5 >= pre_total).unwrap_or(false);
+        let shown = if pre_ok || orn.pre.is_empty() { classify(style, &orn, k, tonic) } else { classify(style, &Orn { pre: Vec::new(), on: orn.on.clone() }, k, tonic) };
+        if let Some(mk) = shown {
+            marks.push((i, mk));
+        }
+        if pre_ok {
             let mut t = s - pre_total;
             for (g, len) in &orn.pre {
                 segs.push((t, *g, e, m[i].3));
@@ -116,7 +194,7 @@ pub fn apply(song: &Song, ch: u8, style: Style, tonic: u8) -> Song {
     evs.extend(mine.into_iter().map(|x| x.2));
     evs.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap());
     out.evs = evs;
-    out
+    (out, marks)
 }
 
 /// The tune's kind and the beat (seconds) ornaments line up with.
@@ -188,6 +266,22 @@ fn irish_scale(tonic: u8) -> Vec<u8> {
     v
 }
 
+/// The chanter's scale as this tune uses it: a degree the tune only ever plays a semitone
+/// lower (C natural in a G tune on a D chanter) is taken there.
+fn tune_scale(tonic: u8, m: &[(f64, f64, u8, u8)]) -> Vec<u8> {
+    let mut used = [0u32; 12];
+    for n in m {
+        used[(n.2 % 12) as usize] += 1;
+    }
+    irish_scale(tonic)
+        .into_iter()
+        .map(|x| {
+            let (pc, lo) = ((x % 12) as usize, ((x + 11) % 12) as usize);
+            if used[pc] == 0 && used[lo] > 0 && x > 0 { x - 1 } else { x }
+        })
+        .collect()
+}
+
 fn above(scale: &[u8], k: u8) -> u8 {
     scale.iter().copied().find(|x| *x > k).unwrap_or(k + 2)
 }
@@ -196,8 +290,8 @@ fn below(scale: &[u8], k: u8) -> u8 {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn irish(kind: Kind, beat: f64, _s: f64, d: f64, k: u8, tonic: u8, repeated: bool, on_beat: bool, h: u32) -> Orn {
-    let sc = irish_scale(tonic);
+fn irish(kind: Kind, beat: f64, _s: f64, d: f64, k: u8, tonic: u8, sc: &[u8], repeated: bool, on_beat: bool, h: u32) -> Orn {
+    let sc = sc.to_vec();
     let g = if kind == Kind::Air { 0.040 } else { 0.026 };
     let cut = above(&sc, k);
     let tap = below(&sc, k);

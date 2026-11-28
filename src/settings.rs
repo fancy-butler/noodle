@@ -151,6 +151,10 @@ pub struct Settings {
     pub pipe_orn: bool,
     /// a tune's melody on your sound gets a player's feel: lilt, push and pull, accents, breaths
     pub tune_feel: bool,
+    /// ornaments on a tune's melody: 0 = by instrument (pipes, whistles, flutes), 1 = Irish, 2 = Highland, 3 = none
+    pub tune_orn: u8,
+    /// the staff colours each ornament by kind
+    pub orn_colour: bool,
     /// Highland pipes use the recorded chanter when it's downloaded
     pub ghb_rec: bool,
     /// uilleann pipes use the recorded chanter when it's downloaded
@@ -298,6 +302,8 @@ impl Default for Settings {
             oc_bank: false,
             pipe_orn: true,
             tune_feel: true,
+            tune_orn: 0,
+            orn_colour: true,
             ghb_rec: true,
             uil_rec: true,
             uil_drones_rec: true,
