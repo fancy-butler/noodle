@@ -27,6 +27,10 @@ enum Kind {
     Jig,
     SlipJig,
     Reel,
+    /// a mazurka: three crotchets, leaning on the second
+    Mazurka,
+    /// a hornpipe, barndance or schottische: already swung when it was read
+    Swung,
     Other,
 }
 
@@ -129,6 +133,13 @@ fn shape(song: &Song, m: &[(f64, f64, u8, u8)]) -> (Kind, f64) {
     if md >= 0.42 {
         return (Kind::Air, q);
     }
+    if song.rhythm.contains("mazur") {
+        return (Kind::Mazurka, q);
+    }
+    let r = &song.rhythm;
+    if r.contains("hornpipe") || r.contains("barndance") || r.contains("schottis") || r.contains("fling") {
+        return (Kind::Swung, q);
+    }
     if song.compound == Some(false) {
         // a waltz, mazurka or march: beats are crotchets
         return (if (bar_q - 3.0).abs() < 0.3 { Kind::Other } else { Kind::Reel }, q);
@@ -192,7 +203,7 @@ fn irish(kind: Kind, beat: f64, _s: f64, d: f64, k: u8, tonic: u8, repeated: boo
         Kind::Jig | Kind::SlipJig => d >= beat * 0.9,     // a dotted crotchet
         Kind::Reel => d >= beat * 1.4,                     // a dotted crotchet in a reel
         Kind::Air => d >= beat * 1.9 && h % 3 == 0,         // now and then on a long note
-        Kind::Other => d >= beat * 1.4,
+        Kind::Other | Kind::Mazurka | Kind::Swung => d >= beat * 1.4,
     };
     let short = kind == Kind::Reel && d >= beat * 0.9 && d < beat * 1.4;
     let mut o = none();
@@ -315,7 +326,7 @@ mod tests {
             t += l;
         }
         let bars = (0..((t / bar) as usize + 1)).map(|i| i as f64 * bar).collect();
-        Song { name: "t".into(), notes, evs, dur: t, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm, bars, compound: None }
+        Song { name: "t".into(), notes, evs, dur: t, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm, bars, compound: None, rhythm: String::new() }
     }
 
     #[test]
@@ -406,9 +417,16 @@ pub fn feel(song: &Song, ch: u8, wind: bool, seed: u32) -> Song {
         let bi = bars.iter().rposition(|b| *b <= t + 1e-6).unwrap_or(0);
         let bl = bar_len(bi);
         let x = t - bars[bi];
-        let bi_beat = (x / beat).floor();
-        let u = ((x - bi_beat * beat) / beat).clamp(0.0, 1.0);
-        let x2 = bi_beat * beat + swing(u) * beat;
+        let x2 = if kind == Kind::Mazurka && bl > 0.0 {
+            // a mazurka's bar: a quick first beat, the second held a touch long, the third back on time
+            let u = (x / bl).clamp(0.0, 1.0);
+            let (a, b) = (0.31, 0.68);
+            bl * if u < 1.0 / 3.0 { u * 3.0 * a } else if u < 2.0 / 3.0 { a + (u - 1.0 / 3.0) * 3.0 * (b - a) } else { b + (u - 2.0 / 3.0) * 3.0 * (1.0 - b) }
+        } else {
+            let bi_beat = (x / beat).floor();
+            let u = ((x - bi_beat * beat) / beat).clamp(0.0, 1.0);
+            bi_beat * beat + swing(u) * beat
+        };
         let k = if bl > 0.0 { (starts.get(bi + 1).copied().unwrap_or(starts[bi] + bl) - starts[bi]) / bl } else { 1.0 };
         starts[bi] + x2 * k
     };
@@ -444,7 +462,13 @@ pub fn feel(song: &Song, ch: u8, wind: bool, seed: u32) -> Song {
         let downbeat = bars.iter().any(|b| (b - n.0).abs() < 0.01);
         let vel = if wind {
             let base = n.3 as i32;
-            let acc = if downbeat { 14 } else if on_beat { 8 } else { -6 };
+            // the tune's own accents came with it (a mazurka's 2, a waltz's 1); this adds a player's push
+            let second = kind == Kind::Mazurka && {
+                let bi = bars.iter().rposition(|b| *b <= n.0 + 1e-6).unwrap_or(0);
+                let x = n.0 - bars[bi];
+                (x - beat).abs() < beat * 0.08
+            };
+            let acc = if second { 14 } else if downbeat && kind != Kind::Mazurka { 12 } else if on_beat { 6 } else { -6 };
             let rnd = (hash(seed.wrapping_add(31), i as u8) % 13) as i32 - 6;
             (base + acc + rnd).clamp(30, 127) as u8
         } else {
@@ -506,7 +530,7 @@ mod feel_tests {
             evs.push(SongEv { t: t + e, ch: 0, st: 0x80, d1: 74 + (i % 5) as u8, d2: 0 });
         }
         let bars: Vec<f64> = (0..9).map(|i| i as f64 * 8.0 * e).collect();
-        let s = Song { name: "r".into(), notes, evs, dur: 64.0 * e, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm: 200.0, bars, compound: None };
+        let s = Song { name: "r".into(), notes, evs, dur: 64.0 * e, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm: 200.0, bars, compound: None, rhythm: String::new() };
         let o = feel(&s, 0, true, 1);
         let ons: Vec<f64> = o.evs.iter().filter(|x| x.st == 0x90).map(|x| x.t).collect();
         // first eighth of a pair longer than the second
