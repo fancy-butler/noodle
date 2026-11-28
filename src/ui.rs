@@ -2527,10 +2527,13 @@ impl App {
         }
         self.sync_set_drones(want);
         let p = &self.p;
-        if rec && mode == 1 {
+        if rec > 0 && mode == 1 {
             // one recording of the whole set: it sounds at the tenor's pitch, the others ride along
             p.drone_rec_cents.store(cents[0], Relaxed);
-            cents = [i32::MIN; 13];
+            // the drones it holds go quiet as models; any extra one (the smallpipes' fifth) stays modelled
+            for c in cents.iter_mut().take(rec) {
+                *c = i32::MIN;
+            }
         } else {
             p.drone_rec_cents.store(i32::MIN, Relaxed);
         }
@@ -2650,28 +2653,28 @@ impl App {
                                     }
                                 });
                             }
-                            if self.s.pipe_idx == 3 {
+                            if let Some((pk, n)) = Self::drone_pack(self.s.pipe_idx) {
                                 // drones: recorded or modelled
-                                let pk = Self::drone_pack();
                                 let have = crate::packs::installed(&pk);
                                 let busy = matches!(self.dl.status(pk.name), Some(crate::packs::Status::Working(..)));
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 3.0;
                                     ui.label(RichText::new("Drones").size(11.5).color(text_dim()));
-                                    let rec = self.s.uil_drones_rec && have;
+                                    let pi = self.s.pipe_idx;
+                                    let rec = self.drones_rec_wanted(pi) && have;
                                     let lab = if busy { "⬇ Recorded…" } else if have { "Recorded" } else { "⬇ Recorded" };
-                                    if ui.selectable_label(rec, lab).on_hover_text(format!("{} — all three drones in one recording, so they go on and off together", pk.credit)).clicked() {
-                                        self.s.uil_drones_rec = true;
+                                    if ui.selectable_label(rec, lab).on_hover_text(format!("{} — the drones in one recording, so they go on and off together", pk.credit)).clicked() {
+                                        self.set_drones_rec_wanted(pi, true);
                                         if !have && !busy {
                                             self.dl.start(pk, ui.ctx().clone());
                                         }
                                     }
                                     if ui.selectable_label(!rec, "Modelled").on_hover_text("Synthesised drones: each one on and off on its own").clicked() {
-                                        self.s.uil_drones_rec = false;
+                                        self.set_drones_rec_wanted(pi, false);
                                     }
                                 });
-                                if self.s.uil_drones_rec && have && !self.s.pipe_drones.iter().all(|x| *x) {
-                                    ui.label(RichText::new("Recorded drones play all three together — turn them all on, or this plays modelled ones").size(10.5).color(text_dim()));
+                                if self.drones_rec_wanted(self.s.pipe_idx) && have && !self.s.pipe_drones.iter().take(n).all(|x| *x) {
+                                    ui.label(RichText::new("Recorded drones play together — turn those drones on, or this plays modelled ones").size(10.5).color(text_dim()));
                                 }
                             }
                             if let Some(st) = Self::orn_style(self.s.pipe_idx) {
@@ -4920,7 +4923,8 @@ impl App {
     /// Which pipes have a real recorded sound: (what's recorded, who recorded it).
     fn pipe_recording(pipe: usize) -> Option<(&'static str, &'static str)> {
         match pipe {
-            0 => Some(("the chanter", "IowaSpaceWizard (Freesound), CC0")),
+            0 => Some(("chanter and drones", "Harmonic Frontier Audio (chanter, CC BY-NC) and Iain McCurdy (drones, CC BY)")),
+            1 => Some(("chanter and drones", "Harmonic Frontier Audio, CC BY-NC (free for non-commercial use)")),
             3 => Some(("chanter, drones and regulators", "Fancy Butler, CC0")),
             9 | 10 => Some(("chanter and drones (a bagpipe in G)", "FreePats / Gilles Sadowski, CC0")),
             _ => None,
@@ -4946,7 +4950,14 @@ impl App {
 
     fn rec_pack(pipe: usize) -> Option<crate::packs::Pack> {
         let name = match pipe {
-            0 => "Great Highland chanter (recorded)",
+            // Highland: the HFA chanter (a pro recording); the older CC0 one if that's what's here
+            0 => {
+                let find = |n: &str| crate::packs::PACKS.iter().find(|p| p.name == n).copied();
+                let hfa = find("Great Highland chanter (HFA)")?;
+                let old = find("Great Highland chanter (recorded)")?;
+                return Some(if !crate::packs::installed(&hfa) && crate::packs::installed(&old) { old } else { hfa });
+            }
+            1 => "Scottish smallpipes (recorded)",
             3 => "Uilleann chanter (recorded)",
             // a central-European pipe in G (FreePats): the nearest real thing to these two
             9 | 10 => "Bagpipe in G (with drones)",
@@ -5083,13 +5094,39 @@ impl App {
         self.set_drones = want;
     }
 
-    fn drone_pack() -> crate::packs::Pack {
-        *crate::packs::PACKS.iter().find(|p| p.name == "Uilleann drones (recorded)").expect("drone pack")
+    /// A pipe's recorded drones: the pack, and how many of its drones (from the first) the recording holds.
+    fn drone_pack(pipe: usize) -> Option<(crate::packs::Pack, usize)> {
+        let (name, n) = match pipe {
+            0 => ("Highland drones (recorded)", 3),
+            1 => ("Scottish smallpipes drones (recorded)", 2),
+            3 => ("Uilleann drones (recorded)", 3),
+            _ => return None,
+        };
+        crate::packs::PACKS.iter().find(|p| p.name == name).map(|p| (*p, n))
     }
-    /// Recorded uilleann drones: wanted, downloaded, loaded, uilleann pipes, all three drones on.
-    fn drone_rec_on(&mut self) -> bool {
-        let want = self.s.drone_mode == 1 && self.s.pipe_idx == 3 && self.s.uil_drones_rec;
-        let path = crate::packs::installed_path(&Self::drone_pack());
+    fn drones_rec_wanted(&self, pipe: usize) -> bool {
+        match pipe {
+            0 => self.s.ghb_drones_rec,
+            1 => self.s.ssp_drones_rec,
+            3 => self.s.uil_drones_rec,
+            _ => false,
+        }
+    }
+    fn set_drones_rec_wanted(&mut self, pipe: usize, on: bool) {
+        match pipe {
+            0 => self.s.ghb_drones_rec = on,
+            1 => self.s.ssp_drones_rec = on,
+            3 => self.s.uil_drones_rec = on,
+            _ => {}
+        }
+    }
+    /// Recorded drones: wanted, downloaded, loaded, and every drone in the recording switched on.
+    /// Returns how many drones (from the first) the recording plays, 0 = none.
+    fn drone_rec_on(&mut self) -> usize {
+        let pi = self.s.pipe_idx;
+        let Some((pk, n)) = Self::drone_pack(pi) else { return 0 };
+        let want = self.s.drone_mode == 1 && self.drones_rec_wanted(pi);
+        let path = crate::packs::installed_path(&pk);
         if want && path.exists() && self.dloop_sent.as_ref() != Some(&path) {
             self.dloop_sent = Some(path.clone());
             match crate::drone_rec::load(&path) {
@@ -5103,8 +5140,8 @@ impl App {
                 }
             }
         }
-        let all = self.s.pipe_drones.len() == 3 && self.s.pipe_drones.iter().all(|x| *x);
-        want && self.dloop_ok && all
+        let all = self.s.pipe_drones.len() >= n && self.s.pipe_drones[..n].iter().all(|x| *x);
+        if want && self.dloop_ok && all { n } else { 0 }
     }
     fn rec_wanted(&self, pipe: usize) -> bool {
         match pipe {

@@ -166,6 +166,8 @@ pub struct Region {
     pub offset: usize,
     /// where a slurred note joins the sample: past its tongued attack (noodle_slur, in samples)
     pub slur: Option<usize>,
+    /// written an octave away from where it sounds on purpose (noodle_written=1): don't "fix" it
+    pub written: bool,
     pub end: usize,
     pub loop_mode: LoopMode,
     pub loop_start: usize,
@@ -327,6 +329,7 @@ fn region_from(o: &Ops, sample: Arc<Sample>) -> Region {
         release: f(o, "ampeg_release", 0.0).max(0.008),
         offset: f(o, "offset", 0.0).max(0.0) as usize,
         slur: o.get("noodle_slur").and_then(|v| v.trim().parse::<usize>().ok()),
+        written: o.get("noodle_written").is_some(),
         end: o.get("end").and_then(|v| v.trim().parse::<usize>().ok()).map(|e| e.min(len)).unwrap_or(len),
         loop_mode,
         loop_start,
@@ -798,7 +801,7 @@ pub fn fix_octaves(inst: &mut Instrument) -> usize {
     let tune_too = inst.mono;
     let mut fixed = 0;
     for r in inst.regions.iter_mut() {
-        if r.trigger != Trig::Attack || r.keytrack < 50.0 {
+        if r.trigger != Trig::Attack || r.keytrack < 50.0 || r.written {
             continue;
         }
         // measure at five points; act only when most of them agree

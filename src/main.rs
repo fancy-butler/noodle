@@ -1180,16 +1180,26 @@ fn tune_demo(out: &str, events: &str) {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds");
     // NOODLE_DEMO_SET: another sample set as the chanter, with its own drones (keys below 60)
     let set = std::env::var("NOODLE_DEMO_SET").ok();
-    let inst = sampler::load(&set.clone().map(std::path::PathBuf::from).unwrap_or_else(|| dir.join("uilleann-chanter-2/Uilleann chanter (recorded).sfz"))).expect("chanter");
+    // NOODLE_DEMO_PIPE=ghb|ssp: the recorded Highland pipes or Scottish smallpipes (chanter + drones)
+    let pipe_set = std::env::var("NOODLE_DEMO_PIPE").ok();
+    let (pi, chanter_sfz, drones_sfz, tonic) = match pipe_set.as_deref() {
+        Some("ghb") => (0usize, "highland-chanter-hfa/Great Highland chanter (HFA).sfz", "highland-drones/Highland drones (recorded).sfz", 69u8),
+        Some("ssp") => (1, "smallpipes-a/Scottish smallpipes (recorded).sfz", "smallpipes-a-drones/Scottish smallpipes drones (recorded).sfz", 69),
+        _ => (3, "uilleann-chanter-2/Uilleann chanter (recorded).sfz", "uilleann-drones-2/Uilleann drones (recorded).sfz", 62),
+    };
+    let inst = sampler::load(&set.clone().map(std::path::PathBuf::from).unwrap_or_else(|| dir.join(chanter_sfz))).expect("chanter");
     tx.send(Cmd::Program { layer: false, bank: sounds::SAMPLE_BANK, prog: 1, inst: Some(Arc::new(native::InstDef::Sampler(Arc::new(inst)))) }).unwrap();
     p.pipe_rec.store(true, Relaxed);
     let r = drone_rec::load_regs(&dir.join("uilleann-regulators/Uilleann regulators (recorded).sfz")).expect("regs");
     tx.send(Cmd::RegSet(Some(Arc::new(r)))).unwrap();
-    let d = drone_rec::load(&dir.join("uilleann-drones-2/Uilleann drones (recorded).sfz")).expect("drones");
+    let d = drone_rec::load(&dir.join(drones_sfz)).expect("drones");
     tx.send(Cmd::DroneLoop(Some(Arc::new(d)))).unwrap();
-    let pp = &pipes::PIPES[3];
-    p.chanter_voice.store(3, Relaxed);
-    p.pipe_tonic.store(62, Relaxed);
+    let pp = &pipes::PIPES[pi];
+    p.chanter_voice.store(pi as u8, Relaxed);
+    p.pipe_tonic.store(tonic, Relaxed);
+    if pi != 3 {
+        tx.send(Cmd::RegSet(None)).unwrap();
+    }
     p.drone_tone.store(pp.tone, Relaxed);
     p.pipe_just.store(true, Relaxed);
     p.regs_on.store(true, Relaxed);
@@ -1199,7 +1209,9 @@ fn tune_demo(out: &str, events: &str) {
     for i in 0..13 {
         p.drone_cents[i].store(i32::MIN, Relaxed);
     }
-    p.drone_rec_cents.store(if parts.contains('d') && set.is_none() { 6200 } else { i32::MIN }, Relaxed);
+    // the loop sounds at its tenor: D4 on the uilleann set, A3 on the Scottish ones
+    let tenor = if pi == 3 { 6200 } else { 5700 };
+    p.drone_rec_cents.store(if parts.contains('d') && set.is_none() { tenor } else { i32::MIN }, Relaxed);
     if set.is_some() {
         tx.send(Cmd::RegSet(None)).unwrap();
         if parts.contains('d') {

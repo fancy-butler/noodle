@@ -1,0 +1,13 @@
+// Great Highland chanter, no drones — Harmonic Frontier Audio, CC BY-NC 4.0 (see CREDITS.txt).
+// Written low A = A4. Measured low A 480.5 Hz (pipe pitch, near B-flat); tune=-153 brings it to A440, notes keep their own tuning.
+<control> default_path=samples/
+<global> loop_mode=loop_continuous ampeg_attack=0.006 ampeg_release=0.06
+<region> sample=067.wav lokey=63 hikey=68 pitch_keycenter=67 tune=-153 loop_start=15728 loop_end=62115
+<region> sample=069.wav lokey=69 hikey=70 pitch_keycenter=69 tune=-153 loop_start=42608 loop_end=169586
+<region> sample=071.wav lokey=71 hikey=72 pitch_keycenter=71 tune=-153 loop_start=15728 loop_end=61942
+<region> sample=073.wav lokey=73 hikey=73 pitch_keycenter=73 tune=-153 loop_start=15728 loop_end=62248
+<region> sample=074.wav lokey=74 hikey=75 pitch_keycenter=74 tune=-153 loop_start=15728 loop_end=62168
+<region> sample=076.wav lokey=76 hikey=77 pitch_keycenter=76 tune=-153 loop_start=16448 loop_end=65245
+<region> sample=078.wav lokey=78 hikey=78 pitch_keycenter=78 tune=-153 loop_start=16688 loop_end=66304
+<region> sample=079.wav lokey=79 hikey=80 pitch_keycenter=79 tune=-153 loop_start=15968 loop_end=63221
+<region> sample=081.wav lokey=81 hikey=85 pitch_keycenter=81 tune=-153 loop_start=15728 loop_end=62468

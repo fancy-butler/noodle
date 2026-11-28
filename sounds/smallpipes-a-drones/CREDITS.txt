@@ -1,0 +1,4 @@
+Recorded by Harmonic Frontier Audio (https://huggingface.co/Harmonic-Frontier-Audio), from their free preview dataset.
+Licence: Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0): https://creativecommons.org/licenses/by-nc/4.0/
+Free for non-commercial use. Commercial licensing: Harmonic Frontier Audio.
+Cut, looped and mapped by Noodle (Fancy Butler); drone bleed notched out of the chanter notes.

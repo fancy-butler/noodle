@@ -1,0 +1,4 @@
+// Scottish smallpipes drones in A (tenor A3 + bass A2 together) — Harmonic Frontier Audio, CC BY-NC 4.0 (see CREDITS.txt).
+// A 2.5 s stretch of the steady drones, crossfaded into a seamless loop. Tenor measured 227.2 Hz: tune=-56 puts it at A440 pitch.
+<control> default_path=samples/
+<region> sample=drones.wav lokey=0 hikey=127 pitch_keycenter=57 tune=-56 loop_mode=loop_continuous loop_start=21600 loop_end=141980 ampeg_attack=0.15 ampeg_release=0.4

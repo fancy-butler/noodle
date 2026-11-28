@@ -161,6 +161,11 @@ pub struct Settings {
     pub uil_rec: bool,
     /// uilleann pipes use the recorded drones when they're downloaded
     pub uil_drones_rec: bool,
+    /// Scottish smallpipes use the recorded chanter / drones when downloaded
+    pub ssp_rec: bool,
+    pub ssp_drones_rec: bool,
+    /// Highland pipes use the recorded drones when downloaded
+    pub ghb_drones_rec: bool,
     /// Medieval market pipes and Hümmelchen use the FreePats bagpipe in G (chanter and drones)
     pub gpipe_rec: bool,
     /// uilleann regulators use the recorded ones when they're downloaded
@@ -307,6 +312,9 @@ impl Default for Settings {
             ghb_rec: true,
             uil_rec: true,
             uil_drones_rec: true,
+            ssp_rec: true,
+            ssp_drones_rec: true,
+            ghb_drones_rec: true,
             gpipe_rec: true,
             uil_regs_rec: true,
             pipe_sounds: Vec::new(),

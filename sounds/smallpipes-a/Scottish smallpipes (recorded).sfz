@@ -1,0 +1,14 @@
+// Scottish smallpipes in A, chanter — Harmonic Frontier Audio, CC BY-NC 4.0 (see CREDITS.txt).
+// Written like the Highland chanter (low A = A4), sounding where the set does: low A = 226 Hz, an octave below.
+// tune=-44 removes the set's overall offset; each note keeps its own (just) tuning against the drones.
+<control> default_path=samples/
+<global> loop_mode=loop_continuous ampeg_attack=0.006 ampeg_release=0.06 noodle_written=1
+<region> sample=067.wav lokey=63 hikey=68 pitch_keycenter=67 tune=-44 loop_start=19879 loop_end=77473
+<region> sample=069.wav lokey=69 hikey=70 pitch_keycenter=69 tune=-44 loop_start=74119 loop_end=295035
+<region> sample=071.wav lokey=71 hikey=72 pitch_keycenter=71 tune=-44 loop_start=21079 loop_end=83085
+<region> sample=073.wav lokey=73 hikey=73 pitch_keycenter=73 tune=-44 loop_start=20839 loop_end=81546
+<region> sample=074.wav lokey=74 hikey=75 pitch_keycenter=74 tune=-44 loop_start=20599 loop_end=80505
+<region> sample=076.wav lokey=76 hikey=77 pitch_keycenter=76 tune=-44 loop_start=20839 loop_end=82459
+<region> sample=078.wav lokey=78 hikey=78 pitch_keycenter=78 tune=-44 loop_start=41479 loop_end=165029
+<region> sample=079.wav lokey=79 hikey=80 pitch_keycenter=79 tune=-44 loop_start=21319 loop_end=84491
+<region> sample=081.wav lokey=81 hikey=85 pitch_keycenter=81 tune=-44 loop_start=42679 loop_end=169479
