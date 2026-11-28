@@ -1,0 +1,22 @@
+// Whistle in D (recorded): a Wild metal whistle in D, recorded by Fancy Butler. CC0.
+// Built by Noodle from recordings of its scale; each note keeps its own tuning (half-holed notes included).
+<control> default_path=samples/
+<global> loop_mode=loop_continuous ampeg_attack=0.006 ampeg_release=0.06
+<region> sample=074.wav lokey=62 hikey=75 pitch_keycenter=74 tune=-38 loop_start=11648 loop_end=46285
+<region> sample=076.wav lokey=76 hikey=77 pitch_keycenter=76 tune=-38 loop_start=14408 loop_end=57393
+<region> sample=078.wav lokey=78 hikey=78 pitch_keycenter=78 tune=-38 loop_start=18848 loop_end=75168
+<region> sample=079.wav lokey=79 hikey=80 pitch_keycenter=79 tune=-38 loop_start=13808 loop_end=55017
+<region> sample=081.wav lokey=81 hikey=81 pitch_keycenter=81 tune=-38 loop_start=24008 loop_end=95832
+<region> sample=082.wav lokey=82 hikey=82 pitch_keycenter=82 tune=-38 loop_start=14888 loop_end=59347
+<region> sample=083.wav lokey=83 hikey=84 pitch_keycenter=83 tune=-38 loop_start=23528 loop_end=93877
+<region> sample=085.wav lokey=85 hikey=85 pitch_keycenter=85 tune=-38 loop_start=16088 loop_end=64125
+<region> sample=086.wav lokey=86 hikey=87 pitch_keycenter=86 tune=-38 loop_start=15848 loop_end=63195
+<region> sample=088.wav lokey=88 hikey=88 pitch_keycenter=88 tune=-38 loop_start=18728 loop_end=74728
+<region> sample=089.wav lokey=89 hikey=89 pitch_keycenter=89 tune=-38 loop_start=13568 loop_end=54074
+<region> sample=090.wav lokey=90 hikey=90 pitch_keycenter=90 tune=-38 loop_start=13328 loop_end=53199
+<region> sample=091.wav lokey=91 hikey=92 pitch_keycenter=91 tune=-38 loop_start=18128 loop_end=72391
+<region> sample=093.wav lokey=93 hikey=93 pitch_keycenter=93 tune=-38 loop_start=13328 loop_end=53207
+<region> sample=094.wav lokey=94 hikey=94 pitch_keycenter=94 tune=-38 loop_start=18488 loop_end=73815
+<region> sample=095.wav lokey=95 hikey=96 pitch_keycenter=95 tune=-38 loop_start=14408 loop_end=57495
+<region> sample=097.wav lokey=97 hikey=97 pitch_keycenter=97 tune=-38 loop_start=8168 loop_end=32546
+<region> sample=098.wav lokey=98 hikey=105 pitch_keycenter=98 tune=-38 loop_start=12488 loop_end=49888

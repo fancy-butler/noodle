@@ -1099,7 +1099,8 @@ impl Player {
     /// (its cuts and taps are 20–40 ms grace notes that a slow crossfade would swallow).
     fn legato_xf(&self) -> f32 {
         let n = self.inst.name.to_lowercase();
-        if n.contains("chanter") || (n.contains("pipe") && !n.contains("pan")) { 0.004 } else { 0.035 }
+        // Irish whistle too: its cuts and taps are as quick as a chanter's
+        if n.contains("chanter") || n.contains("whistle") || (n.contains("pipe") && !n.contains("pan")) { 0.004 } else { 0.035 }
     }
 
     fn release_key(&mut self, key: u8, fast: bool) {

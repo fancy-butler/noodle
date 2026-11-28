@@ -300,7 +300,10 @@ mod tests {
         let paths: Vec<std::path::PathBuf> = f.split(',').map(std::path::PathBuf::from).collect();
         let refs: Vec<&std::path::Path> = paths.iter().map(|p| p.as_path()).collect();
         let out = std::env::temp_dir().join("noodle-rec-out");
-        let (sfz, report) = build_many(&refs, "Uilleann chanter", &out, 200.0, 1600.0).expect("build");
+        let name = std::env::var("NOODLE_REC_NAME").unwrap_or_else(|_| "Uilleann chanter".into());
+        let lo: f32 = std::env::var("NOODLE_REC_LO").ok().and_then(|v| v.parse().ok()).unwrap_or(200.0);
+        let hi: f32 = std::env::var("NOODLE_REC_HI").ok().and_then(|v| v.parse().ok()).unwrap_or(1600.0);
+        let (sfz, report) = build_many(&refs, &name, &out, lo, hi).expect("build");
         for l in &report {
             println!("{l}");
         }

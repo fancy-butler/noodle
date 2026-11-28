@@ -1225,7 +1225,19 @@ fn tune_demo(out: &str, events: &str) {
             Ok("none") => None,
             _ => Some(ornament::Style::Irish),
         };
-        let song = match style { Some(st) => ornament::apply(&song, 0, st, 62), None => song };
+        // NOODLE_DEMO_TRANSPOSE: semitones (a whistle plays an octave up); NOODLE_DEMO_TONIC: the instrument's bottom note
+        let tr: i32 = std::env::var("NOODLE_DEMO_TRANSPOSE").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        let tonic: u8 = std::env::var("NOODLE_DEMO_TONIC").ok().and_then(|v| v.parse().ok()).unwrap_or(62);
+        let mut song = song;
+        if tr != 0 {
+            for e in song.evs.iter_mut().filter(|e| e.st == 0x90 || e.st == 0x80) {
+                e.d1 = (e.d1 as i32 + tr).clamp(0, 127) as u8;
+            }
+            for n in song.notes.iter_mut() {
+                n.key = (n.key as i32 + tr).clamp(0, 127) as u8;
+            }
+        }
+        let song = match style { Some(st) => ornament::apply(&song, 0, st, tonic), None => song };
         let lead = 2.0;
         let mut lines = Vec::new();
         for e in song.evs.iter().filter(|e| e.ch == 0) {
