@@ -1,0 +1,26 @@
+Built by Noodle from lowd.wav
+For your own use unless the recording's owner has said otherwise.
+
+21 notes
+lowd.wav: 21 notes, +4 ¢ from A440 (removed)
+D4: 294.2 Hz, -1 ¢ of its own, 1.9 s steady
+E4: 332.5 Hz, +11 ¢ of its own, 1.7 s steady
+F♯4: 369.1 Hz, -9 ¢ of its own, 1.7 s steady
+G4: 389.6 Hz, -15 ¢ of its own, 1.5 s steady
+A4: 441.1 Hz, +0 ¢ of its own, 1.7 s steady
+A♯4: 475.1 Hz, +28 ¢ of its own, 1.2 s steady
+B4: 488.9 Hz, -22 ¢ of its own, 1.9 s steady
+C5: 528.1 Hz, +12 ¢ of its own, 1.7 s steady
+C♯5: 546.8 Hz, -28 ¢ of its own, 1.3 s steady
+D5: 588.9 Hz, +0 ¢ of its own, 1.7 s steady
+E5: 662.7 Hz, +5 ¢ of its own, 1.5 s steady
+F5: 692.5 Hz, -19 ¢ of its own, 1.5 s steady
+F♯5: 739.5 Hz, -6 ¢ of its own, 1.6 s steady
+G5: 770.6 Hz, -34 ¢ of its own, 1.5 s steady
+G♯5: 839.6 Hz, +14 ¢ of its own, 0.9 s steady
+A5: 878.0 Hz, -8 ¢ of its own, 1.5 s steady
+A♯5: 947.9 Hz, +24 ¢ of its own, 1.3 s steady
+B5: 992.2 Hz, +3 ¢ of its own, 1.6 s steady
+C6: 1053.1 Hz, +6 ¢ of its own, 0.9 s steady
+C♯6: 1097.6 Hz, -22 ¢ of its own, 1.1 s steady
+D6: 1193.7 Hz, +23 ¢ of its own, 1.0 s steady

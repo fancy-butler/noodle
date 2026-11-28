@@ -5961,7 +5961,12 @@ impl App {
                 if chart_for_sound(&self.preset_name(self.s.main)) == Some((c, t)) {
                     return; // already on a sound for this very instrument and key
                 }
-                self.best_sound(gm_for_chart(c, t))
+                // a recording made for this very instrument and key (your low D whistle) comes first
+                let own = self.presets.iter().find(|p| p.bank == sounds::SAMPLE_BANK && p.name.contains("(recorded)") && chart_for_sound(&p.name) == Some((c, t))).map(|p| (p.bank, p.prog));
+                match own {
+                    Some(bp) => bp,
+                    None => self.best_sound(gm_for_chart(c, t)),
+                }
             }
         };
         if bp != self.s.main {

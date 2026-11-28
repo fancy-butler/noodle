@@ -71,18 +71,24 @@ pub fn find_notes(mono: &[f32], rate: u32, lo: f32, hi: f32) -> Vec<Found> {
         i += hop;
     }
     let loud = track.iter().map(|t| t.1).fold(0f32, f32::max);
+    // the gate: well over the room's noise, and not far below the loudest note — a low whistle's
+    // bottom octave sits ~30 dB under its top, so the gate goes by the noise floor too
+    let mut lv: Vec<f32> = track.iter().map(|t| t.1).collect();
+    lv.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let noise = lv.get(lv.len() / 10).copied().unwrap_or(0.0);
+    let gate = (noise * 6.0).max(loud * 0.012).min(loud * 0.08);
     let cents = |hz: f32| 1200.0 * (hz / 440.0).log2() + 6900.0;
     let mut runs: Vec<(usize, usize, f32)> = Vec::new(); // frames, median cents
     let mut s = 0;
     while s < track.len() {
-        if track[s].0 <= 0.0 || track[s].1 < loud * 0.08 {
+        if track[s].0 <= 0.0 || track[s].1 < gate {
             s += 1;
             continue;
         }
         let c0 = cents(track[s].0);
         let mut e = s + 1;
         let mut run: Vec<f32> = vec![c0];
-        while e < track.len() && track[e].0 > 0.0 && track[e].1 >= loud * 0.08 {
+        while e < track.len() && track[e].0 > 0.0 && track[e].1 >= gate {
             let c = cents(track[e].0);
             let mut sorted = run.clone();
             sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());

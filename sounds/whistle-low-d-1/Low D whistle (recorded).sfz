@@ -1,0 +1,25 @@
+// Low D whistle (recorded): a Dixon low D whistle, recorded by Fancy Butler. CC0.
+// Built by Noodle from recordings of its scale; each note keeps its own tuning (half-holed notes included).
+<control> default_path=samples/
+<global> loop_mode=loop_continuous ampeg_attack=0.006 ampeg_release=0.06
+<region> sample=062.wav lokey=58 hikey=63 pitch_keycenter=62 tune=-4 loop_start=21128 loop_end=83636
+<region> sample=064.wav lokey=64 hikey=65 pitch_keycenter=64 tune=-4 loop_start=18488 loop_end=73424
+<region> sample=066.wav lokey=66 hikey=66 pitch_keycenter=66 tune=-4 loop_start=19328 loop_end=76611
+<region> sample=067.wav lokey=67 hikey=68 pitch_keycenter=67 tune=-4 loop_start=16808 loop_end=66779
+<region> sample=069.wav lokey=69 hikey=69 pitch_keycenter=69 tune=-4 loop_start=18488 loop_end=73614
+<region> sample=070.wav lokey=70 hikey=70 pitch_keycenter=70 tune=-4 loop_start=12728 loop_end=50512
+<region> sample=071.wav lokey=71 hikey=71 pitch_keycenter=71 tune=-4 loop_start=21248 loop_end=84576
+<region> sample=072.wav lokey=72 hikey=72 pitch_keycenter=72 tune=-4 loop_start=18728 loop_end=74582
+<region> sample=073.wav lokey=73 hikey=73 pitch_keycenter=73 tune=-4 loop_start=14288 loop_end=56742
+<region> sample=074.wav lokey=74 hikey=75 pitch_keycenter=74 tune=-4 loop_start=18968 loop_end=75549
+<region> sample=076.wav lokey=76 hikey=76 pitch_keycenter=76 tune=-4 loop_start=16688 loop_end=66389
+<region> sample=077.wav lokey=77 hikey=77 pitch_keycenter=77 tune=-4 loop_start=17048 loop_end=67903
+<region> sample=078.wav lokey=78 hikey=78 pitch_keycenter=78 tune=-4 loop_start=17648 loop_end=70335
+<region> sample=079.wav lokey=79 hikey=79 pitch_keycenter=79 tune=-4 loop_start=16568 loop_end=66069
+<region> sample=080.wav lokey=80 hikey=80 pitch_keycenter=80 tune=-4 loop_start=9008 loop_end=35819
+<region> sample=081.wav lokey=81 hikey=81 pitch_keycenter=81 tune=-4 loop_start=15968 loop_end=63560
+<region> sample=082.wav lokey=82 hikey=82 pitch_keycenter=82 tune=-4 loop_start=14168 loop_end=56511
+<region> sample=083.wav lokey=83 hikey=83 pitch_keycenter=83 tune=-4 loop_start=17288 loop_end=68962
+<region> sample=084.wav lokey=84 hikey=84 pitch_keycenter=84 tune=-4 loop_start=9488 loop_end=37724
+<region> sample=085.wav lokey=85 hikey=85 pitch_keycenter=85 tune=-4 loop_start=11528 loop_end=45885
+<region> sample=086.wav lokey=86 hikey=93 pitch_keycenter=86 tune=-4 loop_start=9968 loop_end=39721
