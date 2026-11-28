@@ -82,6 +82,7 @@ pub const PACKS: &[Pack] = &[
     vcsl("Saxello (straight)", "Woodwinds", "Aerophones/Reed Aerophones/Saxello - Non-Vibrato.sfz"),
     vsco("Oboe (no vibrato)", "Woodwinds", "OboeSusNV.sfz"),
     vsco("Bassoon (vibrato)", "Woodwinds", "BassoonVib.sfz"),
+    Pack { name: "Button accordion (FreePats)", group: "Free reeds", src: Src::Sfz("freepats", "button-accordion-HN", "main", "PRESET Button Accordion HN tuned.sfz"), credit: "FreePats Button Accordion HN · Hohner recorded by Jeff Stauffer · CC0" },
     vcsl("Harmonica, Special 20 in C", "Free reeds", "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C - Normal.sfz"),
     vcsl("Harmonica, Special 20 in C (vibrato)", "Free reeds", "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C - Vib.sfz"),
     vcsl("Chromatic harmonica, Super 64", "Free reeds", "Aerophones/Free Aerophones/Harmonica-Hohner-Super64 - Normal.sfz"),
@@ -112,6 +113,8 @@ pub const PACKS: &[Pack] = &[
     Pack { name: "Double bass, arco (Smolken)", group: "Strings", src: Src::Sfz("sfzinstruments", "dsmolken.double-bass", "master", "d_smolken_rubner_bass_arco.sfz"), credit: "Double bass · D. Smolken · CC0" },
     Pack { name: "Double bass, pizzicato (Smolken)", group: "Strings", src: Src::Sfz("sfzinstruments", "dsmolken.double-bass", "master", "d_smolken_rubner_bass_pizz.sfz"), credit: "Double bass · D. Smolken · CC0" },
     Pack { name: "Meatbass (bowed double bass)", group: "Strings", src: Src::Sfz("sfzinstruments", "karoryfer.meatbass", "master", "Programs/arco_basic.sfz"), credit: "Meatbass · Karoryfer Samples · CC0" },
+    Pack { name: "Classical guitar (FreePats)", group: "Plucked", src: Src::Sfz("freepats", "spanish-classical-guitar", "main", "SpanishClassicalGuitar-20190618.sfz"), credit: "FreePats Spanish Classical Guitar · CC0" },
+    Pack { name: "Banjo, 5-string (Kay)", group: "Plucked", src: Src::Sfz("sfzinstruments", "FlameStudios.Kay5StringBanjo", "master", "FS KayBanjo (release mw1).sfz"), credit: "FS Kay 5-String Banjo · FlameStudios, SFZ by S. Christian Collins · GPL-3.0-or-later" },
     vcsl("Folk harp", "Plucked", "Chordophones/Composite Chordophones/Folk Harp.sfz"),
     vcsl("Concert harp", "Plucked", "Chordophones/Composite Chordophones/Concert Harp.sfz"),
     vcsl("Strumstick", "Plucked", "Chordophones/Composite Chordophones/Strumstick.sfz"),
@@ -202,7 +205,10 @@ pub fn better_for_gm(prog: i32) -> Option<&'static Pack> {
         13 => "Xylophone",
         14 => "Tubular bells",
         19 | 20 => "Pipe organ",
+        21 | 23 => "Button accordion (FreePats)",
         22 => "Harmonica in C (Hohner Special 20)",
+        24 => "Classical guitar (FreePats)",
+        105 => "Banjo, 5-string (Kay)",
         40 => "Solo violin",
         42 => "Cello section",
         43 => "Double bass",
@@ -309,10 +315,16 @@ fn parent(p: &str) -> &str {
 
 /// Sample files and #include files an SFZ refers to (relative to the SFZ's folder).
 pub fn sfz_refs(text: &str) -> (Vec<String>, Vec<String>) {
+    let mut dp = String::new();
+    sfz_refs_in(text, &mut dp)
+}
+
+/// `sfz_refs` for one file of several: `default_path` comes in from the files before it
+/// (the top .sfz's <control> applies to the regions its #includes hold) and goes out changed.
+pub fn sfz_refs_in(text: &str, default_path: &mut String) -> (Vec<String>, Vec<String>) {
     let mut defines: Vec<(String, String)> = Vec::new();
     let mut includes = Vec::new();
     let mut samples = Vec::new();
-    let mut default_path = String::new();
     let mut in_control = false;
     // drop block comments
     let mut t = String::new();
@@ -333,9 +345,26 @@ pub fn sfz_refs(text: &str) -> (Vec<String>, Vec<String>) {
             }
             continue;
         }
-        if let Some(inc) = tl.strip_prefix("#include") {
-            includes.push(inc.trim().trim_matches('"').replace('\\', "/"));
-            continue;
+        // #include "file" anywhere on the line; what's around it is ordinary text
+        if line.contains("#include") {
+            let mut kept = String::new();
+            let mut rest = line.as_str();
+            while let Some(i) = rest.find("#include") {
+                kept.push_str(&rest[..i]);
+                let after = &rest[i + 8..];
+                match after.find('"').and_then(|a| after[a + 1..].find('"').map(|b| (a, a + 1 + b))) {
+                    Some((a, b)) => {
+                        includes.push(after[a + 1..b].replace('\\', "/"));
+                        rest = &after[b + 1..];
+                    }
+                    None => {
+                        includes.push(after.trim().replace('\\', "/"));
+                        rest = "";
+                    }
+                }
+            }
+            kept.push_str(rest);
+            line = kept;
         }
         for (k, v) in &defines {
             line = line.replace(k.as_str(), v);
@@ -345,13 +374,13 @@ pub fn sfz_refs(text: &str) -> (Vec<String>, Vec<String>) {
         loop {
             match seg.find('<') {
                 Some(i) => {
-                    scan_ops(&seg[..i], in_control, &mut default_path, &mut samples);
+                    scan_ops(&seg[..i], in_control, default_path, &mut samples);
                     let Some(j) = seg[i..].find('>') else { break };
                     in_control = seg[i + 1..i + j].trim() == "control";
                     seg = &seg[i + j + 1..];
                 }
                 None => {
-                    scan_ops(seg, in_control, &mut default_path, &mut samples);
+                    scan_ops(seg, in_control, default_path, &mut samples);
                     break;
                 }
             }
@@ -434,14 +463,16 @@ impl Downloads {
                 // the .sfz and anything it #includes
                 let mut texts: Vec<(String, Vec<u8>)> = Vec::new();
                 let mut todo = vec![sfz.to_string()];
+                let mut dp = String::new();
                 let mut samples = Vec::new();
                 while let Some(f) = todo.pop() {
                     if texts.iter().any(|t| t.0 == f) || texts.len() > 64 {
                         continue;
                     }
                     let b = fetch(&raw_url(owner, repo, branch, &f))?;
-                    let (inc, smp) = sfz_refs(&String::from_utf8_lossy(&b));
-                    let dir = parent(&f).to_string();
+                    let (inc, smp) = sfz_refs_in(&String::from_utf8_lossy(&b), &mut dp);
+                    // includes are relative to the top .sfz's folder (SFZ spec)
+                    let dir = parent(sfz).to_string();
                     for i in inc {
                         todo.push(normalize(&format!("{dir}/{i}")));
                     }

@@ -348,7 +348,7 @@ fn region_from(o: &Ops, sample: Arc<Sample>) -> Region {
 }
 
 /// Strip comments, apply #define, inline #include.
-fn preprocess(path: &Path, defines: &mut HashMap<String, String>, depth: u32) -> String {
+fn preprocess(path: &Path, root: &Path, defines: &mut HashMap<String, String>, depth: u32) -> String {
     let Ok(src) = std::fs::read(path) else { return String::new() };
     let src = String::from_utf8_lossy(&src).to_string();
     // block comments
@@ -376,16 +376,30 @@ fn preprocess(path: &Path, defines: &mut HashMap<String, String>, depth: u32) ->
             }
             continue;
         }
-        if let Some(inc) = t.strip_prefix("#include") {
-            let name = inc.trim().trim_matches('"');
+        // #include "file" anywhere on the line (`<group> #include "x.sfzh" lokey=3`): inline it there.
+        // Paths are relative to the top .sfz's folder (falling back to the including file's).
+        let mut l = String::new();
+        let mut rest = line;
+        while let Some(i) = rest.find("#include") {
+            l.push_str(&rest[..i]);
+            let after = &rest[i + 8..];
+            let (name, tail) = match after.find('"').and_then(|a| after[a + 1..].find('"').map(|b| (a, a + 1 + b))) {
+                Some((a, b)) => (&after[a + 1..b], &after[b + 1..]),
+                None => (after.trim(), ""),
+            };
             if depth < 8 {
-                let p = path.parent().unwrap_or(Path::new(".")).join(name.replace('\\', "/"));
-                res.push_str(&preprocess(&p, defines, depth + 1));
-                res.push('\n');
+                let name = name.replace('\\', "/");
+                let mut p = root.join(&name);
+                if !p.exists() {
+                    p = path.parent().unwrap_or(Path::new(".")).join(&name);
+                }
+                l.push(' ');
+                l.push_str(preprocess(&p, root, defines, depth + 1).trim_end());
+                l.push(' ');
             }
-            continue;
+            rest = tail;
         }
-        let mut l = line.to_string();
+        l.push_str(rest);
         if l.contains('$') {
             let mut keys: Vec<&String> = defines.keys().collect();
             keys.sort_by_key(|k| std::cmp::Reverse(k.len()));
@@ -427,7 +441,7 @@ fn opcodes(seg: &str) -> Vec<(String, String)> {
 
 pub fn load_sfz(path: &Path) -> Result<Instrument, String> {
     let mut defines = HashMap::new();
-    let text = preprocess(path, &mut defines, 0);
+    let text = preprocess(path, path.parent().unwrap_or(Path::new(".")), &mut defines, 0);
     let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
     let mut default_path = String::new();
     let mut level: [Ops; 4] = Default::default(); // global, master, group, region
