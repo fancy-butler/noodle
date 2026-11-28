@@ -1,0 +1,25 @@
+// Low D whistle (recorded): a Dixon low D whistle, recorded by Fancy Butler. CC0.
+// Built by Noodle from recordings of its scale; tongued notes keep their real attack (noodle_slur = where a slur joins).
+<control> default_path=samples/
+<global> loop_mode=loop_continuous ampeg_attack=0.006 ampeg_release=0.06
+<region> sample=062.wav lokey=58 hikey=63 pitch_keycenter=62 tune=-4 loop_start=25688 loop_end=88196 noodle_slur=4560
+<region> sample=064.wav lokey=64 hikey=65 pitch_keycenter=64 tune=-4 loop_start=18488 loop_end=73424
+<region> sample=066.wav lokey=66 hikey=66 pitch_keycenter=66 tune=-4 loop_start=24128 loop_end=81411 noodle_slur=4800
+<region> sample=067.wav lokey=67 hikey=68 pitch_keycenter=67 tune=-4 loop_start=20888 loop_end=70859 noodle_slur=4080
+<region> sample=069.wav lokey=69 hikey=69 pitch_keycenter=69 tune=-4 loop_start=22568 loop_end=77694 noodle_slur=4080
+<region> sample=070.wav lokey=70 hikey=70 pitch_keycenter=70 tune=-4 loop_start=12728 loop_end=50512
+<region> sample=071.wav lokey=71 hikey=71 pitch_keycenter=71 tune=-4 loop_start=24848 loop_end=88176 noodle_slur=3600
+<region> sample=072.wav lokey=72 hikey=72 pitch_keycenter=72 tune=-4 loop_start=33368 loop_end=89222 noodle_slur=14640
+<region> sample=073.wav lokey=73 hikey=73 pitch_keycenter=73 tune=-4 loop_start=19328 loop_end=61782 noodle_slur=5040
+<region> sample=074.wav lokey=74 hikey=75 pitch_keycenter=74 tune=-4 loop_start=23528 loop_end=80109 noodle_slur=4560
+<region> sample=076.wav lokey=76 hikey=76 pitch_keycenter=76 tune=-4 loop_start=20768 loop_end=70469 noodle_slur=4080
+<region> sample=077.wav lokey=77 hikey=77 pitch_keycenter=77 tune=-4 loop_start=19928 loop_end=70783 noodle_slur=2880
+<region> sample=078.wav lokey=78 hikey=78 pitch_keycenter=78 tune=-4 loop_start=20048 loop_end=72735 noodle_slur=2400
+<region> sample=079.wav lokey=79 hikey=79 pitch_keycenter=79 tune=-4 loop_start=18968 loop_end=68469 noodle_slur=2400
+<region> sample=080.wav lokey=80 hikey=80 pitch_keycenter=80 tune=-4 loop_start=9008 loop_end=35819
+<region> sample=081.wav lokey=81 hikey=81 pitch_keycenter=81 tune=-4 loop_start=19568 loop_end=67160 noodle_slur=3600
+<region> sample=082.wav lokey=82 hikey=82 pitch_keycenter=82 tune=-4 loop_start=17048 loop_end=59391 noodle_slur=2880
+<region> sample=083.wav lokey=83 hikey=83 pitch_keycenter=83 tune=-4 loop_start=20168 loop_end=71842 noodle_slur=2880
+<region> sample=084.wav lokey=84 hikey=84 pitch_keycenter=84 tune=-4 loop_start=9488 loop_end=37724
+<region> sample=085.wav lokey=85 hikey=85 pitch_keycenter=85 tune=-4 loop_start=14168 loop_end=48525 noodle_slur=2640
+<region> sample=086.wav lokey=86 hikey=93 pitch_keycenter=86 tune=-4 loop_start=12848 loop_end=42601 noodle_slur=2880

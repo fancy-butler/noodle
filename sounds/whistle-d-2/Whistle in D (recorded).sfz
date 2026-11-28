@@ -1,0 +1,22 @@
+// Whistle in D (recorded): a Wild metal whistle in D, recorded by Fancy Butler. CC0.
+// Built by Noodle from recordings of its scale; tongued notes keep their real attack (noodle_slur = where a slur joins).
+<control> default_path=samples/
+<global> loop_mode=loop_continuous ampeg_attack=0.006 ampeg_release=0.06
+<region> sample=074.wav lokey=70 hikey=75 pitch_keycenter=74 tune=-37 loop_start=21968 loop_end=78782 noodle_slur=2880
+<region> sample=076.wav lokey=76 hikey=77 pitch_keycenter=76 tune=-37 loop_start=22448 loop_end=89518
+<region> sample=078.wav lokey=78 hikey=78 pitch_keycenter=78 tune=-37 loop_start=19928 loop_end=79375
+<region> sample=079.wav lokey=79 hikey=80 pitch_keycenter=79 tune=-37 loop_start=14648 loop_end=58387
+<region> sample=081.wav lokey=81 hikey=81 pitch_keycenter=81 tune=-37 loop_start=24008 loop_end=95832
+<region> sample=082.wav lokey=82 hikey=82 pitch_keycenter=82 tune=-37 loop_start=14888 loop_end=59347
+<region> sample=083.wav lokey=83 hikey=84 pitch_keycenter=83 tune=-37 loop_start=24008 loop_end=95769
+<region> sample=085.wav lokey=85 hikey=85 pitch_keycenter=85 tune=-37 loop_start=16088 loop_end=64125
+<region> sample=086.wav lokey=86 hikey=87 pitch_keycenter=86 tune=-37 loop_start=18608 loop_end=66311 noodle_slur=2640
+<region> sample=088.wav lokey=88 hikey=88 pitch_keycenter=88 tune=-37 loop_start=18968 loop_end=75732
+<region> sample=089.wav lokey=89 hikey=89 pitch_keycenter=89 tune=-37 loop_start=16328 loop_end=57277 noodle_slur=2640
+<region> sample=090.wav lokey=90 hikey=90 pitch_keycenter=90 tune=-37 loop_start=16448 loop_end=56319 noodle_slur=3120
+<region> sample=091.wav lokey=91 hikey=92 pitch_keycenter=91 tune=-37 loop_start=21008 loop_end=75271 noodle_slur=2880
+<region> sample=093.wav lokey=93 hikey=93 pitch_keycenter=93 tune=-37 loop_start=13328 loop_end=53207
+<region> sample=094.wav lokey=94 hikey=94 pitch_keycenter=94 tune=-37 loop_start=21608 loop_end=76935 noodle_slur=3120
+<region> sample=095.wav lokey=95 hikey=96 pitch_keycenter=95 tune=-37 loop_start=17648 loop_end=62589 noodle_slur=2640
+<region> sample=097.wav lokey=97 hikey=97 pitch_keycenter=97 tune=-37 loop_start=11648 loop_end=37835 noodle_slur=2880
+<region> sample=098.wav lokey=98 hikey=105 pitch_keycenter=98 tune=-37 loop_start=15488 loop_end=54655 noodle_slur=2400

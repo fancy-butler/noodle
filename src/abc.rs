@@ -72,6 +72,14 @@ pub fn from_session(name: &str, kind: &str, meter: &str, mode: &str, body: &str)
     format!("X:1\nT:{name}\nR:{kind}\nM:{meter}\nL:{l}\nK:{k}\n{}\n", body.join("\n"))
 }
 
+/// 6/8, 9/8, 12/8 are compound (beats of three eighths); 3/4, 4/4, 2/2… simple.
+fn meter_compound(m: &str) -> Option<bool> {
+    let m = m.trim();
+    let mut it = m.split('/');
+    let (n, d) = (it.next()?.trim().parse::<u32>().ok()?, it.next()?.trim().parse::<u32>().ok()?);
+    Some(d == 8 && n % 3 == 0 && n >= 6)
+}
+
 fn meter_value(m: &str) -> f64 {
     let m = m.trim();
     match m {
@@ -1044,7 +1052,7 @@ pub fn to_song_opts(text: &str, bank: i32, program: i32, opts: Opts) -> Result<(
         npc[1] = n_back;
     }
     info.chords = chords;
-    let song = Song { name: format!("{} ({})", info.title, info.key_label), notes, evs, dur, channels: if has_backing { 0b11 } else { 1 }, programs, notes_per_ch: npc, own_sound: false, qpm: qpm as f32, bars };
+    let song = Song { name: format!("{} ({})", info.title, info.key_label), notes, evs, dur, channels: if has_backing { 0b11 } else { 1 }, programs, notes_per_ch: npc, own_sound: false, qpm: qpm as f32, bars, compound: meter_compound(&info.meter) };
     Ok((song, info))
 }
 

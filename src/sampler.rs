@@ -164,6 +164,8 @@ pub struct Region {
     pub sustain: f32,
     pub release: f32,
     pub offset: usize,
+    /// where a slurred note joins the sample: past its tongued attack (noodle_slur, in samples)
+    pub slur: Option<usize>,
     pub end: usize,
     pub loop_mode: LoopMode,
     pub loop_start: usize,
@@ -324,6 +326,7 @@ fn region_from(o: &Ops, sample: Arc<Sample>) -> Region {
         sustain: (f(o, "ampeg_sustain", 100.0) / 100.0).clamp(0.0, 1.0),
         release: f(o, "ampeg_release", 0.0).max(0.008),
         offset: f(o, "offset", 0.0).max(0.0) as usize,
+        slur: o.get("noodle_slur").and_then(|v| v.trim().parse::<usize>().ok()),
         end: o.get("end").and_then(|v| v.trim().parse::<usize>().ok()).map(|e| e.min(len)).unwrap_or(len),
         loop_mode,
         loop_start,
@@ -1076,7 +1079,8 @@ impl Player {
                 let idx = self.voices.iter().enumerate().max_by(|a, b| (a.1.stage == Stage::Release, a.1.age).partial_cmp(&(b.1.stage == Stage::Release, b.1.age)).unwrap()).map(|x| x.0).unwrap_or(0);
                 self.voices.swap_remove(idx);
             }
-            let skip = if legato { ((r.sample.rate * 0.06) as usize).min(r.end.saturating_sub(1)) } else { 0 };
+            // slurred: join the note past its attack (a recorded tongued start is only for tongued notes)
+            let skip = if legato { r.slur.unwrap_or((r.sample.rate * 0.06) as usize).min(r.end.saturating_sub(1)) } else { 0 };
             self.voices.push(Voice {
                 r: i,
                 key,

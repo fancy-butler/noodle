@@ -1259,6 +1259,12 @@ fn tune_demo(out: &str, events: &str) {
             }
         }
         lines.push(format!("{:.4} dronesoff", song.dur + lead + 0.3));
+        // NOODLE_DEMO_DUMP: keep the event list (and where each bar falls) to add parts to it
+        if let Ok(p) = std::env::var("NOODLE_DEMO_DUMP") {
+            let mut d = lines.clone();
+            d.extend(song.bars.iter().map(|b| format!("# bar {:.4}", b + lead)));
+            let _ = std::fs::write(p, d.join("\n"));
+        }
         text = lines.join("\n");
     }
     let mut evs: Vec<(f64, Vec<String>)> = text.lines().filter_map(|ln| {

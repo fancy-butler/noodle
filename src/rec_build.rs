@@ -214,9 +214,25 @@ pub fn build_many(srcs: &[&Path], name: &str, dir: &Path, lo: f32, hi: f32) -> R
             continue;
         }
         let xf = ((rate as f32 * 0.04) as usize).min((le - ls) / 3).min(ls - s0);
-        let mut nl: Vec<f32> = l[s0..=le].to_vec();
-        let mut nr: Vec<f32> = r[s0..=le].to_vec();
-        let (lls, lle) = (ls - s0, le - s0);
+        // the note's real attack, when it was tongued (a dip before it, not a slur from the last
+        // note): the sample starts there, and a slurred note joins past it (noodle_slur)
+        let note_rms = (mono[s0..s1].iter().map(|v| v * v).sum::<f32>() / (s1 - s0) as f32).sqrt();
+        let fr = (rate / 200) as usize; // 5 ms
+        let frame_rms = |at: usize| -> f32 { let a = at.saturating_sub(fr); (mono[a..at.max(a + 1)].iter().map(|v| v * v).sum::<f32>() / (at - a).max(1) as f32).sqrt() };
+        let mut a0 = s0;
+        let mut attack = None;
+        while a0 > fr && s0 - a0 < (rate as f32 * 0.3) as usize {
+            if frame_rms(a0) < note_rms * 0.12 {
+                attack = Some(a0.saturating_sub(fr * 2));
+                break;
+            }
+            a0 -= fr;
+        }
+        let start = attack.unwrap_or(s0);
+        let slur = s0 - start;
+        let mut nl: Vec<f32> = l[start..=le].to_vec();
+        let mut nr: Vec<f32> = r[start..=le].to_vec();
+        let (lls, lle) = (ls - start, le - start);
         for k in 0..xf {
             let t = (k + 1) as f32 / xf as f32;
             let (a, b) = (lle + 1 - xf + k, lls - xf + k);
@@ -229,7 +245,7 @@ pub fn build_many(srcs: &[&Path], name: &str, dir: &Path, lo: f32, hi: f32) -> R
         }
         let rms = (nl[lls..lle].iter().chain(&nr[lls..lle]).map(|v| v * v).sum::<f32>() / (2 * (lle - lls)) as f32).sqrt();
         let g = 0.18 / rms.max(1e-4);
-        let fade = (rate / 200) as usize;
+        let fade = if attack.is_some() { (rate / 1000) as usize } else { (rate / 200) as usize };
         let file = format!("{:03}.wav", n.key);
         let spec = hound::WavSpec { channels: 2, sample_rate: rate, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
         let mut w = hound::WavWriter::create(out.join("samples").join(&file), spec).map_err(|e| e.to_string())?;
@@ -241,7 +257,8 @@ pub fn build_many(srcs: &[&Path], name: &str, dir: &Path, lo: f32, hi: f32) -> R
         w.finalize().map_err(|e| e.to_string())?;
         let lo_k = if i == 0 { n.key.saturating_sub(4) } else { (keys[i - 1] + n.key) / 2 + 1 };
         let hi_k = if i + 1 == keys.len() { n.key.saturating_add(4).min(127) } else { (n.key + keys[i + 1]) / 2 };
-        sfz.push_str(&format!("<region> sample={file} lokey={lo_k} hikey={hi_k} pitch_keycenter={} tune={:.0} loop_start={lls} loop_end={lle}\n", n.key, -offset));
+        let slur_op = if attack.is_some() { format!(" noodle_slur={slur}") } else { String::new() };
+        sfz.push_str(&format!("<region> sample={file} lokey={lo_k} hikey={hi_k} pitch_keycenter={} tune={:.0} loop_start={lls} loop_end={lle}{slur_op}\n", n.key, -offset));
         report.push(format!("{}: {:.1} Hz, {:+.0} ¢ of its own, {:.1} s steady", crate::theory::note_name_oct(n.key), n.hz, n.cents - offset, (n.end - n.start) as f32 / rate as f32));
     }
     let path = out.join(format!("{name}.sfz"));

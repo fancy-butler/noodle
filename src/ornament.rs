@@ -129,6 +129,10 @@ fn shape(song: &Song, m: &[(f64, f64, u8, u8)]) -> (Kind, f64) {
     if md >= 0.42 {
         return (Kind::Air, q);
     }
+    if song.compound == Some(false) {
+        // a waltz, mazurka or march: beats are crotchets
+        return (if (bar_q - 3.0).abs() < 0.3 { Kind::Other } else { Kind::Reel }, q);
+    }
     if (bar_q - 3.0).abs() < 0.3 && (md - bar / 6.0).abs() < bar / 12.0 {
         return (Kind::Jig, bar / 2.0);
     }
@@ -311,7 +315,7 @@ mod tests {
             t += l;
         }
         let bars = (0..((t / bar) as usize + 1)).map(|i| i as f64 * bar).collect();
-        Song { name: "t".into(), notes, evs, dur: t, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm, bars }
+        Song { name: "t".into(), notes, evs, dur: t, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm, bars, compound: None }
     }
 
     #[test]
@@ -502,7 +506,7 @@ mod feel_tests {
             evs.push(SongEv { t: t + e, ch: 0, st: 0x80, d1: 74 + (i % 5) as u8, d2: 0 });
         }
         let bars: Vec<f64> = (0..9).map(|i| i as f64 * 8.0 * e).collect();
-        let s = Song { name: "r".into(), notes, evs, dur: 64.0 * e, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm: 200.0, bars };
+        let s = Song { name: "r".into(), notes, evs, dur: 64.0 * e, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm: 200.0, bars, compound: None };
         let o = feel(&s, 0, true, 1);
         let ons: Vec<f64> = o.evs.iter().filter(|x| x.st == 0x90).map(|x| x.t).collect();
         // first eighth of a pair longer than the second

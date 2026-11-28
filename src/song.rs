@@ -37,6 +37,8 @@ pub struct Song {
     pub own_sound: bool,
     /// quarter notes per minute (the first tempo), for drawing note values
     pub qpm: f32,
+    /// from the time signature, when known: Some(true) compound (6/8, 9/8, 12/8), Some(false) simple (3/4, 4/4…)
+    pub compound: Option<bool>,
     /// bar line times (seconds), where the file says; empty = unknown
     pub bars: Vec<f64>,
 }
@@ -222,7 +224,7 @@ pub fn parse(bytes: &[u8], name: String) -> Result<Song, String> {
     if notes.is_empty() {
         return Err("That MIDI file has no notes in it.".into());
     }
-    Ok(Song { name, notes, evs, dur: dur + 0.5, channels, programs, notes_per_ch, own_sound: false, qpm: (60_000_000.0 / first_tempo.unwrap_or(500_000.0)) as f32, bars })
+    Ok(Song { name, notes, evs, dur: dur + 0.5, channels, programs, notes_per_ch, own_sound: false, qpm: (60_000_000.0 / first_tempo.unwrap_or(500_000.0)) as f32, bars, compound: None })
 }
 
 /// Build a tiny song that plays a scale up and back down — used by "Hear it".
@@ -249,5 +251,5 @@ pub fn scale_song(keys: &[u8], bpm: f32, bank: i32, program: i32) -> Song {
     programs[0] = program as i16;
     let mut npc = [0u32; 16];
     npc[0] = notes.len() as u32;
-    Song { name: "Scale".into(), notes, evs, dur, channels: 1, programs, notes_per_ch: npc, own_sound: true, qpm: bpm.max(30.0), bars: Vec::new() }
+    Song { name: "Scale".into(), notes, evs, dur, channels: 1, programs, notes_per_ch: npc, own_sound: true, qpm: bpm.max(30.0), bars: Vec::new(), compound: None }
 }

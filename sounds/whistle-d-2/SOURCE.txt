@@ -1,0 +1,23 @@
+Built by Noodle from whistle.wav
+For your own use unless the recording's owner has said otherwise.
+
+18 notes
+whistle.wav: 18 notes, +37 ¢ from A440 (removed)
+D5: 601.0 Hz, +3 ¢ of its own, 1.7 s steady
+E5: 673.4 Hz, +0 ¢ of its own, 2.0 s steady
+F♯5: 743.2 Hz, -29 ¢ of its own, 1.8 s steady
+G5: 788.1 Hz, -28 ¢ of its own, 1.3 s steady
+A5: 897.4 Hz, -3 ¢ of its own, 2.1 s steady
+A♯5: 967.3 Hz, +27 ¢ of its own, 1.4 s steady
+B5: 1012.6 Hz, +6 ¢ of its own, 2.1 s steady
+C♯6: 1145.2 Hz, +19 ¢ of its own, 1.5 s steady
+D6: 1209.4 Hz, +14 ¢ of its own, 1.5 s steady
+E6: 1338.1 Hz, -11 ¢ of its own, 1.7 s steady
+F6: 1407.8 Hz, -23 ¢ of its own, 1.3 s steady
+F♯6: 1512.4 Hz, +1 ¢ of its own, 1.2 s steady
+G6: 1607.2 Hz, +6 ¢ of its own, 1.6 s steady
+A6: 1791.3 Hz, -6 ¢ of its own, 1.2 s steady
+A♯6: 1893.1 Hz, -11 ¢ of its own, 1.7 s steady
+B6: 1985.3 Hz, -28 ¢ of its own, 1.4 s steady
+C♯7: 2261.4 Hz, -3 ¢ of its own, 0.9 s steady
+D7: 2427.1 Hz, +20 ¢ of its own, 1.2 s steady
