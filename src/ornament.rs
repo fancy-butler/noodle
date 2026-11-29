@@ -84,7 +84,7 @@ fn classify(style: Style, o: &Orn, k: u8, tonic: u8) -> Option<Mark> {
                 return m("birl", None, graces);
             }
             if pre == vec![lg, d, c] {
-                return m("D throw", None, graces);
+                return m("throw on D", None, graces);
             }
             if pre == vec![lg, d, lg, e] {
                 return m("taorluath", None, graces);
@@ -95,7 +95,10 @@ fn classify(style: Style, o: &Orn, k: u8, tonic: u8) -> Option<Mark> {
             if on.len() == 4 {
                 return m("doubling", None, graces);
             }
-            m("gracenote", None, graces)
+            // named by the note the finger lifts for, as pipers do
+            let g1 = graces.first().copied().unwrap_or(0);
+            let name = if g1 == tonic + 10 { "G gracenote" } else if g1 == d { "D gracenote" } else if g1 == e { "E gracenote" } else if g1 == tonic + 12 { "A gracenote" } else { "gracenote" };
+            m(name, None, graces)
         }
     }
 }

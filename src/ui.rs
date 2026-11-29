@@ -235,6 +235,8 @@ pub struct App {
     orn_marks: Vec<(f64, u8, crate::ornament::Mark)>,
     /// the ornaments how-to window
     orn_help: bool,
+    /// the how-to's Highland tab
+    orn_help_hl: bool,
     /// width of the header's right-hand cluster, last frame
     hdr_right_w: f32,
     /// each module card's width, last frame (fx, wind, looper, drums, arp, drone)
@@ -659,6 +661,7 @@ impl App {
             orn_mine: 0,
             orn_marks: Vec::new(),
             orn_help: false,
+            orn_help_hl: false,
             hdr_right_w: 600.0,
             card_w: [280.0, 200.0, 210.0, 580.0, 210.0, 330.0],
             chanter_set: None,
@@ -3832,8 +3835,9 @@ impl App {
                 if !self.orn_marks.is_empty() {
                     ui.checkbox(&mut self.s.orn_colour, "colour").on_hover_text("Colour each ornament on the staff by kind");
                 }
-                if ui.button("?").on_hover_text("How Irish ornaments work, and how to finger them").clicked() {
+                if ui.button("?").on_hover_text("How the ornaments work and how they're fingered: Irish, and Highland pipe gracings").clicked() {
                     self.orn_help = !self.orn_help;
+                    self.orn_help_hl = self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland)));
                 }
                 ui.label(RichText::new("Melody on").color(text_dim()));
                 let mine = self.s.tune_mine;
@@ -6938,6 +6942,8 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // leave Uilleann mode as it found things (it isn't saved, the sound it set up would be)
+        self.exit_uilleann();
         self.s.pull_from(&self.p);
         self.s.scale_on = self.scale_on;
         if self.oc_mode {
@@ -7000,10 +7006,12 @@ fn setup_fonts(ctx: &egui::Context) -> bool {
 /// Each ornament's colour on the staff and in the how-to.
 pub(crate) fn orn_colour(name: &str, dark: bool) -> Color32 {
     let (r, g, b) = match name {
-        "cut" | "gracenote" => (0xe8, 0x6a, 0x1c),
+        "cut" | "gracenote" | "G gracenote" => (0xe8, 0x6a, 0x1c),
+        "D gracenote" | "E gracenote" | "A gracenote" => (0xd8, 0x8e, 0x2a),
+        "strike" => (0x6a, 0x6a, 0xd8),
         "tap" | "doubling" => (0x2f, 0x7f, 0xe0),
         "roll" | "grip" => (0x2f, 0xa8, 0x4f),
-        "short roll" | "D throw" => (0x14, 0xa3, 0x9a),
+        "short roll" | "throw on D" => (0x14, 0xa3, 0x9a),
         "cran" | "taorluath" => (0x9a, 0x4f, 0xd8),
         "pop" | "birl" => (0xd8, 0x3f, 0x8a),
         "slide" => (0xb8, 0x9a, 0x10),

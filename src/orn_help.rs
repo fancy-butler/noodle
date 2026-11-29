@@ -78,6 +78,68 @@ const HELP: &[Help] = &[
     },
 ];
 
+/// Highland gracings, by their names. Examples are written from Low A (0): Low G = -2, B = 2,
+/// C = 4, D = 5, E = 7, F = 9, High G = 10, High A = 12 — the shapes Noodle plays them in.
+struct HelpHl {
+    name: &'static str,
+    colour: &'static str,
+    what: &'static str,
+    play: &'static [(i8, u32)],
+    main: &'static [usize],
+}
+
+const HELP_HL: &[HelpHl] = &[
+    HelpHl {
+        name: "G gracenote",
+        colour: "G gracenote",
+        what: "A single quick lift of the High G finger before the note: the pipes can't stop or tongue, so gracenotes are how notes are separated and accented. D and E gracenotes do the same job lower down, mostly between two of the same note.",
+        play: &[(2, 260), (10, 30), (2, 420)],
+        main: &[0, 2],
+    },
+    HelpHl {
+        name: "Doubling",
+        colour: "doubling",
+        what: "A High G gracenote, the note, then a gracenote on it (here B: G, B, D, B). For weight on a note, often at the start of a phrase.",
+        play: &[(10, 30), (2, 35), (5, 30), (2, 420)],
+        main: &[1, 3],
+    },
+    HelpHl {
+        name: "Strike",
+        colour: "strike",
+        what: "A quick slap of a finger onto the note below, and straight off again (here a Low G strike on Low A). Common in marches.",
+        play: &[(0, 260), (-2, 35), (0, 420)],
+        main: &[0, 2],
+    },
+    HelpHl {
+        name: "Grip",
+        colour: "grip",
+        what: "Low G, a D gracenote, Low G, then the note: the Low G finger closes and opens. A march essential; it breaks two notes cleanly.",
+        play: &[(7, 260), (-2, 40), (5, 30), (-2, 40), (2, 420)],
+        main: &[0, 4],
+    },
+    HelpHl {
+        name: "Taorluath",
+        colour: "taorluath",
+        what: "A grip with an E gracenote on its end (Low G, D, Low G, E, then the note) — here from E down to Low A. Also the heart of piobaireachd variations.",
+        play: &[(7, 260), (-2, 40), (5, 30), (-2, 30), (7, 30), (0, 420)],
+        main: &[0, 5],
+    },
+    HelpHl {
+        name: "Throw on D",
+        colour: "throw on D",
+        what: "Low G, a D gracenote to C, then D: the articulation when the tune climbs to D.",
+        play: &[(0, 260), (-2, 40), (5, 30), (4, 45), (5, 420)],
+        main: &[0, 4],
+    },
+    HelpHl {
+        name: "Birl",
+        colour: "birl",
+        what: "On Low A: strikes to Low G and back twice, fast, after a High G gracenote — a rolling, triplet-like turn in strathspeys and reels.",
+        play: &[(4, 260), (10, 30), (0, 22), (-2, 30), (0, 22), (-2, 30), (0, 420)],
+        main: &[0, 6],
+    },
+];
+
 impl App {
     pub(super) fn orn_help_window(&mut self, ctx: &egui::Context) {
         if !self.orn_help {
@@ -88,7 +150,17 @@ impl App {
         let name = self.preset_name(self.s.main).to_lowercase();
         let d = if name.contains("low") || name.contains("uilleann") || self.s.drone_mode == 1 { 62u8 } else { 74 };
         let dark = self.s.score_dark;
-        egui::Window::new("☘ Irish ornaments").open(&mut open).resizable(true).default_size([640.0, 600.0]).show(ctx, |ui| {
+        let la = if self.s.drone_mode == 1 && self.s.pipe_idx == 1 { 57u8 } else { 69 };
+        egui::Window::new("Ornaments: how they're played").open(&mut open).resizable(true).default_size([640.0, 600.0]).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.orn_help_hl, false, RichText::new("☘ Irish").size(15.0));
+                ui.selectable_value(&mut self.orn_help_hl, true, RichText::new("Highland pipes").size(15.0));
+            });
+            ui.separator();
+            if self.orn_help_hl {
+                self.orn_help_highland(ui, la);
+                return;
+            }
             ui.label(RichText::new("Ornaments are rhythm as much as decoration: a roll is three pulses on one note. Tunes from thesession.org come bare — pick Ornaments: Irish in the tune bar and Noodle adds them, shown on the staff in these colours. ▶ plays the example on the sound you're on.").size(12.5).color(text_dim()));
             ui.add_space(6.0);
             egui::ScrollArea::vertical().show(ui, |ui| {
@@ -158,11 +230,76 @@ impl App {
                     ui.add_space(4.0);
                 }
                 ui.add_space(4.0);
-                ui.label(RichText::new("Highland pipes have their own set (gracenotes, doublings, grips, taorluaths, throws, birls) — pick Ornaments: Highland.").size(12.0).color(text_dim()));
             });
         });
         if !open {
             self.orn_help = false;
         }
+    }
+
+    fn orn_help_highland(&mut self, ui: &mut egui::Ui, la: u8) {
+        ui.add(egui::Label::new(RichText::new("Pipers write gracings as small notes, stems up and beamed three deep, before a melody note whose stem points down. Pick Ornaments: Highland in the tune bar to have Noodle add them; they show on the staff in these colours. ▶ plays the example on the sound you're on.").size(12.5).color(text_dim())).wrap());
+        ui.add_space(6.0);
+        let dark = self.s.score_dark;
+        egui::ScrollArea::vertical().id_salt("hl_help").show(ui, |ui| {
+            for h in HELP_HL {
+                let col = orn_colour(h.colour, true);
+                egui::Frame::new().fill(card_hi()).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let (r, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                        ui.painter().rect_filled(r, 3.0, col);
+                        ui.label(RichText::new(h.name).size(16.0).strong());
+                        if ui.button("▶ Hear it").clicked() {
+                            let tx = self.tx.clone();
+                            let seq: Vec<(u8, u32)> = h.play.iter().map(|(k, ms)| ((la as i32 + *k as i32) as u8, *ms)).collect();
+                            std::thread::spawn(move || {
+                                let mut last: Option<u8> = None;
+                                for (k, ms) in seq {
+                                    let _ = tx.send(Cmd::RawNote { key: k, vel: 96 });
+                                    if let Some(l) = last.filter(|l| *l != k) {
+                                        let _ = tx.send(Cmd::RawNote { key: l, vel: 0 });
+                                    }
+                                    last = Some(k);
+                                    std::thread::sleep(std::time::Duration::from_millis(ms as u64));
+                                }
+                                if let Some(l) = last {
+                                    let _ = tx.send(Cmd::RawNote { key: l, vel: 0 });
+                                }
+                            });
+                        }
+                    });
+                    ui.horizontal_top(|ui| {
+                        let (r, _) = ui.allocate_exact_size(Vec2::new(190.0, 86.0), Sense::hover());
+                        let p = ui.painter_at(r);
+                        p.rect_filled(r, 4.0, if dark { deep() } else { Color32::from_rgb(0xf3, 0xef, 0xe6) });
+                        let ink = if dark { fg() } else { Color32::from_rgb(0x1c, 0x1c, 0x22) };
+                        let names = [(-2, "G"), (0, "A"), (2, "B"), (4, "C"), (5, "D"), (7, "E"), (9, "F"), (10, "g"), (12, "a")];
+                        let y_of = |k: i8| r.bottom() - 10.0 - (k + 2) as f32 * 4.6;
+                        for (k, n) in names {
+                            p.line_segment([Pos2::new(r.left() + 14.0, y_of(k)), Pos2::new(r.right() - 4.0, y_of(k))], Stroke::new(0.5_f32, ink.gamma_multiply(0.15)));
+                            p.text(Pos2::new(r.left() + 3.0, y_of(k)), Align2::LEFT_CENTER, n, FontId::proportional(8.5), ink.gamma_multiply(0.5));
+                        }
+                        let total: u32 = h.play.iter().map(|x| x.1).sum();
+                        let w = r.width() - 22.0;
+                        let mut t = 0u32;
+                        for (i, (k, ms)) in h.play.iter().enumerate() {
+                            let x0 = r.left() + 16.0 + w * t as f32 / total as f32;
+                            let x1 = r.left() + 16.0 + w * (t + ms) as f32 / total as f32;
+                            let main = h.main.contains(&i);
+                            let rr = Rect::from_min_max(Pos2::new(x0, y_of(*k) - if main { 3.5 } else { 2.5 }), Pos2::new((x1 - 1.0).max(x0 + 3.0), y_of(*k) + if main { 3.5 } else { 2.5 }));
+                            p.rect_filled(rr, 2.0, if main { ink.gamma_multiply(0.8) } else { col });
+                            t += ms;
+                        }
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(h.what).size(13.0));
+                        });
+                    });
+                });
+                ui.add_space(4.0);
+            }
+            ui.add_space(4.0);
+            ui.label(RichText::new("Piobaireachd's crunluath and crunluath-a-mach build on the taorluath with more movements; Noodle doesn't add those to light music.").size(12.0).color(text_dim()));
+        });
     }
 }
