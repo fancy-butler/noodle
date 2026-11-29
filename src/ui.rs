@@ -4226,7 +4226,8 @@ impl App {
             let best = V.iter().min_by(|a, c| (b / a.0).ln().abs().partial_cmp(&(b / c.0).ln().abs()).unwrap()).unwrap();
             (best.1, best.2, best.3)
         };
-        let draw_note = |key: u8, x: f32, x_end: f32, col: Color32, tail: bool, beats: Option<f32>| {
+        // beam: Some((stem up, stem tip y)) = part of a beamed group: that stem, no flags
+        let draw_note = |key: u8, x: f32, x_end: f32, col: Color32, tail: bool, beats: Option<f32>, beam: Option<(bool, f32)>| {
             if x < clip_left - 4.0 || x > right {
                 return;
             }
@@ -4269,14 +4270,17 @@ impl App {
             }
             let (head, flags, dot) = beats.map(value_of).unwrap_or((2, 0, false));
             // stems: up below the middle line of each staff, down from it
-            let up = !pipe_stems && if treble { step < 6 } else { step < -6 };
+            let up = beam.map(|b| b.0).unwrap_or(!pipe_stems && if treble { step < 6 } else { step < -6 });
             let has_stem = beats.is_some() && head != 0;
             let hx0 = x - sp * 0.59;
             let hw = if head == 0 { sp * 1.69 } else { sp * 1.18 };
             if has_stem {
-                let (sx, y1) = if up { (hx0 + hw - 0.6, y - sp * 3.5) } else { (hx0 + 0.6, y + sp * 3.5) };
+                let (sx, mut y1) = if up { (hx0 + hw - 0.6, y - sp * 3.5) } else { (hx0 + 0.6, y + sp * 3.5) };
+                if let Some((_, tip)) = beam {
+                    y1 = tip;
+                }
                 painter.line_segment([Pos2::new(sx, y), Pos2::new(sx, y1)], Stroke::new((sp * 0.12).max(1.2), col));
-                if flags > 0 {
+                if flags > 0 && beam.is_none() {
                     if self.music_font {
                         let g = match (flags, up) {
                             (1, true) => '\u{E240}',
@@ -4349,6 +4353,7 @@ impl App {
             }
             // a tune's chord backing is shown as names, not a pile of notes (unless it's your part)
             let melody_only = self.tune_info.is_some();
+            let mut vis: Vec<(f64, u8, f32, f32, Color32, f32)> = Vec::new();
             for n in song.notes.iter() {
                 if n.start > pos + ahead {
                     break;
@@ -4366,7 +4371,63 @@ impl App {
                 let x = now_x + ((n.start - pos) * px_per_s) as f32;
                 let xe = now_x + ((n.end - pos) * px_per_s) as f32;
                 let col = if yours { if dark { YOURS } else { Color32::from_rgb(0xb0, 0x7a, 0x00) } } else { ink };
-                draw_note(n.key, x, xe, col, true, Some(((n.end - n.start) as f32 * song.qpm / 60.0).max(0.01)));
+                vis.push((n.start, n.key, x, xe, col, ((n.end - n.start) as f32 * song.qpm / 60.0).max(0.01)));
+            }
+            // beam eighths and shorter together a beat at a time (a dotted crotchet in 6/8, 9/8, 12/8),
+            // as printed music does; a tune's melody needs no duration bars on top of that
+            let compound = song.compound.unwrap_or(false);
+            let unit = if compound { 1.5 } else { 1.0 } * 60.0 / song.qpm.max(1.0) as f64;
+            let group_of = |t: f64| -> (usize, i64) {
+                let bi = song.bars.partition_point(|b| *b <= t + 1e-6);
+                let b0 = if bi == 0 { 0.0 } else { song.bars[bi - 1] };
+                (bi, ((t - b0 + 1e-4) / unit).floor() as i64)
+            };
+            let tails = !melody_only;
+            let mut i = 0;
+            while i < vis.len() {
+                let g = group_of(vis[i].0);
+                let mut j = i;
+                while j < vis.len() && group_of(vis[j].0) == g && value_of(vis[j].5).1 > 0 && (j == i || (vis[j].0 - vis[j - 1].0) > 0.01) {
+                    j += 1;
+                }
+                if j - i >= 2 {
+                    // one stem direction for the group: by its average height (pipe music: always down)
+                    let steps: Vec<i32> = vis[i..j].iter().map(|v| theory::staff_step(&speller, wk(v.1)).0).collect();
+                    let mid = if treble_only || vis[i].1 >= 60 { 6 } else { -6 };
+                    let avg = steps.iter().sum::<i32>() as f32 / steps.len() as f32;
+                    let up = !pipe_stems && avg < mid as f32;
+                    let tip = if up { steps.iter().map(|s| y_of(*s)).fold(f32::MAX, f32::min) - sp * 3.0 } else { steps.iter().map(|s| y_of(*s)).fold(f32::MIN, f32::max) + sp * 3.0 };
+                    let mut stems = Vec::new();
+                    for v in &vis[i..j] {
+                        draw_note(v.1, v.2, v.3, v.4, tails, Some(v.5), Some((up, tip)));
+                        let hx0 = v.2 - sp * 0.59;
+                        stems.push((if up { hx0 + sp * 1.18 - 0.6 } else { hx0 + 0.6 }, value_of(v.5).1, v.4));
+                    }
+                    let bw = (sp * 0.45).max(2.5);
+                    let dir = if up { 1.0 } else { -1.0 };
+                    // the main beam, then a second for runs of sixteenths (a stub for a lone one)
+                    painter.line_segment([Pos2::new(stems[0].0, tip), Pos2::new(stems[stems.len() - 1].0, tip)], Stroke::new(bw, stems[0].2));
+                    let y2 = tip + dir * sp * 0.75;
+                    let mut k = 0;
+                    while k < stems.len() {
+                        if stems[k].1 >= 2 {
+                            let mut e = k;
+                            while e + 1 < stems.len() && stems[e + 1].1 >= 2 {
+                                e += 1;
+                            }
+                            let (x0, x1) = if e > k { (stems[k].0, stems[e].0) } else if k + 1 < stems.len() { (stems[k].0, stems[k].0 + sp * 1.1) } else { (stems[k].0 - sp * 1.1, stems[k].0) };
+                            painter.line_segment([Pos2::new(x0, y2), Pos2::new(x1, y2)], Stroke::new(bw, stems[k].2));
+                            k = e + 1;
+                        } else {
+                            k += 1;
+                        }
+                    }
+                    i = j;
+                } else {
+                    let v = vis[i];
+                    draw_note(v.1, v.2, v.3, v.4, tails, Some(v.5), None);
+                    i += 1;
+                }
             }
         }
         // ornaments: small grace notes before the written note, ~ over rolls, ʼ over pops
@@ -4462,12 +4523,12 @@ impl App {
             }
             // what you play is measured against the tempo (a held note grows as you hold it)
             let qpm = self.p.bpm.get().max(30.0);
-            draw_note(b.key, x, xe, col, true, Some(((end - b.start) as f32 * qpm / 60.0).max(0.01)));
+            draw_note(b.key, x, xe, col, true, Some(((end - b.start) as f32 * qpm / 60.0).max(0.01)), None);
         }
         if self.scale_on && self.walk && !self.walk_seq.is_empty() {
             let k = self.walk_seq[self.walk_pos];
             let pulse = ((now * 5.0).sin() * 0.5 + 0.5) as f32;
-            draw_note(k, now_x + 36.0, now_x + 36.0, (if dark { GOOD } else { Color32::from_rgb(0x2e, 0x9e, 0x4f) }).gamma_multiply(0.55 + 0.45 * pulse), false, None);
+            draw_note(k, now_x + 36.0, now_x + 36.0, (if dark { GOOD } else { Color32::from_rgb(0x2e, 0x9e, 0x4f) }).gamma_multiply(0.55 + 0.45 * pulse), false, None, None);
             painter.text(Pos2::new(now_x + 36.0, y_of(15)), Align2::CENTER_CENTER, format!("next: {}", speller.name(wk(k) % 12)), FontId::proportional(13.0), Color32::from_rgb(0x2e, 0x9e, 0x4f));
         }
         // chord name in ink
