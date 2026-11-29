@@ -321,6 +321,19 @@ pub fn sfz_refs(text: &str) -> (Vec<String>, Vec<String>) {
 
 /// `sfz_refs` for one file of several: `default_path` comes in from the files before it
 /// (the top .sfz's <control> applies to the regions its #includes hold) and goes out changed.
+/// Samples a library keeps somewhere other than where its .sfz says: (where the .sfz looks,
+/// where the files really are). VCSL filed the psaltery inside the Italian harpsichord's folder.
+const MOVED: &[(&str, &str)] = &[("Chordophones/Zithers/Psaltery, Bowed and Plucked/", "Chordophones/Zithers/Harpsichord, Italian/Psaltery, Bowed and Plucked/")];
+
+fn moved(f: &str) -> String {
+    for (a, b) in MOVED {
+        if let Some(rest) = f.strip_prefix(a) {
+            return format!("{b}{rest}");
+        }
+    }
+    f.to_string()
+}
+
 pub fn sfz_refs_in(text: &str, default_path: &mut String) -> (Vec<String>, Vec<String>) {
     let mut defines: Vec<(String, String)> = Vec::new();
     let mut includes = Vec::new();
@@ -500,7 +513,9 @@ impl Downloads {
                         }
                         let dest = base.join(&f);
                         if !dest.exists() {
-                            let r = fetch(&raw_url(owner, repo, branch, &f)).and_then(|b| {
+                            // saved where the .sfz looks for it, fetched from where it really is
+                            let from = moved(&f);
+                            let r = fetch(&raw_url(owner, repo, branch, &from)).and_then(|b| {
                                 if let Some(par) = dest.parent() {
                                     std::fs::create_dir_all(par).map_err(|e| e.to_string())?;
                                 }
