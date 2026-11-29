@@ -11,6 +11,7 @@
 mod abc;
 mod accordion;
 mod analog;
+mod arrange;
 mod chip;
 mod collections;
 mod controllers;
@@ -49,6 +50,11 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--arrange-demo") {
+        // --arrange-demo out.wav tune.abc [trio|solo|scottish|klezmer]: an arrangement, rendered
+        arrange_demo(&args[i + 1], &args[i + 2], args.get(i + 3).map(|s| s.as_str()).unwrap_or("trio"));
+        return;
+    }
     if let Some(i) = args.iter().position(|a| a == "--tune-demo") {
         // --tune-demo out.wav events.txt: an event list (from a script) on the uilleann pipes
         tune_demo(&args[i + 1], &args[i + 2]);
@@ -1163,6 +1169,57 @@ fn regs_demo(out: &str) {
 
 /// Play an event list on the uilleann pipes, offline. Lines: `t on KEY` (the chanter moves to KEY,
 /// legato), `t off`, `t regs BITS0 BITS1 BITS2` (keys held on tenor, baritone, bass), `t end`.
+fn arrange_demo(out: &str, abc_path: &str, style: &str) {
+    let sr = 48000u32;
+    let p = Arc::new(Params::new());
+    let (tx, rx) = crossbeam_channel::bounded::<Cmd>(4096);
+    let (utx, _urx) = crossbeam_channel::bounded::<UiEvt>(1 << 20);
+    let mut eng = Engine::new(p.clone(), rx, utx, sr as f32, 8192);
+    if let Some(sf) = sounds::find_soundfonts().into_iter().next() {
+        if let Ok(l) = sounds::load_soundfont(&sf, sr) {
+            tx.send(Cmd::Synths(l.synths)).unwrap();
+        }
+    }
+    let text = std::fs::read_to_string(abc_path).expect("abc");
+    let (song, _) = abc::to_song(&text, 0, 109).expect("abc");
+    let st = match style {
+        "solo" => arrange::ArrStyle::UilleannSolo,
+        "scottish" => arrange::ArrStyle::ScottishPipes,
+        "klezmer" => arrange::ArrStyle::KlezmerDuo,
+        _ => arrange::ArrStyle::IrishTrio,
+    };
+    let (a, parts) = arrange::arrange(&song, st, 5);
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for pt in &parts {
+        let pk = packs::PACKS.iter().find(|x| x.name == pt.pack);
+        // the repo's own sounds/ first, then an installed copy
+        let path = pk.and_then(|pk| match pk.src {
+            packs::Src::Sfz("fancy-butler", "noodle", _, f) => Some(dir.join(f)),
+            _ => Some(packs::installed_path(pk)),
+        });
+        let inst = path.filter(|p| p.exists()).and_then(|p| sampler::load(&p).ok());
+        eprintln!("{:>2} {:<20} {:<40} {}", pt.ch, pt.role, pt.pack, if inst.is_some() { "ok" } else { "MISSING (GM)" });
+        tx.send(Cmd::SongPart { ch: pt.ch, inst: inst.map(|i| Arc::new(native::InstDef::Sampler(Arc::new(i)))) }).unwrap();
+    }
+    eprintln!("{}: {:.1} s, {} notes", a.name, a.dur, a.notes.len());
+    let dur = a.dur;
+    tx.send(Cmd::LoadSong(Some(Arc::new(a)))).unwrap();
+    tx.send(Cmd::SongPlay(true)).unwrap();
+    let mut wav = hound::WavWriter::create(out, hound::WavSpec { channels: 2, sample_rate: sr, bits_per_sample: 16, sample_format: hound::SampleFormat::Int }).unwrap();
+    let block = 64;
+    let (mut l, mut r) = (vec![0.0f32; block], vec![0.0f32; block]);
+    let mut t = 0.0;
+    while t < dur + 2.0 {
+        eng.process(&mut l, &mut r);
+        for i in 0..block {
+            wav.write_sample((l[i].clamp(-1.0, 1.0) * 32767.0) as i16).unwrap();
+            wav.write_sample((r[i].clamp(-1.0, 1.0) * 32767.0) as i16).unwrap();
+        }
+        t += block as f64 / sr as f64;
+    }
+    wav.finalize().unwrap();
+}
+
 /// Levels from NOODLE_DEMO_LEVELS="chanter drones regs"; NOODLE_DEMO_PARTS = any of c,d,r (stems).
 fn tune_demo(out: &str, events: &str) {
     let sr = 48000u32;

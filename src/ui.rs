@@ -24,6 +24,8 @@ mod oc_screen;
 mod orn_help;
 #[path = "uil_screen.rs"]
 mod uil_screen;
+#[path = "arr_ui.rs"]
+mod arr_ui;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -281,6 +283,10 @@ pub struct App {
     oc_prev_oct: i32,
     /// Uilleann mode: the window is a full set of uilleann pipes
     uil_mode: bool,
+    /// Arrange: a band playing the tune (None = off)
+    arr: Option<arr_ui::ArrState>,
+    /// its sounds are in the engine
+    arr_loaded: bool,
     /// what Uilleann mode replaced: (drone mode, pipe, keyboard octave, fingering chart, scale key)
     uil_prev: Option<(u8, usize, i32, usize, usize)>,
     /// the regulator key held with the mouse on the Uilleann page
@@ -704,6 +710,8 @@ impl App {
             oc_prev: None,
             oc_prev_oct: 4,
             uil_mode: false,
+            arr: None,
+            arr_loaded: false,
             uil_prev: None,
             uil_reg_mouse: None,
             oc_tr_seen: 0,
@@ -3797,8 +3805,9 @@ impl App {
             }
             let mut pos = self.p.song_pos.get() as f32;
             let fmt = |t: f32| format!("{}:{:02}", (t / 60.0) as u32, (t % 60.0) as u32);
-            ui.label(RichText::new(format!("{} / {}", fmt(pos), fmt(song.dur as f32))).monospace().size(12.0));
-            if ui.add(egui::Slider::new(&mut pos, 0.0..=song.dur as f32).show_value(false)).changed() {
+            let pd = self.play_dur(&song) as f32;
+            ui.label(RichText::new(format!("{} / {}", fmt(pos), fmt(pd))).monospace().size(12.0));
+            if ui.add(egui::Slider::new(&mut pos, 0.0..=pd).show_value(false)).changed() {
                 let _ = self.tx.send(Cmd::SongSeek(pos as f64));
             }
             let mut spd = self.p.song_speed.get() * 100.0;
@@ -3909,6 +3918,9 @@ impl App {
                     self.orn_help = !self.orn_help;
                     self.orn_help_hl = if self.s.tune_orn == 4 || (self.s.tune_orn == 0 && self.tune_info.as_ref().map(|i| is_klezmer(&i.rhythm, &i.title)).unwrap_or(false)) { 2 } else if self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland))) { 1 } else { 0 };
                 }
+                ui.separator();
+                self.arrange_ui(ui);
+                ui.separator();
                 ui.label(RichText::new("Melody on").color(text_dim()));
                 let mine = self.s.tune_mine;
                 if ui.selectable_label(mine, "your sound").on_hover_text(format!("The tune's melody plays on the instrument you're on ({})", self.preset_name(self.s.main))).clicked() {
@@ -3979,7 +3991,7 @@ impl App {
         }
         if let Some(song) = &self.song {
             // Synthesia style: song notes fall onto the keys
-            let pos = self.p.song_pos.get();
+            let pos = self.view_pos();
             let speed = 160.0f64;
             let horizon = rect.height() as f64 / speed;
             let gstate = self.game.as_ref().filter(|g| Arc::ptr_eq(&g.chart, song));
@@ -4367,7 +4379,7 @@ impl App {
 
         let now = now_s(&self.t0);
         if let Some(song) = &self.song {
-            let pos = self.p.song_pos.get();
+            let pos = self.view_pos();
             let back = ((now_x - clip_left) as f64) / px_per_s;
             let ahead = ((right - now_x) as f64) / px_per_s;
             for b in song.bars.iter() {
@@ -4466,7 +4478,7 @@ impl App {
         }
         // ornaments: small grace notes before the written note, ~ over rolls, ʼ over pops
         if let (Some(_), false) = (&self.song, self.orn_marks.is_empty()) {
-            let pos = self.p.song_pos.get();
+            let pos = self.view_pos();
             let mut seen: Vec<&'static str> = Vec::new();
             let highland = self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland)));
             for (t, t_end, key, mk) in self.orn_marks.iter() {
@@ -5312,6 +5324,10 @@ impl App {
     /// A tune's melody on your sound gets a player's feel (lilt, push and pull, accents, breaths)
     /// and, on pipes, whistles and flutes, their ornaments — in the sound only; the score stays plain.
     fn sync_ornaments(&mut self, mine: u16) {
+        // an arrangement does its own ornaments, part by part
+        if self.arr.is_some() {
+            return;
+        }
         let Some(song) = self.song.clone() else {
             self.orn_sent.clear();
             self.orn_marks.clear();
@@ -5382,6 +5398,9 @@ impl App {
         }
         let seed = song.name.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
         let mut s = if feel { crate::ornament::feel(&song, ch, !on_pipes, seed) } else { (*song).clone() };
+        if feel && style == Some(Style::Klezmer) {
+            s = crate::ornament::klezmer_feel(&s, ch);
+        }
         if let Some(st) = style {
             let felt = crate::ornament::melody(&s, ch);
             let (o, marks) = crate::ornament::apply_marked(&s, ch, st, tonic);
@@ -6998,6 +7017,9 @@ impl eframe::App for App {
                         if let Some(k) = std::env::var("NOODLE_SONG_KEY").ok().and_then(|v| v.parse().ok()) {
                             self.set_song_key(k);
                         }
+                        if let Some(i) = std::env::var("NOODLE_ARRANGE").ok().and_then(|v| v.parse::<usize>().ok()) {
+                            self.arr_start(crate::arrange::STYLES[i.min(3)].0, 5, ctx.clone());
+                        }
                     }
                 }
                 if let Some(v) = std::env::var("NOODLE_VIEW").ok().and_then(|v| v.parse().ok()) {
@@ -7040,6 +7062,7 @@ impl eframe::App for App {
         }
         self.apply_controller(ctx);
         self.apply_drones();
+        self.arr_poll(ctx);
         let mine = self.orn_mine;
         self.sync_ornaments(mine);
         self.sync_recorded_chanter();

@@ -1,4 +1,4 @@
 // Great Highland bagpipe drones (two tenors A3 + bass A2) — Iain McCurdy, Freesound 697813, CC BY 4.0 (see CREDITS.txt).
 // A 3.8 s stretch of the steady drones, crossfaded into a seamless loop. Tenors measured 239.6 Hz (pipe pitch): tune=-148 puts them at A440.
 <control> default_path=samples/
-<region> sample=drones.wav lokey=0 hikey=127 pitch_keycenter=57 tune=-148 loop_mode=loop_continuous loop_start=21600 loop_end=204713 ampeg_attack=0.15 ampeg_release=0.4
+<region> noodle_written=1 sample=drones.wav lokey=0 hikey=127 pitch_keycenter=57 tune=-148 loop_mode=loop_continuous loop_start=21600 loop_end=204713 ampeg_attack=0.15 ampeg_release=0.4

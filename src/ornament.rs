@@ -775,10 +775,119 @@ pub fn feel(song: &Song, ch: u8, wind: bool, seed: u32) -> Song {
     out
 }
 
+/// Klezmer timing, after `feel`: running notes go in pairs — the pair a touch rushed, its
+/// second note clipped short so there's a breath of silence, and the next pair back on the
+/// beat. In a hora or zhok (the limping 3/8 feel) the last three quavers of each bar are
+/// rushed together toward their start, leaving a gap before the downbeat.
+/// Only `ch`'s notes move; everything else stays where `feel` put it.
+pub fn klezmer_feel(song: &Song, ch: u8) -> Song {
+    let m = melody(song, ch);
+    let mut out = song.clone();
+    if m.len() < 4 {
+        return out;
+    }
+    let (kind, beat) = shape(song, &m);
+    if kind == Kind::Air {
+        return out;
+    }
+    let r = &song.rhythm;
+    let hora = r.contains("hora") || r.contains("zhok") || r.contains("zhoc");
+    let bars: Vec<f64> = if song.bars.len() >= 2 {
+        song.bars.clone()
+    } else {
+        let bl = beat * 4.0;
+        (0..((song.dur / bl) as usize + 2)).map(|i| i as f64 * bl).collect()
+    };
+    let bar_of = |t: f64| -> usize { bars.iter().rposition(|b| *b <= t + 0.02).unwrap_or(0) };
+    // (old start, key) → (new start, new end)
+    let mut moved: Vec<(f64, u8, f64, f64)> = Vec::new();
+    if hora {
+        // the bar's last three quavers (the second half of a 3/4 or 6/8 bar) pulled toward their
+        // start: 80% of their room, the rest silence
+        for bi in 0..bars.len() {
+            let b0 = bars[bi];
+            let b1 = bars.get(bi + 1).copied().unwrap_or(b0 + beat * 3.0);
+            let mid = b0 + (b1 - b0) / 2.0;
+            let in_tail: Vec<&(f64, f64, u8, u8)> = m.iter().filter(|n| n.0 >= mid - 0.02 && n.0 < b1 - 0.02).collect();
+            if in_tail.len() != 3 {
+                continue;
+            }
+            let k = 0.8;
+            for n in in_tail {
+                let s = mid + (n.0 - mid) * k;
+                let e = (mid + (n.1 - mid) * k).min(b1 - 0.02);
+                moved.push((n.0, n.2, s, e.max(s + 0.02)));
+            }
+        }
+    } else {
+        // pairs of equal quick notes inside one beat
+        let mut i = 0;
+        while i + 1 < m.len() {
+            let (a, b) = (m[i], m[i + 1]);
+            let (da, db) = (a.1 - a.0, b.1 - b.0);
+            let bi = bar_of(a.0);
+            let x = (a.0 - bars[bi]).rem_euclid(beat);
+            let on = x < beat * 0.1 || beat - x < beat * 0.1;
+            let pair = on && (da - db).abs() < da * 0.25 && da < beat * 0.7 && (b.0 - a.1).abs() < 0.03 && b.1 - a.0 <= beat * 1.15;
+            if pair {
+                let span = b.1 - a.0;
+                let s2 = a.0 + span * 0.45;
+                let e2 = a.0 + span * 0.86;
+                moved.push((a.0, a.2, a.0, s2));
+                moved.push((b.0, b.2, s2, e2));
+                i += 2;
+            } else {
+                i += 1;
+            }
+        }
+    }
+    if moved.is_empty() {
+        return out;
+    }
+    let find = |t: f64, k: u8| moved.iter().find(|x| (x.0 - t).abs() < 1e-6 && x.1 == k).map(|x| (x.2, x.3));
+    for n in out.notes.iter_mut().filter(|n| n.ch == ch) {
+        if let Some((s, e)) = find(n.start, n.key) {
+            n.start = s;
+            n.end = e;
+        }
+    }
+    // the channel's note events again, from its notes
+    let mut evs: Vec<SongEv> = out.evs.iter().filter(|e| !(e.ch == ch && (e.st == 0x90 || e.st == 0x80))).copied().collect();
+    for n in out.notes.iter().filter(|n| n.ch == ch) {
+        evs.push(SongEv { t: n.start, ch, st: 0x90, d1: n.key, d2: n.vel });
+        evs.push(SongEv { t: n.end, ch, st: 0x80, d1: n.key, d2: 0 });
+    }
+    evs.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap().then((a.st == 0x90).cmp(&(b.st == 0x90))));
+    out.evs = evs;
+    out
+}
+
 #[cfg(test)]
 mod feel_tests {
     use super::*;
     use crate::song::SongNote;
+
+    #[test]
+    fn klezmer_pairs_rush_and_breathe() {
+        let e = 0.2;
+        let mut notes = Vec::new();
+        let mut evs = Vec::new();
+        for i in 0..32 {
+            let t = i as f64 * e;
+            notes.push(SongNote { start: t, end: t + e, key: 62 + (i % 4) as u8, vel: 90, ch: 0 });
+            evs.push(SongEv { t, ch: 0, st: 0x90, d1: 62 + (i % 4) as u8, d2: 90 });
+            evs.push(SongEv { t: t + e, ch: 0, st: 0x80, d1: 62 + (i % 4) as u8, d2: 0 });
+        }
+        let bars: Vec<f64> = (0..5).map(|i| i as f64 * 8.0 * e).collect();
+        let s = Song { name: "k".into(), notes, evs, dur: 32.0 * e, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm: 150.0, bars, compound: Some(false), rhythm: "freylekhs".into() };
+        let o = klezmer_feel(&s, 0);
+        let mut n: Vec<_> = o.notes.clone();
+        n.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap());
+        // the second of each pair comes early and leaves a gap before the next beat
+        assert!(n[1].start < 0.2 - 0.01, "{}", n[1].start);
+        assert!(n[2].start - n[1].end > 0.03, "{} {}", n[1].end, n[2].start);
+        assert!((n[2].start - 0.4).abs() < 1e-6);
+    }
 
     #[test]
     fn reel_swings_and_phrases_keep_their_length() {

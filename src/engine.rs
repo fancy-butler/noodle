@@ -385,6 +385,9 @@ pub enum Cmd {
     RawNote { key: u8, vel: u8 },
     /// recorded regulators (None = the modelled ones)
     RegSet(Option<Arc<crate::drone_rec::RegSet>>),
+    /// an arrangement part: this song channel plays on its own sound (a recorded instrument),
+    /// not the song's SoundFont (None = back to the SoundFont)
+    SongPart { ch: u8, inst: Option<Arc<crate::native::InstDef>> },
 }
 
 pub enum AccMsg {
@@ -590,6 +593,8 @@ pub struct Engine {
     main_inst: Option<Arc<crate::native::InstDef>>,
     layer_inst: Option<Arc<crate::native::InstDef>>,
     native: [Option<crate::native::Native>; 16],
+    /// song channels playing on their own sounds (an arrangement's parts)
+    parts: [Option<crate::native::Native>; 16],
     nl: Vec<f32>,
     nr: Vec<f32>,
     /// one native instrument's block, before its loudness trim
@@ -741,6 +746,7 @@ impl Engine {
             main_inst: None,
             layer_inst: None,
             native: std::array::from_fn(|_| None),
+            parts: std::array::from_fn(|_| None),
             nl: vec![0.0; mb],
             nr: vec![0.0; mb],
             tl: vec![0.0; mb],
@@ -2345,6 +2351,9 @@ impl Engine {
 
     // ---------- song player ----------
     fn own_release(&mut self) {
+        for p in self.parts.iter_mut().flatten() {
+            p.all_off(false);
+        }
         for k in 0..128 {
             if self.own_held[k] {
                 self.own_held[k] = false;
@@ -2426,6 +2435,16 @@ impl Engine {
                 self.waiting = true;
                 self.p.song_pos.set(self.song_pos);
                 return;
+            }
+            if e.ch != 9 && self.parts[e.ch as usize].is_some() && !(is_user && is_note) {
+                // an arrangement part on its own (recorded) sound
+                if e.st != 0xC0 {
+                    if let Some(p) = self.parts[e.ch as usize].as_mut() {
+                        p.midi(e.st as i32, e.d1 as i32, e.d2 as i32);
+                    }
+                }
+                self.song_cursor += 1;
+                continue;
             }
             let mine = song.own_sound || bit(self.p.song_mine.load(Relaxed), e.ch as usize);
             if mine && e.ch != 9 && (is_note || e.st == 0xC0 || e.st == 0xB0 || e.st == 0xE0) {
@@ -2545,6 +2564,16 @@ impl Engine {
                         self.msg(MAIN_CH, 0x80, key as i32, 0);
                     }
                 }
+                Cmd::SongPart { ch, inst } => {
+                    let ch = (ch & 15) as usize;
+                    if let Some(mut old) = self.parts[ch].take() {
+                        old.all_off(true);
+                    }
+                    self.parts[ch] = inst.map(|i| crate::native::Native::new(&i, self.sr));
+                    if let Some(s) = self.synths.as_mut() {
+                        s.song.process_midi_message(ch as i32, 0xB0, 123, 0);
+                    }
+                }
                 Cmd::RegSet(r) => {
                     self.regset = r;
                     self.regplay = Default::default();
@@ -2623,7 +2652,7 @@ impl Engine {
             if have_song {
                 synths.song.render(&mut self.sl[..len], &mut self.srr[..len]);
             }
-            if self.native.iter().any(|n| n.is_some()) {
+            if self.native.iter().any(|n| n.is_some()) || self.parts.iter().any(|n| n.is_some()) {
                 self.nl[..len].fill(0.0);
                 self.nr[..len].fill(0.0);
                 let (mut nl, mut nr) = (std::mem::take(&mut self.nl), std::mem::take(&mut self.nr));
@@ -2635,6 +2664,17 @@ impl Engine {
                     tr[..len].fill(0.0);
                     n.render(&mut tl[..len], &mut tr[..len]);
                     let g = n.loudness_trim() * if ch == ACC_CH as usize { acc_vol } else { 1.0 };
+                    for i in 0..len {
+                        nl[i] += tl[i] * g;
+                        nr[i] += tr[i] * g;
+                    }
+                }
+                let song_vol = self.p.song_vol.get();
+                for n in self.parts.iter_mut().flatten() {
+                    tl[..len].fill(0.0);
+                    tr[..len].fill(0.0);
+                    n.render(&mut tl[..len], &mut tr[..len]);
+                    let g = n.loudness_trim() * song_vol;
                     for i in 0..len {
                         nl[i] += tl[i] * g;
                         nr[i] += tr[i] * g;
