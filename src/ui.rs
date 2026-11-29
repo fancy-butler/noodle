@@ -236,7 +236,8 @@ pub struct App {
     /// the ornaments how-to window
     orn_help: bool,
     /// the how-to's Highland tab
-    orn_help_hl: bool,
+    /// the how-to's tab: 0 Irish, 1 Highland, 2 klezmer
+    orn_help_hl: u8,
     /// width of the header's right-hand cluster, last frame
     hdr_right_w: f32,
     /// each module card's width, last frame (fx, wind, looper, drums, arp, drone)
@@ -661,7 +662,7 @@ impl App {
             orn_mine: 0,
             orn_marks: Vec::new(),
             orn_help: false,
-            orn_help_hl: false,
+            orn_help_hl: 0,
             hdr_right_w: 600.0,
             card_w: [280.0, 200.0, 210.0, 580.0, 210.0, 330.0],
             chanter_set: None,
@@ -2803,6 +2804,7 @@ impl App {
                                 let (lab, tip) = match st {
                                     crate::ornament::Style::Irish => ("Ornaments: Irish", "Tunes played on these pipes (Hear it) get a piper's ornaments: cuts, taps, rolls, crans. The score stays plain."),
                                     crate::ornament::Style::Highland => ("Ornaments: Highland", "Tunes played on these pipes (Hear it) get gracenotes, doublings, grips, taorluaths, throws and birls. The score stays plain."),
+                                    crate::ornament::Style::Klezmer => ("Ornaments: klezmer", "Krekhts, dreydlekh and glitshn"),
                                 };
                                 ui.checkbox(&mut self.s.pipe_orn, lab).on_hover_text(tip);
                             }
@@ -3870,9 +3872,9 @@ impl App {
                 // the melody plays on your instrument, or on the tune's own
                 ui.checkbox(&mut self.s.tune_feel, "Feel").on_hover_text("Play the melody like a person: a reel's swing, a jig's lilt, a little push and pull through each phrase, and — on whistles, flutes and other winds — accents, swells and breaths. Off: exactly as written.");
                 ui.label(RichText::new("Ornaments").color(text_dim()));
-                let orn_names = ["Auto", "Irish", "Highland", "Off"];
+                let orn_names = ["Auto", "Irish", "Highland", "Off", "Klezmer"];
                 egui::ComboBox::from_id_salt("tune_orn")
-                    .selected_text(orn_names[(self.s.tune_orn as usize).min(3)])
+                    .selected_text(orn_names[(self.s.tune_orn as usize).min(4)])
                     .width(78.0)
                     .show_ui(ui, |ui| {
                         for (i, (n, tip)) in [
@@ -3880,6 +3882,7 @@ impl App {
                             ("Irish", "Cuts, taps, rolls, crans and pops on any tune, on any sound"),
                             ("Highland", "Gracenotes, doublings, grips, taorluaths, throws and birls on any tune"),
                             ("Off", "Just the notes"),
+                            ("Klezmer", "Krekhts (the sob at the end of a held note), dreydlekh (quick turns) and glitshn (slides up into a note) on any tune"),
                         ]
                         .iter()
                         .enumerate()
@@ -3892,7 +3895,7 @@ impl App {
                 }
                 if ui.button("?").on_hover_text("How the ornaments work and how they're fingered: Irish, and Highland pipe gracings").clicked() {
                     self.orn_help = !self.orn_help;
-                    self.orn_help_hl = self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland)));
+                    self.orn_help_hl = if self.s.tune_orn == 4 || (self.s.tune_orn == 0 && self.tune_info.as_ref().map(|i| is_klezmer(&i.rhythm, &i.title)).unwrap_or(false)) { 2 } else if self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland))) { 1 } else { 0 };
                 }
                 ui.label(RichText::new("Melody on").color(text_dim()));
                 let mine = self.s.tune_mine;
@@ -5319,6 +5322,9 @@ impl App {
             1 => Some(Style::Irish),
             2 => Some(Style::Highland),
             3 => None,
+            4 => Some(Style::Klezmer),
+            // a klezmer tune (by its rhythm or name) gets klezmer ornaments on your sound
+            _ if mine != 0 && self.tune_info.as_ref().map(|i| is_klezmer(&i.rhythm, &i.title)).unwrap_or(false) => Some(Style::Klezmer),
             _ if mine == 0 => None,
             _ if on_pipes => {
                 if self.s.pipe_orn { Self::orn_style(self.s.pipe_idx) } else { None }
@@ -7188,8 +7194,19 @@ pub(crate) fn orn_colour(name: &str, dark: bool) -> Color32 {
         "cran" | "taorluath" => (0x9a, 0x4f, 0xd8),
         "pop" | "birl" => (0xd8, 0x3f, 0x8a),
         "slide" => (0xb8, 0x9a, 0x10),
+        "krekhts" => (0xd8, 0x3f, 0x5a),
+        "dreydl" => (0x2f, 0x9f, 0xd0),
+        "glitsh" => (0x9a, 0xc8, 0x3a),
         _ => (0x80, 0x80, 0x80),
     };
     let c = Color32::from_rgb(r, g, b);
     if dark { c } else { c.gamma_multiply(0.9) }
+}
+
+/// Is this a klezmer tune, by its ABC rhythm (R:) or its name?
+pub(crate) fn is_klezmer(rhythm: &str, title: &str) -> bool {
+    let r = format!("{} {}", rhythm.to_lowercase(), title.to_lowercase());
+    ["freylekh", "freilach", "frailach", "bulgar", "bulgarish", "hora", "zhok", "doina", "doyne", "terkish", "sher", "khosidl", "hasapiko", "kolomeyke", "nigun", "niggun", "klezmer", "skotshne", "volekh", "taksim", "mazltov", "kale bazetsn", "mekhutonim"]
+        .iter()
+        .any(|w| r.contains(w))
 }

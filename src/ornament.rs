@@ -19,6 +19,7 @@ use crate::song::{Song, SongEv};
 pub enum Style {
     Irish,
     Highland,
+    Klezmer,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -64,6 +65,17 @@ fn classify(style: Style, o: &Orn, k: u8, tonic: u8) -> Option<Mark> {
     let pre: Vec<u8> = o.pre.iter().map(|x| x.0).filter(|g| *g != 0).collect();
     let m = |name: &'static str, sign: Option<&'static str>, graces: Vec<u8>| Some(Mark { name, graces, sign, inside: Vec::new() });
     match style {
+        Style::Klezmer => {
+            // a krekhts sits at the end of its note (the flick before the next one); a dreydl is
+            // the quick turn to the note above and back at the start; a glitsh slides in from below
+            if o.on.len() >= 2 && o.on.last().map(|x| x.1 > 0.02).unwrap_or(false) && o.on.len() == 2 {
+                return m("krekhts", None, Vec::new());
+            }
+            if !o.pre.is_empty() {
+                return m("glitsh", None, graces);
+            }
+            m("dreydl", None, graces)
+        }
         Style::Irish => {
             if popped {
                 return m("pop", Some("ʼ"), graces);
@@ -140,6 +152,14 @@ pub fn apply_marked(song: &Song, ch: u8, style: Style, tonic: u8) -> (Song, Vec<
     }
     let (kind, beat) = shape(song, &m);
     let sc = tune_scale(tonic, &m);
+    // klezmer modes (freygish, mi sheberakh…) are whatever notes the tune uses
+    let ksc: Vec<u8> = {
+        let mut used = [false; 12];
+        for n in &m {
+            used[(n.2 % 12) as usize] = true;
+        }
+        (24u8..108).filter(|k| used[(*k % 12) as usize]).collect()
+    };
     let bar0 = |t: f64| -> f64 { song.bars.iter().rev().find(|b| **b <= t + 0.02).copied().unwrap_or(song.bars.first().copied().unwrap_or(0.0)) };
     let on_beat = |t: f64| -> bool {
         let x = (t - bar0(t)).rem_euclid(beat);
@@ -157,6 +177,7 @@ pub fn apply_marked(song: &Song, ch: u8, style: Style, tonic: u8) -> (Song, Vec<
         let orn = match style {
             Style::Irish => irish(kind, beat, s, d, k, tonic, &sc, repeated, on_beat(s), h),
             Style::Highland => highland(kind, beat, s, d, k, tonic, repeated, on_beat(s), prev.map(|p| (p.2, p.1 - p.0)), h),
+            Style::Klezmer => klezmer(beat, d, k, &ksc, prev.map(|p| p.2), m.get(i + 1).map(|n| (n.2, n.0 - e)), on_beat(s), h),
         };
         // anticipatory graces take their time from the note before (at most half of it)
         let pre_total: f64 = orn.pre.iter().map(|g| g.1).sum();
@@ -288,6 +309,39 @@ fn tune_scale(tonic: u8, m: &[(f64, f64, u8, u8)]) -> Vec<u8> {
             if used[pc] == 0 && used[lo] > 0 && x > 0 { x - 1 } else { x }
         })
         .collect()
+}
+
+/// Klezmer ornaments (dreydlekh), after the fiddle and clarinet descriptions (Svigals, the
+/// klezmer violin method books, Brandwein and Tarras transcriptions): the krekhts — a "sob", a
+/// quick flick high above the end of a held note as it falls to the next; the dreydl — a fast
+/// turn to the note above and back; the glitsh — a slide up into a note after a leap.
+#[allow(clippy::too_many_arguments)]
+fn klezmer(beat: f64, d: f64, k: u8, sc: &[u8], prev: Option<u8>, next: Option<(u8, f64)>, on_beat: bool, h: u32) -> Orn {
+    let mut o = none();
+    let long = d >= beat * 0.85;
+    let falls = next.map(|(n, gap)| n < k && gap < 0.05).unwrap_or(true);
+    // krekhts: on a held note that falls (or ends a phrase), the last moment flicks up about a
+    // fourth (two scale steps above the next one up), short and thin — the cry before moving on
+    if long && falls && h % 5 < 3 {
+        let up = above(sc, above(sc, above(sc, k)));
+        let at = (d - 0.055).max(d * 0.78);
+        o.on = vec![(k, 0.0), (up, at)];
+        return o;
+    }
+    // glitsh: after a leap of a third or more up, slide in from a semitone under
+    if let Some(p) = prev {
+        if k >= p + 3 && d >= beat * 0.45 && h % 3 == 0 {
+            o.pre = vec![(k - 1, 0.045)];
+            return o;
+        }
+    }
+    // dreydl: on a crotchet or longer on the beat, a quick turn to the note above and back
+    if d >= beat * 0.45 && on_beat && h % 4 == 1 {
+        let up = above(sc, k);
+        o.on = vec![(k, 0.0), (up, 0.045), (k, 0.085)];
+        return o;
+    }
+    o
 }
 
 fn above(scale: &[u8], k: u8) -> u8 {

@@ -153,12 +153,17 @@ impl App {
         let la = if self.s.drone_mode == 1 && self.s.pipe_idx == 1 { 57u8 } else { 69 };
         egui::Window::new("Ornaments: how they're played").open(&mut open).resizable(true).default_size([640.0, 600.0]).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.orn_help_hl, false, RichText::new("☘ Irish").size(15.0));
-                ui.selectable_value(&mut self.orn_help_hl, true, RichText::new("Highland pipes").size(15.0));
+                ui.selectable_value(&mut self.orn_help_hl, 0, RichText::new("☘ Irish").size(15.0));
+                ui.selectable_value(&mut self.orn_help_hl, 1, RichText::new("Highland pipes").size(15.0));
+                ui.selectable_value(&mut self.orn_help_hl, 2, RichText::new("Klezmer").size(15.0));
             });
             ui.separator();
-            if self.orn_help_hl {
+            if self.orn_help_hl == 1 {
                 self.orn_help_highland(ui, la);
+                return;
+            }
+            if self.orn_help_hl == 2 {
+                self.orn_help_klezmer(ui, d);
                 return;
             }
             ui.label(RichText::new("Ornaments are rhythm as much as decoration: a roll is three pulses on one note. Tunes from thesession.org come bare — pick Ornaments: Irish in the tune bar and Noodle adds them, shown on the staff in these colours. ▶ plays the example on the sound you're on.").size(12.5).color(text_dim()));
@@ -300,6 +305,71 @@ impl App {
             }
             ui.add_space(4.0);
             ui.label(RichText::new("Piobaireachd's crunluath and crunluath-a-mach build on the taorluath with more movements; Noodle doesn't add those to light music.").size(12.0).color(text_dim()));
+        });
+    }
+
+    fn orn_help_klezmer(&mut self, ui: &mut egui::Ui, d: u8) {
+        ui.add(egui::Label::new(RichText::new("Klezmer ornaments (dreydlekh) come from the cantor's voice: the instrument sobs, laughs and sighs. They're placed by taste, never the same way twice. Pick Ornaments: Klezmer (or Auto, for tunes named freylekhs, bulgar, hora, doina…) to have Noodle add them. ▶ plays the example on the sound you're on.").size(12.5).color(text_dim())).wrap());
+        ui.add_space(6.0);
+        // examples around A (D + 7) in freygish on D: D E♭ F♯ G A B♭ C
+        let ex: [(&str, &str, &str, &[(u8, u32)], &[usize]); 3] = [
+            ("Krekhts", "krekhts", "The sob: at the very end of a held note, as it falls to the next, a quick flick high above it — half a note, half a hiccup — then on. The heart of the klezmer sound; fiddlers flick the little finger high on the string, clarinettists break the note upward.", &[(7, 520), (12, 55), (5, 420)], &[0, 2]),
+            ("Dreydl", "dreydl", "A spin: a fast turn from the note to the one above and back as it starts — a trill cut down to its first wiggle.", &[(7, 45), (8, 40), (7, 480)], &[0, 2]),
+            ("Glitsh", "glitsh", "A slide: after a leap up, the note is reached by sliding into it from just below.", &[(2, 360), (6, 45), (7, 480)], &[0, 2]),
+        ];
+        egui::ScrollArea::vertical().id_salt("kl_help").show(ui, |ui| {
+            for (name, colour, what, play, main) in ex {
+                let col = orn_colour(colour, true);
+                egui::Frame::new().fill(card_hi()).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let (r, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                        ui.painter().rect_filled(r, 3.0, col);
+                        ui.label(RichText::new(name).size(16.0).strong());
+                        if ui.button("▶ Hear it").clicked() {
+                            let tx = self.tx.clone();
+                            let seq: Vec<(u8, u32)> = play.iter().map(|(k, ms)| (d + k, *ms)).collect();
+                            std::thread::spawn(move || {
+                                let mut last: Option<u8> = None;
+                                for (k, ms) in seq {
+                                    let _ = tx.send(Cmd::RawNote { key: k, vel: 96 });
+                                    if let Some(l) = last.filter(|l| *l != k) {
+                                        let _ = tx.send(Cmd::RawNote { key: l, vel: 0 });
+                                    }
+                                    last = Some(k);
+                                    std::thread::sleep(std::time::Duration::from_millis(ms as u64));
+                                }
+                                if let Some(l) = last {
+                                    let _ = tx.send(Cmd::RawNote { key: l, vel: 0 });
+                                }
+                            });
+                        }
+                    });
+                    ui.horizontal_top(|ui| {
+                        let (r, _) = ui.allocate_exact_size(Vec2::new(190.0, 74.0), Sense::hover());
+                        let p = ui.painter_at(r);
+                        let dark = self.s.score_dark;
+                        p.rect_filled(r, 4.0, if dark { deep() } else { Color32::from_rgb(0xf3, 0xef, 0xe6) });
+                        let ink = if dark { fg() } else { Color32::from_rgb(0x1c, 0x1c, 0x22) };
+                        let y_of = |k: u8| r.bottom() - 10.0 - k as f32 * 4.4;
+                        let total: u32 = play.iter().map(|x| x.1).sum();
+                        let w = r.width() - 12.0;
+                        let mut t = 0u32;
+                        for (i, (k, ms)) in play.iter().enumerate() {
+                            let x0 = r.left() + 6.0 + w * t as f32 / total as f32;
+                            let x1 = r.left() + 6.0 + w * (t + ms) as f32 / total as f32;
+                            let m = main.contains(&i);
+                            let rr = Rect::from_min_max(Pos2::new(x0, y_of(*k) - if m { 3.5 } else { 2.5 }), Pos2::new((x1 - 1.0).max(x0 + 3.0), y_of(*k) + if m { 3.5 } else { 2.5 }));
+                            p.rect_filled(rr, 2.0, if m { ink.gamma_multiply(0.8) } else { col });
+                            t += ms;
+                        }
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(what).size(13.0));
+                        });
+                    });
+                });
+                ui.add_space(4.0);
+            }
         });
     }
 }
