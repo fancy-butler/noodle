@@ -3930,6 +3930,10 @@ impl App {
                     self.s.tune_mine = false;
                 }
                 ui.end_row();
+                if self.arr.is_some() {
+                    self.arrange_mixer(ui);
+                    ui.end_row();
+                }
                 ui.label(RichText::new("Play along — mute:").color(YOURS)).on_hover_text("Click a part to mute it so YOU play it instead. It turns yellow on the staff and the notes you should hit show there. Turn on \"Wait for me\" and the tune pauses until you hit each note. Click again to hear it played.");
                 for ch in 0..16u16 {
                     if song.channels & (1 << ch) == 0 {
@@ -4124,7 +4128,12 @@ impl App {
     /// (treble staff only, written an octave up on a "treble 8" clef), from the Staff setting:
     /// Auto puts a single melody (a tune) on one treble staff, songs with a bass on the grand staff.
     fn staff_kind(&self) -> (bool, bool) {
-        let lowest = self.song.as_ref().and_then(|s| {
+        self.staff_kind_of(self.song.as_ref(), false)
+    }
+
+    /// The staff for `song` (`part`: one part of an arrangement — always a melody staff).
+    fn staff_kind_of(&self, song: Option<&Arc<Song>>, part: bool) -> (bool, bool) {
+        let lowest = song.and_then(|s| {
             let ch = if s.channels & 1 != 0 { 0 } else { s.channels.trailing_zeros() as u8 };
             s.notes.iter().filter(|n| n.ch == ch).map(|n| n.key).min()
         });
@@ -4133,7 +4142,7 @@ impl App {
             2 => (true, true),
             3 => (false, false),
             _ => {
-                let melody = self.tune_info.is_some() || self.song.as_ref().map(|s| s.channels.count_ones() == 1).unwrap_or(false);
+                let melody = part || self.tune_info.is_some() || song.map(|s| s.channels.count_ones() == 1).unwrap_or(false);
                 match (melody, lowest) {
                     // a low melody (low whistle, cello tunes): written an octave up, as they're printed
                     (true, Some(l)) if l < 50 => (true, true),
@@ -4146,15 +4155,43 @@ impl App {
     }
 
     fn score(&self, ui: &mut egui::Ui, rect: Rect) {
+        // an arrangement: a staff for each part that plays notes (not the drones), top to bottom
+        if let (Some(a), true) = (&self.arr, self.arr_loaded) {
+            let staves: Vec<(&'static str, Arc<Song>)> = a.parts.iter().filter(|p| p.role != "Drones").map(|p| (p.role, a.staves.get(&p.ch).cloned())).filter_map(|(r, s)| s.map(|s| (r, s))).collect();
+            if !staves.is_empty() {
+                let pos = self.p.song_pos.get();
+                let h = rect.height() / staves.len() as f32;
+                for (i, (role, st)) in staves.iter().enumerate() {
+                    let r = Rect::from_min_size(Pos2::new(rect.left(), rect.top() + i as f32 * h), Vec2::new(rect.width(), h));
+                    self.score_staff(ui, r, Some(st), pos, i == 0, Some(role));
+                    if i > 0 {
+                        ui.painter().line_segment([r.left_top(), r.right_top()], Stroke::new(1.0_f32, text_dim().gamma_multiply(0.4)));
+                    }
+                }
+                return;
+            }
+        }
+        let song = self.song.clone();
+        self.score_staff(ui, rect, song.as_ref(), self.view_pos(), true, None);
+    }
+
+    /// One staff (or grand staff) of `song`, scrolling with `pos`. `primary`: the tune's own
+    /// staff, with its ornaments, chord names and your part; a part of an arrangement otherwise.
+    fn score_staff(&self, ui: &mut egui::Ui, rect: Rect, song_in: Option<&Arc<Song>>, pos_in: f64, primary: bool, title: Option<&str>) {
+        let song_opt: Option<Arc<Song>> = song_in.cloned();
+        let song_user = if primary && title.is_none() { self.song_user } else { 0 };
         let painter = ui.painter_at(rect);
         let dark = self.s.score_dark;
         painter.rect_filled(rect, 0.0, if dark { Color32::from_rgb(0x14, 0x17, 0x1c) } else { Color32::from_rgb(0xf3, 0xef, 0xe6) });
         let ink = if dark { Color32::from_rgb(0xd6, 0xdb, 0xe3) } else { Color32::from_rgb(0x1c, 0x1c, 0x22) };
+        if let Some(t) = title {
+            painter.text(rect.left_top() + Vec2::new(16.0, 4.0), Align2::LEFT_TOP, t, FontId::proportional(12.5), ink.gamma_multiply(0.8));
+        }
         // which staff: a tune's melody on one treble staff (ledger lines below), a low one on the
         // tenor-style treble an octave down, or the full grand staff for songs with a bass part
-        let (treble_only, oct8) = self.staff_kind();
+        let (treble_only, oct8) = if title.is_some() { self.staff_kind_of(song_opt.as_ref(), true) } else { self.staff_kind() };
         // pipe music: every melody stem points down, the gracenotes' up
-        let pipe_stems = !self.orn_marks.is_empty() && (self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland))));
+        let pipe_stems = title.is_none() && !self.orn_marks.is_empty() && (self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland))));
         let sp = (rect.height() / if treble_only { 15.0 } else { 19.0 }).clamp(6.0, if treble_only { 14.0 } else { 16.0 }); // staff space
         let half = sp / 2.0;
         let cy = rect.center().y + sp * 0.5 + if treble_only { 6.0 * half } else { 0.0 };
@@ -4255,10 +4292,10 @@ impl App {
                 }
             }
         }
-        let has_song = self.song.is_some();
+        let has_song = song_opt.is_some();
         let now_x = if has_song { left + (right - left) * 0.3 } else { right - 60.0 };
         // room by the beat, not the second: a quarter note gets ~6 staff spaces at any tempo
-        let beat_qpm = self.song.as_ref().map(|s| s.qpm).unwrap_or_else(|| self.p.bpm.get()).clamp(30.0, 300.0);
+        let beat_qpm = song_opt.as_ref().map(|s| s.qpm).unwrap_or_else(|| self.p.bpm.get()).clamp(30.0, 300.0);
         let px_per_s = ((sp * 6.0 * beat_qpm / 60.0) as f64).max(90.0);
         let clip_left = left + sp * 4.0 + n_sig as f32 * sp * 1.0 + if n_sig > 0 { sp * 0.8 } else { 0.0 } + ts_w;
         painter.line_segment([Pos2::new(now_x, y_of(14)), Pos2::new(now_x, y_of(-14))], Stroke::new(1.5_f32, LIVE.gamma_multiply(0.5)));
@@ -4378,8 +4415,8 @@ impl App {
         };
 
         let now = now_s(&self.t0);
-        if let Some(song) = &self.song {
-            let pos = self.view_pos();
+        if let Some(song) = &song_opt {
+            let pos = pos_in;
             let back = ((now_x - clip_left) as f64) / px_per_s;
             let ahead = ((right - now_x) as f64) / px_per_s;
             for b in song.bars.iter() {
@@ -4388,7 +4425,7 @@ impl App {
                     painter.line_segment([Pos2::new(x - sp * 0.9, y_of(10)), Pos2::new(x - sp * 0.9, y_of(bottom_line))], Stroke::new(1.2_f32, ink.gamma_multiply(0.75)));
                 }
             }
-            if let Some(info) = &self.tune_info {
+            if let Some(info) = self.tune_info.as_ref().filter(|_| primary) {
                 let shift = self.song_key + woff;
                 for (t, name) in info.chords.iter() {
                     let x = now_x + ((*t - pos) * px_per_s) as f32;
@@ -4398,7 +4435,7 @@ impl App {
                 }
             }
             // a tune's chord backing is shown as names, not a pile of notes (unless it's your part)
-            let melody_only = self.tune_info.is_some();
+            let melody_only = self.tune_info.is_some() && title.is_none();
             let mut vis: Vec<(f64, u8, f32, f32, Color32, f32)> = Vec::new();
             for n in song.notes.iter() {
                 if n.start > pos + ahead {
@@ -4407,11 +4444,11 @@ impl App {
                 if n.end < pos - back || n.ch == 9 {
                     continue;
                 }
-                if melody_only && n.ch != 0 && self.song_user & (1 << n.ch) == 0 {
+                if melody_only && n.ch != 0 && song_user & (1 << n.ch) == 0 {
                     continue;
                 }
-                let yours = self.song_user & (1 << n.ch) != 0;
-                if self.song_user != 0 && !yours {
+                let yours = song_user & (1 << n.ch) != 0;
+                if song_user != 0 && !yours {
                     continue; // only show your part when you've picked one
                 }
                 let x = now_x + ((n.start - pos) * px_per_s) as f32;
@@ -4477,8 +4514,8 @@ impl App {
             }
         }
         // ornaments: small grace notes before the written note, ~ over rolls, ʼ over pops
-        if let (Some(_), false) = (&self.song, self.orn_marks.is_empty()) {
-            let pos = self.view_pos();
+        if let (Some(_), false, None) = (&song_opt, self.orn_marks.is_empty(), title) {
+            let pos = pos_in;
             let mut seen: Vec<&'static str> = Vec::new();
             let highland = self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland)));
             for (t, t_end, key, mk) in self.orn_marks.iter() {
@@ -4644,7 +4681,7 @@ impl App {
         let walk_target = if self.scale_on && self.walk { self.walk_seq.get(self.walk_pos).copied() } else { None };
         let song_now: Vec<(u8, bool)> = match &self.song {
             Some(s) => {
-                let pos = self.p.song_pos.get();
+                let pos = self.view_pos();
                 s.notes.iter().take_while(|n| n.start <= pos + 0.02).filter(|n| n.end > pos && n.ch != 9).map(|n| (n.key, self.song_user & (1 << n.ch) != 0)).collect()
             }
             None => vec![],

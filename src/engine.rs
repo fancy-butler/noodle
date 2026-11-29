@@ -182,6 +182,8 @@ pub struct Params {
     pub song_mine: AtomicU16,
     pub song_wait: AtomicBool,
     pub song_vol: AF32,
+    /// an arrangement's parts, each its own level (by song channel)
+    pub part_vol: [AF32; 16],
     // engine → UI
     pub drum_step: AtomicU8,
     pub loop_state: AtomicU8,
@@ -304,6 +306,7 @@ impl Params {
             song_mine: AtomicU16::new(0),
             song_wait: AtomicBool::new(false),
             song_vol: AF32::new(0.8),
+            part_vol: std::array::from_fn(|_| AF32::new(1.0)),
             drum_step: AtomicU8::new(255),
             loop_state: AtomicU8::new(0),
             loop_pos: AF32::new(0.0),
@@ -2670,11 +2673,12 @@ impl Engine {
                     }
                 }
                 let song_vol = self.p.song_vol.get();
-                for n in self.parts.iter_mut().flatten() {
+                for (ch, n) in self.parts.iter_mut().enumerate() {
+                    let Some(n) = n.as_mut() else { continue };
                     tl[..len].fill(0.0);
                     tr[..len].fill(0.0);
                     n.render(&mut tl[..len], &mut tr[..len]);
-                    let g = n.loudness_trim() * song_vol;
+                    let g = n.loudness_trim() * song_vol * self.p.part_vol[ch].get();
                     for i in 0..len {
                         nl[i] += tl[i] * g;
                         nr[i] += tr[i] * g;

@@ -38,7 +38,9 @@ pub struct Part {
 
 type N = (f64, f64, u8, u8); // start, end, key, velocity
 
-pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Vec<Part>) {
+/// The arrangement: (the song to play, the same parts as written — straight, unornamented, for
+/// the staves — and the parts).
+pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part>) {
     let mel_ch = if song.channels & 1 != 0 { 0 } else { song.channels.trailing_zeros() as u8 };
     let m: Vec<N> = ornament::melody(song, mel_ch);
     let q = 60.0 / song.qpm.max(20.0) as f64;
@@ -188,6 +190,7 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Vec<Part>) {
     // tune's, not the player's), so each player is felt from the same straight song and only
     // their own notes taken; the others (drones) come from the first
     let base = out.clone();
+    let written = out.clone();
     let mut first: Option<Song> = None;
     let mut evs: Vec<SongEv> = Vec::new();
     let mut notes: Vec<SongNote> = Vec::new();
@@ -224,7 +227,7 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Vec<Part>) {
             out = o;
         }
     }
-    (out, parts)
+    (out, written, parts)
 }
 
 /// Where a recorded instrument plays (lowest, highest key, as the sound is mapped).

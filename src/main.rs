@@ -1188,7 +1188,7 @@ fn arrange_demo(out: &str, abc_path: &str, style: &str) {
         "klezmer" => arrange::ArrStyle::KlezmerDuo,
         _ => arrange::ArrStyle::IrishTrio,
     };
-    let (a, parts) = arrange::arrange(&song, st, 5);
+    let (a, _, parts) = arrange::arrange(&song, st, 5);
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     for pt in &parts {
         let pk = packs::PACKS.iter().find(|x| x.name == pt.pack);
