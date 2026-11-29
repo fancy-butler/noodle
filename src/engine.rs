@@ -212,6 +212,8 @@ pub struct Params {
     pub drone_on: AtomicBool,
     pub drone_cents: [AtomicI32; 13],
     pub drone_level: AF32,
+    /// recorded drones' low end, 0–1: brings the baritone and bass up under the tenor
+    pub drone_bass: AF32,
     /// recorded drone set: absolute cents of its top drone, i32::MIN = use the synthesised drones
     pub drone_rec_cents: AtomicI32,
     pub drone_tone: AtomicU8, // 0 bright pipe, 1 medium pipe, 2 sweet pipe, 3 reed (shruti/harmonium)
@@ -335,6 +337,7 @@ impl Params {
             reg_sounding: [AtomicU8::new(255), AtomicU8::new(255), AtomicU8::new(255)],
             harm_octaves: AtomicU8::new(0b010),
             drone_level: AF32::new(0.6),
+            drone_bass: AF32::new(0.5),
             drone_rec_cents: AtomicI32::new(i32::MIN),
             drone_tone: AtomicU8::new(0),
             pipe_mode: AtomicBool::new(false),
@@ -1629,7 +1632,7 @@ impl Engine {
             // recorded drones are as loud as they were blown; the slider trims them like the modelled ones
             // balanced against the recorded chanter: at the default slider (0.6) about 8 dB under it
             let lv = self.p.drone_level.get().clamp(0.0, 1.0) * 0.24 * self.bag_level();
-            self.dplay.render(&d, on_rec, if rc == i32::MIN { d.cents } else { rc as f64 }, lv, self.sr, out_l, out_r);
+            self.dplay.render(&d, on_rec, if rc == i32::MIN { d.cents } else { rc as f64 }, lv, self.p.drone_bass.get(), self.sr, out_l, out_r);
         }
         for v in 0..13 {
             let c = self.p.drone_cents[v].load(Relaxed);

@@ -178,6 +178,8 @@ pub struct Settings {
     #[serde(default)]
     pub pipe_sounds_v: u8,
     pub drone_level: f32,
+    /// recorded drones: how far the baritone and bass are lifted under the tenor (0–1)
+    pub drone_bass: f32,
     pub shruti_pat: usize,
     pub shruti_low: bool,
     pub chord_kind: u8,
@@ -326,6 +328,7 @@ impl Default for Settings {
             pipe_sounds: Vec::new(),
             pipe_sounds_v: 1,
             drone_level: 0.6,
+            drone_bass: 0.5,
             shruti_pat: 0,
             shruti_low: true,
             chord_kind: 0,

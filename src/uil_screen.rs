@@ -73,10 +73,25 @@ impl App {
         let set_name = SET_PITCHES.iter().find(|s| s.1 == tonic % 12).map(|s| s.0).unwrap_or("D");
         p.text(Pos2::new(pic_r.right() - 18.0, pic_r.top() + 16.0), Align2::RIGHT_TOP, format!("full set in {set_name}  ·  click a regulator key to sound it"), FontId::proportional(12.5), text_dim());
         let art = Rect::from_min_max(Pos2::new(pic_r.left() + 14.0, pic_r.top() + title_h + 10.0), Pos2::new(pic_r.right() - 14.0, pic_r.bottom() - 14.0));
-        let keys = draw_set(&p, art, chanter_on, now_key.is_some(), dr_on, reg_bits, ink);
+        let fing = now_key.and_then(|k| lookup(&CHARTS[self.uil_chart()], k, true, 0)).map(|(e, _)| parse(e.states));
+        let (keys, drone_hits) = draw_set(&p, art, chanter_on, now_key.is_some(), dr_on, reg_bits, ink, fing.as_deref());
 
         // regulator keys: press and hold with the mouse
         let resp = ui.interact(art, ui.id().with("uil_regs"), Sense::click_and_drag());
+        // click a drone to switch it (the recording holds all three: one off makes them modelled)
+        if resp.clicked() {
+            if let Some(pos) = resp.interact_pointer_pos() {
+                if let Some((i, _)) = drone_hits.iter().find(|d| d.1.contains(pos)) {
+                    if self.s.pipe_drones.len() < 3 {
+                        self.s.pipe_drones.resize(3, true);
+                    }
+                    self.s.pipe_drones[*i] = !self.s.pipe_drones[*i];
+                    if !self.drone_running && self.s.pipe_drones[*i] {
+                        self.drone_running = true;
+                    }
+                }
+            }
+        }
         let down = resp.is_pointer_button_down_on();
         let hit = resp.interact_pointer_pos().and_then(|pos| keys.iter().find(|k| k.2.contains(pos)).map(|k| (k.0, k.1)));
         match (down, hit, self.uil_reg_mouse) {
@@ -94,7 +109,7 @@ impl App {
             }
             _ => {}
         }
-        if keys.iter().any(|k| resp.hover_pos().map(|h| k.2.contains(h)).unwrap_or(false)) {
+        if keys.iter().any(|k| resp.hover_pos().map(|h| k.2.contains(h)).unwrap_or(false)) || drone_hits.iter().any(|d| resp.hover_pos().map(|h| d.1.contains(h)).unwrap_or(false)) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
 
@@ -182,6 +197,10 @@ impl App {
             }
         });
         ui.add(egui::Slider::new(&mut self.s.drone_level, 0.0..=1.0).show_value(false).text("Level"));
+        if self.drones_rec_wanted(3) {
+            ui.add(egui::Slider::new(&mut self.s.drone_bass, 0.0..=1.0).show_value(false).text("Baritone & bass"))
+                .on_hover_text("The recording was made with the tenor nearest the mic: this lifts the lower two under it");
+        }
         ui.horizontal(|ui| {
             if self.s.pipe_drones.len() < 3 {
                 self.s.pipe_drones.resize(3, true);
@@ -216,8 +235,8 @@ impl App {
         ui.add(egui::Slider::new(&mut self.s.reg_level, 0.0..=1.0).show_value(false).text("Level"));
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut self.s.regs_low_keys, "Low keys play them").on_hover_text("The keys below the chanter strike regulator chords, as a piper's wrist does");
-            if ui.button("Keys window…").clicked() {
-                self.regs_open = true;
+            if ui.add(egui::Button::new(RichText::new("🎛 Regulators").strong()).selected(self.regs_open)).on_hover_text("The regulators window: every key and chord, struck with the wrist").clicked() {
+                self.regs_open = !self.regs_open;
             }
         });
 
@@ -248,7 +267,9 @@ impl App {
 /// cover on the right, the stock coming out of its neck with the drones and regulators lying
 /// together along it (the bass drone's brass loop at the far end), the chanter below, the
 /// bellows at the bottom left. Returns the regulator keys: (regulator, key bit, rect).
-fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones: [bool; 3], regs: [u8; 3], _ink: Color32) -> Vec<(usize, u8, Rect)> {
+/// Also returns each drone's clickable area, and draws the chanter's holes as the fingering
+/// `fing` (the chart's states: thumb, then the seven front holes from the top; 1 = covered, 2 = half).
+fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones: [bool; 3], regs: [u8; 3], _ink: Color32, fing: Option<&[u8]>) -> (Vec<(usize, u8, Rect)>, Vec<(usize, Rect)>) {
     // a 100 × 60 drawing, tilted a little, centred in r
     let s = (r.width() / 118.0).min(r.height() / 66.0);
     let (sa, ca) = (-0.10f32).sin_cos();
@@ -285,52 +306,67 @@ fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones
         p.text(t(x, y), if right { Align2::LEFT_CENTER } else { Align2::RIGHT_CENTER }, txt, FontId::proportional(11.0), if on { YOURS } else { text_dim() });
     };
 
-    // ---- bellows (bottom left): a pear-shaped board, leather gusset, strap and buckle ----
-    {
-        let bc = (6.0, 50.0);
-        let pts = |rx: f32, ry: f32| -> Vec<Pos2> {
-            (0..28)
-                .map(|k| {
-                    let a = k as f32 / 28.0 * std::f32::consts::TAU;
-                    // narrower at the top (the nozzle end)
-                    let w = rx * (1.0 - 0.32 * (0.5 - 0.5 * a.sin()).powf(1.6));
-                    t(bc.0 + w * a.cos(), bc.1 + ry * a.sin())
-                })
-                .collect()
-        };
-        p.add(egui::Shape::convex_polygon(pts(9.0, 8.2), Color32::from_rgb(0x2a, 0x22, 0x20), Stroke::NONE));
-        p.add(egui::Shape::convex_polygon(pts(7.9, 7.2), Color32::from_rgb(0x7a, 0x48, 0x26), Stroke::new(1.0, Color32::from_rgb(0x4a, 0x2a, 0x16))));
-        // strap with a buckle, and the brass intake valve
-        quad(bc.0 - 7.8, bc.0 + 7.8, bc.1 - 1.0, 1.8, Color32::from_rgb(0x5a, 0x32, 0x1a));
-        p.add(egui::Shape::rect_stroke(Rect::from_center_size(t(bc.0 - 2.0, bc.1 - 1.0), Vec2::splat(2.6 * s)), 1.0, Stroke::new(1.5, nickel), egui::StrokeKind::Middle));
-        p.circle_filled(t(bc.0 + 4.0, bc.1 + 3.0), 1.4 * s, brass_dk);
-        p.circle_filled(t(bc.0 + 4.0, bc.1 + 3.0), 0.8 * s, brass);
-        p.text(t(bc.0, bc.1 + 9.5), Align2::CENTER_TOP, "bellows", FontId::proportional(11.0), text_dim());
+    // ---- bag (top right): a velvet paddle — a big round body, a long neck tapering down-left
+    // to the chanter's top; piped edge, a gold cord along the top ----
+    let bag_col = Color32::from_rgb(0x1d, 0x4a, 0x36);
+    let bag_dk = Color32::from_rgb(0x0f, 0x2a, 0x1e);
+    let (bx, by, brx, bry) = (80.0, 21.0, 15.0, 12.5);
+    let body: Vec<Pos2> = (0..60).map(|k| {
+        let a = k as f32 / 60.0 * std::f32::consts::TAU;
+        t(bx + brx * a.cos(), by + bry * a.sin())
+    }).collect();
+    // the neck: from the lower left of the body down to the chanter's stock at (54, 47)
+    let neck = vec![t(67.0, 14.5), t(72.0, 30.0), t(57.0, 44.5), t(53.0, 48.6), t(51.0, 45.6)];
+    p.add(egui::Shape::convex_polygon(neck.clone(), bag_col, Stroke::NONE));
+    p.add(egui::Shape::convex_polygon(body.clone(), bag_col, Stroke::NONE));
+    // velvet folds
+    for (x0, y0, x1, y1) in [(70.0, 16.0, 88.0, 28.0), (74.0, 12.0, 92.0, 22.0), (62.0, 34.0, 72.0, 26.0)] {
+        p.line_segment([t(x0, y0), t(x1, y1)], Stroke::new(3.0 * s * 0.4, Color32::from_rgba_unmultiplied(0x50, 0x90, 0x70, 30)));
     }
+    // piped edge round body and neck
+    let mut outline: Vec<Pos2> = Vec::new();
+    for k in 0..=44 {
+        let a = (-2.2f32) + k as f32 / 44.0 * (2.2 + 2.25);
+        outline.push(t(bx + brx * a.cos(), by + bry * a.sin()));
+    }
+    outline.extend([t(57.0, 44.5), t(53.0, 48.6), t(51.0, 45.6), t(67.0, 14.5)]);
+    outline.push(outline[0]);
+    p.add(egui::Shape::line(outline, Stroke::new(1.6, bag_dk)));
+    // the gold cord along its top
+    let cord: Vec<Pos2> = (0..=20).map(|k| { let a = -2.6 + k as f32 / 20.0 * 1.9; t(bx + (brx - 0.8) * a.cos(), by + (bry - 0.8) * a.sin()) }).collect();
+    p.add(egui::Shape::line(cord, Stroke::new(1.4, Color32::from_rgb(0xc8, 0xa8, 0x5a))));
+    p.text(t(bx + 6.0, by + 14.5), Align2::CENTER_TOP, "bag", FontId::proportional(11.0), text_dim());
 
-    // ---- bag in its velvet cover (right), fringe round the edge ----
+    // ---- bellows (bottom right): two wooden boards in a rounded triangle, a black leather
+    // gusset studded with brass, the strap, the intake valve, and the blowpipe to the bag ----
     {
-        let mut pts = Vec::new();
-        for k in 0..90 {
-            let a = k as f32 / 90.0 * std::f32::consts::TAU;
-            // a teardrop: round at the right, drawn in to the neck at the left
-            let x = 82.0 + 16.0 * a.cos();
-            let squeeze = 1.0 - 0.55 * ((1.0 - a.cos()) / 2.0).powf(2.0);
-            let y = 22.0 + 13.0 * a.sin() * squeeze;
-            pts.push(t(x, y));
-        }
-        p.add(egui::Shape::convex_polygon(pts.clone(), Color32::from_rgb(0x1c, 0x4a, 0x34), Stroke::new(1.5, Color32::from_rgb(0x10, 0x2c, 0x20))));
-        // velvet sheen
-        p.add(egui::Shape::convex_polygon(pts.iter().map(|q| *q + (t(84.0, 18.0) - *q) * 0.45).collect(), Color32::from_rgba_unmultiplied(0x40, 0x80, 0x60, 40), Stroke::NONE));
-        // gold fringe
-        for (k, q) in pts.iter().enumerate() {
-            let out = (*q - t(82.0, 22.0)).normalized();
-            // the fringe hangs along the lower edge
-            if (*q - t(82.0, 22.0)).y > 0.0 || k % 3 == 0 {
-                p.line_segment([*q, *q + out * 0.9 * s], Stroke::new(1.2, Color32::from_rgb(0xc8, 0xa8, 0x5a)));
+        let (cx, cy) = (82.0, 49.0);
+        let shape = |grow: f32, dx: f32, dy: f32| -> Vec<Pos2> {
+            (0..48).map(|k| {
+                let a = k as f32 / 48.0 * std::f32::consts::TAU;
+                let rx = 12.0 + grow;
+                let ry = (6.6 + grow) * (0.55 + 0.45 * ((1.0 + a.cos()) / 2.0));
+                t(cx + dx + rx * a.cos(), cy + dy + ry * a.sin())
+            }).collect()
+        };
+        p.line_segment([t(cx - 12.5, cy - 1.0), t(72.0, 31.0)], Stroke::new(1.2 * s, Color32::from_rgb(0x22, 0x1a, 0x16)));
+        p.circle_filled(t(cx - 12.6, cy - 1.0), 0.8 * s, brass);
+        p.add(egui::Shape::convex_polygon(shape(0.6, 0.8, 1.2), Color32::from_rgb(0x5a, 0x30, 0x18), Stroke::NONE));
+        p.add(egui::Shape::convex_polygon(shape(0.3, 0.4, 0.6), Color32::from_rgb(0x14, 0x12, 0x12), Stroke::NONE));
+        p.add(egui::Shape::convex_polygon(shape(0.0, 0.0, 0.0), Color32::from_rgb(0x8a, 0x44, 0x22), Stroke::new(1.0, Color32::from_rgb(0x3a, 0x1c, 0x0c))));
+        let cover = vec![t(cx - 11.0, cy - 0.3), t(cx + 3.0, cy - 5.6), t(cx + 9.5, cy - 4.2), t(cx + 9.5, cy + 4.2), t(cx + 3.0, cy + 5.6)];
+        p.add(egui::Shape::convex_polygon(cover.clone(), Color32::from_rgb(0x1a, 0x18, 0x18), Stroke::NONE));
+        for w in cover.windows(2) {
+            for j in 1..6 {
+                let q = w[0] + (w[1] - w[0]) * (j as f32 / 6.0);
+                p.circle_filled(q, 0.22 * s, brass);
             }
         }
-        p.text(t(88.0, 37.5), Align2::CENTER_TOP, "bag", FontId::proportional(11.0), text_dim());
+        p.circle_filled(t(cx - 3.0, cy + 0.5), 1.3 * s, brass_dk);
+        p.circle_filled(t(cx - 3.0, cy + 0.5), 0.8 * s, brass);
+        p.line_segment([t(cx + 6.0, cy - 9.5), t(cx + 4.0, cy + 9.5)], Stroke::new(1.6 * s, Color32::from_rgb(0xb8, 0x7a, 0x3a)));
+        p.add(egui::Shape::rect_stroke(Rect::from_center_size(t(cx + 5.6, cy - 6.5), Vec2::splat(2.0 * s)), 1.0, Stroke::new(1.5, brass), egui::StrokeKind::Middle));
+        p.text(t(cx, cy + 9.0), Align2::CENTER_TOP, "bellows", FontId::proportional(11.0), text_dim());
     }
 
     // ---- the stock, out of the bag's neck ----
@@ -344,8 +380,11 @@ fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones
     let tenor_d = (14.6, 24.0, 1.5);
     let bari_d = (17.0, 12.0, 1.7);
     let bass_d = (30.0, 4.0, 2.1);
+    let mut drone_hits = Vec::new();
     for (i, (y, x0, th)) in [tenor_d, bari_d, bass_d].iter().enumerate() {
         tube(*x0, 56.0, *y, *th, drones[i]);
+        // the clickable part: the drone's outer half, clear of the regulators
+        drone_hits.push((i, Rect::from_two_pos(t(*x0 - 4.0, y - th * 1.2), t((x0 + 56.0) / 2.0, y + th * 1.2))));
         // mounts along it, an end cap with its tuning pin and ball
         for x in [x0 + 0.0, (x0 + 56.0) / 2.0, 52.0] {
             ring(x, 1.6, *y, th * 1.7, cream);
@@ -416,23 +455,47 @@ fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones
 
     // ---- chanter, below: blackwood, seven holes and the thumb hole, a brass key, the bell ----
     {
-        let (x0, x1, y, th) = (28.0, 80.0, 47.0, 2.4);
+        let (x0, x1, y, th) = (8.0, 53.0, 47.5, 2.4);
         tube(x0, x1, y, th, chanter_on);
         ring(x1 - 2.0, 2.4, y, th * 1.6, cream);
         ring(x0 + 9.0, 1.6, y, th * 1.5, cream);
         // the bell: flared, with its ivory ring
         quad(x0 - 2.5, x0 + 0.5, y, th * 1.9, black);
         ring(x0 - 4.0, 1.8, y, th * 2.4, cream);
+        // the holes: top of the chanter (by the bag, right) down to the bell (left); fingered
+        // holes are covered (a fingertip, gold when sounding), open ones dark
         for k in 0..7 {
-            let hx = x0 + 14.0 + k as f32 * 6.2;
-            p.circle_filled(t(hx, y - th * 0.15), 0.55 * s, Color32::from_rgb(0x05, 0x03, 0x02));
+            let hx = x1 - 9.0 - k as f32 * 4.6;
+            let c = t(hx, y - th * 0.15);
+            match fing.and_then(|f| f.get(1 + k)).copied() {
+                Some(1) => {
+                    p.circle_filled(c, 1.05 * s, if chanter_on { YOURS } else { cream });
+                    p.circle_stroke(c, 1.05 * s, Stroke::new(1.0, cream_dk));
+                }
+                Some(2) => {
+                    p.circle_filled(c, 0.55 * s, Color32::from_rgb(0x05, 0x03, 0x02));
+                    p.add(egui::Shape::convex_polygon((0..=12).map(|j| { let a = std::f32::consts::PI * j as f32 / 12.0; c + Vec2::new(a.cos(), -a.sin()) * 1.05 * s }).collect(), YOURS, Stroke::NONE));
+                }
+                _ => {
+                    p.circle_filled(c, 0.55 * s, Color32::from_rgb(0x05, 0x03, 0x02));
+                }
+            }
+        }
+        // the thumb hole, behind: shown as a ring under the chanter at the top
+        if let Some(th_state) = fing.and_then(|f| f.first()).copied() {
+            let c = t(x1 - 6.0, y + th * 1.3);
+            p.circle_stroke(c, 0.9 * s, Stroke::new(1.2, if th_state == 1 { YOURS } else { cream_dk }));
+            if th_state == 1 {
+                p.circle_filled(c, 0.6 * s, YOURS);
+            }
+            p.text(c + Vec2::new(1.4 * s, 0.0), Align2::LEFT_CENTER, "thumb", FontId::proportional(9.5), text_dim());
         }
         p.line_segment([t(x0 + 16.0, y - th * 0.7), t(x0 + 24.0, y - th * 0.7)], Stroke::new((0.5 * s).max(1.0), brass));
         p.add(egui::Shape::ellipse_filled(t(x0 + 15.5, y - th * 0.7), Vec2::new(0.9 * s, 0.6 * s), brass));
         if chanter_on {
             p.circle_filled(t(x0 - 3.2, y), 3.2 * s, warm(40));
         }
-        p.text(t(x1 + 2.0, y), Align2::LEFT_CENTER, if fingered { "chanter" } else if chanter_on { "chanter (open)" } else { "chanter (on the knee)" }, FontId::proportional(11.0), if chanter_on { YOURS } else { text_dim() });
+        p.text(t((x0 + x1) / 2.0, y + 2.6), Align2::CENTER_TOP, if fingered { "chanter" } else if chanter_on { "chanter (open)" } else { "chanter (on the knee)" }, FontId::proportional(11.0), if chanter_on { YOURS } else { text_dim() });
     }
-    keys
+    (keys, drone_hits)
 }

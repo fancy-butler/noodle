@@ -2669,6 +2669,7 @@ impl App {
         }
         p.drone_tone.store(tone, Relaxed);
         p.drone_level.set(self.s.drone_level);
+        p.drone_bass.set(self.s.drone_bass);
         p.drone_on.store(self.drone_running && mode != 0, Relaxed);
         // in accordion mode the drones sound on their own: no chanter, no harmonium chords
         p.pipe_mode.store(mode == 1 && !self.acc_mode, Relaxed);

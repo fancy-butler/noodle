@@ -184,11 +184,14 @@ fn tap(d: &DroneLoop, pos: &mut f64, step: f64) -> (f32, f32) {
 pub struct DronePlay {
     pub pos: f64,
     pub gain: f32,
+    /// low-shelf state (left, right)
+    lp: (f32, f32),
 }
 
 impl DronePlay {
     /// Mix the loop into the output at `cents` (absolute, top drone), fading in/out with `on`.
-    pub fn render(&mut self, d: &DroneLoop, on: bool, cents: f64, level: f32, sr: f32, out_l: &mut [f32], out_r: &mut [f32]) {
+    /// `bass` (0–1) lifts what's under ~250 Hz (the baritone and bass) by up to ~10 dB.
+    pub fn render(&mut self, d: &DroneLoop, on: bool, cents: f64, level: f32, bass: f32, sr: f32, out_l: &mut [f32], out_r: &mut [f32]) {
         if !on && self.gain < 1e-4 {
             self.gain = 0.0;
             self.pos = 0.0;
@@ -199,14 +202,19 @@ impl DronePlay {
         let release = 1.0 - (-1.0 / (0.35 * sr)).exp();
         let target = if on { 1.0 } else { 0.0 };
         let (ls, le) = (d.loop_start as f64, d.loop_end as f64);
+        let a_lp = 1.0 - (-2.0 * std::f32::consts::PI * 250.0 / sr).exp();
+        let lift = bass.clamp(0.0, 1.0) * 2.2;
         for i in 0..out_l.len() {
             self.gain += (target - self.gain) * if target > self.gain { attack } else { release };
             let p = self.pos as usize;
             let f = (self.pos - p as f64) as f32;
             let (a, b) = (p.min(d.l.len() - 1), (p + 1).min(d.l.len() - 1));
             let g = self.gain * level;
-            out_l[i] += (d.l[a] + (d.l[b] - d.l[a]) * f) * g;
-            out_r[i] += (d.r[a] + (d.r[b] - d.r[a]) * f) * g;
+            let (xl, xr) = (d.l[a] + (d.l[b] - d.l[a]) * f, d.r[a] + (d.r[b] - d.r[a]) * f);
+            self.lp.0 += (xl - self.lp.0) * a_lp;
+            self.lp.1 += (xr - self.lp.1) * a_lp;
+            out_l[i] += (xl + self.lp.0 * lift) * g / (1.0 + lift * 0.35);
+            out_r[i] += (xr + self.lp.1 * lift) * g / (1.0 + lift * 0.35);
             self.pos += step;
             // loop_end is the last sample played before loop_start (sfz)
             if self.pos >= le + 1.0 {
