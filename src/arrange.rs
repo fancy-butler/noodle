@@ -50,6 +50,12 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part
     let lo = m.iter().map(|n| n.2).min().unwrap_or(62);
     // tonic for drones: the tune's last note's pitch class, put at the drone's register
     let last_pc = m.last().map(|n| n.2 % 12).unwrap_or(2);
+    // the drones sound the tune's home note (its last note), or its fifth, as near the set's own
+    // pitch as that goes; a D set's drones under a tune in E minor were a whole tone off
+    let drone_key = |home: u8| -> u8 {
+        let near = |pc: u8| -> Option<u8> { (home as i32 - 4..=home as i32 + 2).find(|k| (*k as u8) % 12 == pc).map(|k| k as u8) };
+        near(last_pc).or_else(|| near((last_pc + 7) % 12)).unwrap_or(home)
+    };
 
     // the tune twice through: pass 0 and pass 1, each its own variation
     let pass = |p: usize, salt: u32| -> Vec<N> {
@@ -71,13 +77,13 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part
             // harmony, all of pass 2 in unison (its own variation); high whistle: pass 2, an
             // octave up, melody from the B part, harmony above at the end
             let pipes = [pass(0, 0), pass(1, 1)].concat();
-            let lw = [harmony(&window(pass(0, 2), half(0), dur), &sc, -1), window(pass(1, 2), dur, total)].concat();
+            let lw = [harmony(&window(pass(0, 2), half(0), dur), &sc, -1, beat), window(pass(1, 2), dur, total)].concat();
             let hw = oct(window(pass(1, 3), half(1), total), 12);
-            let hw_harm = soft(harmony(&oct(window(pass(1, 4), dur, half(1)), 12), &sc, 1), 0.8);
+            let hw_harm = soft(harmony(&oct(window(pass(1, 4), dur, half(1)), 12), &sc, 1, beat), 0.8);
             chans.push((0, pipes, Some(Style::Irish), 62));
             chans.push((1, soft(lw, 0.9), Some(Style::Irish), 62));
             chans.push((2, [hw_harm, hw].concat(), Some(Style::Irish), 74));
-            chans.push((3, vec![(0.0, total + 1.0, 62, 80)], None, 0));
+            chans.push((3, vec![(0.0, total + 1.0, drone_key(62), 80)], None, 0));
             parts.push(Part { ch: 0, role: "Uilleann chanter", pack: "Uilleann chanter (recorded)" });
             parts.push(Part { ch: 1, role: "Low D whistle", pack: "Low D whistle (recorded)" });
             parts.push(Part { ch: 2, role: "High whistle", pack: "Whistle in D (recorded)" });
@@ -85,7 +91,7 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part
         }
         ArrStyle::UilleannSolo => {
             chans.push((0, [pass(0, 0), pass(1, 1)].concat(), Some(Style::Irish), 62));
-            chans.push((3, vec![(0.0, total + 1.0, 62, 80)], None, 0));
+            chans.push((3, vec![(0.0, total + 1.0, drone_key(62), 80)], None, 0));
             parts.push(Part { ch: 0, role: "Uilleann chanter", pack: "Uilleann chanter (recorded)" });
             parts.push(Part { ch: 3, role: "Drones", pack: "Uilleann drones (recorded)" });
         }
@@ -93,11 +99,11 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part
             // smallpipes the whole way; whistle joins in pass 2 an octave up (melody) with a
             // harmony in the B part
             let sp = [pass(0, 0), pass(1, 1)].concat();
-            let w = [oct(window(pass(1, 2), dur, half(1)), 12), soft(harmony(&oct(window(pass(1, 3), half(1), total), 12), &sc, -1), 0.85)].concat();
+            let w = [oct(window(pass(1, 2), dur, half(1)), 12), soft(harmony(&oct(window(pass(1, 3), half(1), total), 12), &sc, -1, beat), 0.85)].concat();
             chans.push((0, sp, Some(Style::Highland), 69));
             chans.push((2, w, Some(Style::Irish), 74));
             // smallpipes drones loop sounds at its tenor (A3, written A4 on the chanter)
-            chans.push((3, vec![(0.0, total + 1.0, 57, 80)], None, 0));
+            chans.push((3, vec![(0.0, total + 1.0, drone_key(57), 80)], None, 0));
             parts.push(Part { ch: 0, role: "Smallpipes chanter", pack: "Scottish smallpipes (recorded)" });
             parts.push(Part { ch: 2, role: "Whistle", pack: "Whistle in D (recorded)" });
             parts.push(Part { ch: 3, role: "Drones", pack: "Scottish smallpipes drones (recorded)" });
@@ -105,8 +111,8 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part
         ArrStyle::KlezmerDuo => {
             // clarinet leads pass 1, violin answers with a harmony in its B part; pass 2 the
             // violin leads and the clarinet harmonises, both together for the last part
-            let cl = [pass(0, 0), harmony(&window(pass(1, 1), dur, half(1)), &sc, -1), window(pass(1, 1), half(1), total)].concat();
-            let vn = [soft(harmony(&window(pass(0, 2), half(0), dur), &sc, 1), 0.85), window(pass(1, 3), dur, total)].concat();
+            let cl = [pass(0, 0), harmony(&window(pass(1, 1), dur, half(1)), &sc, -1, beat), window(pass(1, 1), half(1), total)].concat();
+            let vn = [soft(harmony(&window(pass(0, 2), half(0), dur), &sc, 1, beat), 0.85), window(pass(1, 3), dur, total)].concat();
             chans.push((0, cl, Some(Style::Klezmer), lo));
             chans.push((1, vn, Some(Style::Klezmer), lo));
             parts.push(Part { ch: 0, role: "Clarinet", pack: "Clarinet" });
@@ -243,11 +249,24 @@ fn compass(pack: &str) -> (i32, i32) {
     }
 }
 
-/// The pitches the tune uses, in every octave.
+/// The tune's scale: the seven-note (diatonic) set its notes sit in best, weighted by how
+/// long each note lasts, in every octave. A raised leading note or a passing accidental
+/// doesn't join it, so "a third below" is always a real third.
 fn scale_of(m: &[N]) -> Vec<u8> {
-    let mut used = [false; 12];
+    let mut w = [0.0f64; 12];
     for n in m {
-        used[(n.2 % 12) as usize] = true;
+        w[(n.2 % 12) as usize] += (n.1 - n.0).max(0.01);
+    }
+    const MAJ: [usize; 7] = [0, 2, 4, 5, 7, 9, 11];
+    let best = (0..12).max_by(|a, b| {
+        let sa: f64 = MAJ.iter().map(|i| w[(a + i) % 12]).sum();
+        let sb: f64 = MAJ.iter().map(|i| w[(b + i) % 12]).sum();
+        sa.partial_cmp(&sb).unwrap()
+    });
+    let r = best.unwrap_or(0);
+    let mut used = [false; 12];
+    for i in MAJ {
+        used[(r + i) % 12] = true;
     }
     (12u8..120).filter(|k| used[(*k % 12) as usize]).collect()
 }
@@ -257,24 +276,70 @@ fn step(sc: &[u8], k: u8, by: i32) -> u8 {
     sc[(i + by).clamp(0, sc.len() as i32 - 1) as usize]
 }
 
-/// A second voice following the tune a third away (below: dir −1, above: +1), in the tune's
-/// own notes; held through runs of quick notes so it moves less than the tune does, and a
-/// sixth instead where a third would cross it. Softer than the tune.
-fn harmony(m: &[N], sc: &[u8], dir: i32) -> Vec<N> {
+/// Consonant against the tune: unison, thirds, sixths, octaves (and a fifth).
+fn consonant(a: u8, b: u8) -> bool {
+    matches!((a as i32 - b as i32).rem_euclid(12), 0 | 3 | 4 | 7 | 8 | 9)
+}
+
+/// A second voice, the way a session player puts one under a tune: one note a beat, a third
+/// away (below: dir −1, above: +1) from the tune's note on the beat, held through the beat
+/// while the tune runs on; a sixth where the third would clash with the beat's longest note
+/// or wander too far; in the tune's scale. Softer than the tune.
+fn harmony(m: &[N], sc: &[u8], dir: i32, beat: f64) -> Vec<N> {
     let mut out: Vec<N> = Vec::new();
-    for n in m {
-        let mut h = step(sc, n.2, 2 * dir);
-        if dir < 0 && h + 12 < n.2 {
-            h = step(sc, n.2, -5);
+    let mut i = 0;
+    while i < m.len() {
+        // the notes starting in this beat
+        let b0 = (m[i].0 / beat + 1e-6).floor();
+        let mut j = i + 1;
+        while j < m.len() && ((m[j].0 / beat + 1e-6).floor()) == b0 {
+            j += 1;
         }
-        let v = ((n.3 as f32) * 0.8) as u8;
+        let grp = &m[i..j];
+        let on = grp[0];
+        let long = grp.iter().copied().max_by(|a, b| (a.1 - a.0).partial_cmp(&(b.1 - b.0)).unwrap()).unwrap();
+        let end = grp.iter().map(|n| n.1).fold(on.1, f64::max);
+        let fits = |h: u8| grp.iter().all(|n| consonant(n.2, h) || (n.1 - n.0) < beat * 0.4) && consonant(long.2, h);
+        let third = step(sc, on.2, 2 * dir);
+        let sixth = step(sc, on.2, 5 * dir);
+        let tenth = if dir < 0 { third } else { third };
+        let mut h = [third, sixth, tenth].into_iter().find(|h| fits(*h)).unwrap_or(third);
+        if dir < 0 && h + 12 < on.2 {
+            h += 12;
+        }
+        let v = ((on.3 as f32) * 0.8) as u8;
         match out.last_mut() {
-            // a quick note whose harmony is the same as the last: hold it on instead
-            Some(l) if l.2 == h && n.0 - l.1 < 0.02 => l.1 = n.1,
-            _ => out.push((n.0, n.1, h, v.max(1))),
+            // the same note again: hold it on
+            Some(l) if l.2 == h && on.0 - l.1 < 0.03 => l.1 = end,
+            _ => out.push((on.0, end, h, v.max(1))),
         }
+        i = j;
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn harmony_stays_in_the_scale_and_consonant() {
+        // E minor with a raised D♯ leading note now and then: quavers at 0.25 s, beat 0.5
+        let keys = [64u8, 66, 67, 69, 71, 69, 67, 66, 64, 63, 64, 66, 67, 71, 69, 67, 66, 63, 64, 64];
+        let m: Vec<N> = keys.iter().enumerate().map(|(i, k)| (i as f64 * 0.25, i as f64 * 0.25 + 0.25, *k, 90)).collect();
+        let sc = scale_of(&m);
+        // G major / E minor collection: no D♯, no C♯
+        assert!(!sc.iter().any(|k| k % 12 == 3 || k % 12 == 1), "{:?}", sc.iter().map(|k| k % 12).collect::<Vec<_>>());
+        let h = harmony(&m, &sc, -1, 0.5);
+        for x in &h {
+            assert!(sc.contains(&x.2));
+            // against the tune's note on that beat
+            let on = m.iter().find(|n| (n.0 - x.0).abs() < 1e-6).unwrap();
+            assert!(consonant(on.2, x.2), "{} vs {}", on.2, x.2);
+            assert!(x.2 < on.2);
+        }
+        assert!(h.len() <= m.len() / 2);
+    }
 }
 
 /// A variation: the tune as a player might take it the next time round — a held note broken
