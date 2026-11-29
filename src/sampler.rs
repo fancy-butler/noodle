@@ -1103,6 +1103,22 @@ impl Player {
             }
             let vn = vel as f32 / 127.0;
             let vel_gain = if r.veltrack >= 0.0 { 1.0 - r.veltrack + r.veltrack * vn * vn } else { 1.0 + r.veltrack * vn * vn };
+            if !legato {
+                // the same string plucked again (a harp, a guitar, a piano note with no damper):
+                // the old ring stops quickly rather than piling up voices
+                let sr = self.sr;
+                for v in self.voices.iter_mut().filter(|v| v.key == key && v.age > 0.02 && v.fade_step >= 0.0) {
+                    v.fade_step = -1.0 / (0.04 * sr);
+                }
+                // past half the voices, the oldest ringing ones fade out to make room
+                if self.voices.len() >= MAX_VOICES / 2 {
+                    let mut ages: Vec<(f32, usize)> = self.voices.iter().enumerate().filter(|(_, v)| v.fade_step >= 0.0).map(|(i, v)| (v.age as f32, i)).collect();
+                    ages.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+                    for (_, i) in ages.into_iter().take(4) {
+                        self.voices[i].fade_step = -1.0 / (0.05 * sr);
+                    }
+                }
+            }
             if self.voices.len() >= MAX_VOICES {
                 // steal the oldest released (or oldest) voice
                 let idx = self.voices.iter().enumerate().max_by(|a, b| (a.1.stage == Stage::Release, a.1.age).partial_cmp(&(b.1.stage == Stage::Release, b.1.age)).unwrap()).map(|x| x.0).unwrap_or(0);

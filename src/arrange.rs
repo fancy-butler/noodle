@@ -222,36 +222,22 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> Arrangement {
     // their own notes taken; the others (drones) come from the first
     let base = out.clone();
     let written = out.clone();
-    let mut first: Option<Song> = None;
-    let mut evs: Vec<SongEv> = Vec::new();
-    let mut notes: Vec<SongNote> = Vec::new();
-    for (ch, _, _, _) in &chans {
-        if *ch == 3 {
-            continue;
-        }
-        let pack = parts.iter().find(|p| p.ch == *ch).map(|p| p.pack).unwrap_or("");
-        // breath-shaped swells for the instruments that breathe or bow; not pipes, not the harp
-        let wind = pack.contains("histle") || pack.contains("violin") || pack.contains("Clarinet");
-        let mut f = ornament::feel(&base, *ch, wind, seed);
-        if style == ArrStyle::KlezmerDuo {
+    // one clock for the whole band: the lilt comes from the tune (the lead part) and moves
+    // every part with it. Each part felt on its own read its own rhythm — the harp's chords or
+    // a harmony's held notes made a different swing, so the parts drifted apart.
+    let lead = chans.first().map(|c| c.0).unwrap_or(0);
+    let lead_pack = parts.iter().find(|p| p.ch == lead).map(|p| p.pack).unwrap_or("");
+    let wind = lead_pack.contains("histle") || lead_pack.contains("violin") || lead_pack.contains("Clarinet");
+    let mut f = ornament::feel(&base, lead, wind, seed);
+    if style == ArrStyle::KlezmerDuo {
+        for (ch, _, _, _) in &chans {
             f = ornament::klezmer_feel(&f, *ch);
         }
-        evs.extend(f.evs.iter().filter(|e| e.ch == *ch).copied());
-        notes.extend(f.notes.iter().filter(|n| n.ch == *ch).copied());
-        if first.is_none() {
-            first = Some(f);
-        }
     }
-    if let Some(f) = first {
-        evs.extend(f.evs.iter().filter(|e| !chans.iter().any(|c| c.0 != 3 && c.0 == e.ch)).copied());
-        notes.extend(f.notes.iter().filter(|n| !chans.iter().any(|c| c.0 != 3 && c.0 == n.ch)).copied());
-        out.bars = f.bars;
-        out.dur = f.dur.max(out.dur);
-    }
-    evs.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap());
-    notes.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap());
-    out.evs = evs;
-    out.notes = notes;
+    out.bars = f.bars.clone();
+    out.dur = f.dur.max(out.dur);
+    out.evs = f.evs;
+    out.notes = f.notes;
     // then the ornaments, each in the style of the instrument
     let mut marks: Vec<(u8, Vec<(f64, f64, u8, ornament::Mark)>)> = Vec::new();
     for (ch, _, st, tonic) in &chans {
@@ -460,6 +446,34 @@ fn harmony(m: &[N], sc: &[u8], dir: i32, beat: f64) -> Vec<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_band_keeps_time_together() {
+        // a reel in D: 8 bars of running quavers
+        let pat = [62u8, 66, 69, 66, 67, 71, 74, 71, 69, 73, 76, 73, 62, 66, 69, 62];
+        let q = 0.25;
+        let mut notes = Vec::new();
+        let mut evs = Vec::new();
+        for i in 0..64 {
+            let t = i as f64 * q;
+            let k = pat[i % 16];
+            notes.push(SongNote { start: t, end: t + q, key: k, vel: 90, ch: 0 });
+            evs.push(SongEv { t, ch: 0, st: 0x90, d1: k, d2: 90 });
+            evs.push(SongEv { t: t + q, ch: 0, st: 0x80, d1: k, d2: 0 });
+        }
+        let bars: Vec<f64> = (0..9).map(|b| b as f64 * 2.0).collect();
+        let song = Song { name: "r".into(), notes, evs, dur: 16.0, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm: 120.0, bars, compound: Some(false), rhythm: "reel".into() };
+        let a = arrange(&song, ArrStyle::IrishTrio, 5);
+        let lead: Vec<f64> = a.song.notes.iter().filter(|n| n.ch == 0).map(|n| n.start).collect();
+        // every harp bass note lands with a tune note
+        let mut checked = 0;
+        for h in a.song.notes.iter().filter(|n| n.ch == 2 && n.vel == 78) {
+            let near = lead.iter().map(|t| (t - h.start).abs()).fold(f64::MAX, f64::min);
+            assert!(near < 0.012, "harp at {:.3} is {:.3} s off the tune", h.start, near);
+            checked += 1;
+        }
+        assert!(checked > 10);
+    }
 
     #[test]
     fn harp_picks_the_chords_a_tune_outlines() {

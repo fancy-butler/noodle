@@ -4331,7 +4331,9 @@ impl App {
                 painter.text(Pos2::new(clef_x, y_of(-6)), Align2::LEFT_CENTER, "F", FontId::proportional(sp * 3.0), ink);
             }
         }
-        let woff = WRITTEN[(self.s.written as usize).min(WRITTEN.len() - 1)].1 + if oct8 { 12 } else { 0 };
+        // a band's parts are each at their own instrument's written pitch (set when the staff was
+        // made), not transposed for the instrument you read for
+        let woff = if title.is_some() { 0 } else { WRITTEN[(self.s.written as usize).min(WRITTEN.len() - 1)].1 } + if oct8 { 12 } else { 0 };
         let speller = if self.scale_on {
             let pc = ((ROOTS[self.s.scale_root].1 as i32 + woff).rem_euclid(12)) as u8;
             let ri = ROOTS.iter().position(|r| r.1 == pc).unwrap_or(0);
