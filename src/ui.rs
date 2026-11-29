@@ -1344,6 +1344,10 @@ impl App {
                 let m = self.scale_mask();
                 self.p.scale_mask.store(m, Relaxed);
                 self.tune_info = Some(info);
+                // playing as an instrument with a range (pipes, whistle…): bring the tune into it
+                if self.instrument_compass().is_some() {
+                    self.fit_tune_octave();
+                }
             }
             Err(e) => self.song_err = Some(e),
         }
@@ -1361,10 +1365,49 @@ impl App {
         self.song = s;
     }
 
+    /// The range of the instrument you're playing as (the pipes, or Play as), if it has one.
+    fn instrument_compass(&self) -> Option<(u8, u8)> {
+        let chart = if self.s.drone_mode == 1 {
+            crate::fingering::chart_for_pipe(self.s.pipe_idx)
+        } else if let Some(n) = self.s.kb_inst.as_deref() {
+            crate::fingering::CHARTS.iter().position(|c| c.name == n)
+        } else {
+            None
+        };
+        chart.map(|c| self.chart_range(c))
+    }
+
+    /// Shift the tune by whole octaves so the most of its melody falls in the instrument's range.
+    fn fit_tune_octave(&mut self) {
+        let (Some((lo, hi)), Some(base)) = (self.instrument_compass(), self.song_base.clone()) else { return };
+        let ch = if base.channels & 1 != 0 { 0 } else { base.channels.trailing_zeros() as u8 };
+        let keys: Vec<i32> = base.notes.iter().filter(|n| n.ch == ch).map(|n| n.key as i32).collect();
+        if keys.is_empty() {
+            return;
+        }
+        // the smallest move (whole octaves) that puts the tune's middle note in range with at
+        // least half of it playable; notes still below come up the octave as players do
+        let mut sorted = keys.clone();
+        sorted.sort();
+        let median = sorted[sorted.len() / 2];
+        let semis = self.song_key.rem_euclid(12) - if self.song_key.rem_euclid(12) > 6 { 12 } else { 0 };
+        let inside = |sh: i32| keys.iter().filter(|k| (lo as i32..=hi as i32).contains(&(*k + sh))).count();
+        let mut cands: Vec<i32> = (-3..=3).map(|o| semis + o * 12).collect();
+        cands.sort_by_key(|sh| (sh - semis).abs());
+        let best = cands
+            .iter()
+            .copied()
+            .find(|sh| (lo as i32..=hi as i32).contains(&(median + sh)) && inside(*sh) * 2 >= keys.len())
+            .or_else(|| cands.iter().copied().max_by_key(|sh| inside(*sh)));
+        if let Some(sh) = best {
+            self.set_song_key(sh);
+        }
+    }
+
     /// Move the loaded song to another key (semitones from how it was written), keeping its place.
     fn set_song_key(&mut self, k: i32) {
         let Some(base) = self.song_base.clone() else { return };
-        let k = k.clamp(-12, 12);
+        let k = k.clamp(-36, 36);
         let delta = k - self.song_key;
         if delta == 0 {
             return;
@@ -3788,6 +3831,17 @@ impl App {
                     }
                     if ui.small_button("+").on_hover_text("Up a semitone").clicked() {
                         self.set_song_key(k + 1);
+                    }
+                    if ui.small_button("8va↓").on_hover_text("Down an octave").clicked() {
+                        self.set_song_key(k - 12);
+                    }
+                    if ui.small_button("8va↑").on_hover_text("Up an octave").clicked() {
+                        self.set_song_key(k + 12);
+                    }
+                    if let Some((lo, hi)) = self.instrument_compass() {
+                        if ui.small_button("⇕ Fit").on_hover_text(format!("Move the tune by octaves into your instrument's range ({}–{}). Tunes from The Session are written where a fiddle plays them; whistles and pipes play most an octave up.", theory::note_name_oct(lo), theory::note_name_oct(hi))).clicked() {
+                            self.fit_tune_octave();
+                        }
                     }
                     if self.tune_info.is_some() && self.last_abc.is_some() {
                         let has = self.tune_info.as_ref().map(|i| !i.chords.is_empty()).unwrap_or(false);
@@ -6766,8 +6820,9 @@ impl eframe::App for App {
                     // screenshots/tests: load an ABC tune, optionally moved to another key
                     if let Ok(t) = std::fs::read_to_string(f) {
                         self.load_abc(&t);
-                        let k = std::env::var("NOODLE_SONG_KEY").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-                        self.set_song_key(k);
+                        if let Some(k) = std::env::var("NOODLE_SONG_KEY").ok().and_then(|v| v.parse().ok()) {
+                            self.set_song_key(k);
+                        }
                     }
                 }
                 if let Some(v) = std::env::var("NOODLE_VIEW").ok().and_then(|v| v.parse().ok()) {
