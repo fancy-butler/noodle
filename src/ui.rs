@@ -218,6 +218,8 @@ pub struct App {
     /// the recorded drone loop handed to the engine (its .sfz), if any
     dloop_sent: Option<std::path::PathBuf>,
     dloop_ok: bool,
+    /// the loaded drone recording's own pitch (cents)
+    dloop_native: f64,
     regs_sent: Option<std::path::PathBuf>,
     /// drone notes held on a sample set that has its own drones, and which sound they're on
     set_drones: Vec<(u8, u8)>,
@@ -647,6 +649,7 @@ impl App {
             rec_prev_main: None,
             dloop_sent: None,
             dloop_ok: false,
+            dloop_native: 0.0,
             regs_sent: None,
             set_drones: Vec::new(),
             set_drones_for: None,
@@ -2572,7 +2575,12 @@ impl App {
             _ => {}
         }
         self.sync_recorded_regs();
-        let rec = self.drone_rec_on();
+        let mut rec = self.drone_rec_on();
+        // a recording stretched more than a couple of semitones (the Scale key moved the pipes
+        // far from the set's own key) sounds wrong: modelled drones take that key instead
+        if rec > 0 && cents[0] != i32::MIN && (cents[0] as f64 - self.dloop_native).abs() > 250.0 {
+            rec = 0;
+        }
         // a sample set with its own drones (the FreePats pipe): they play from the set, below its chanter
         let own = mode == 1 && matches!(self.s.pipe_idx, 9 | 10) && self.p.pipe_rec.load(Relaxed);
         let mut want: Vec<(u8, u8)> = Vec::new();
@@ -3546,6 +3554,21 @@ impl App {
             }
             let lbl = if self.s.score_dark { "🌙 Dark staff" } else { "☀ Paper staff" };
             ui.toggle_value(&mut self.s.score_dark, lbl).on_hover_text("Staff colours");
+            if self.s.view != 0 {
+                let names = ["Staff: auto", "Treble", "Treble 8 (an octave down)", "Grand staff"];
+                let tips = [
+                    "A tune's melody on one treble staff (an octave-down treble for low ones), songs with a bass part on the grand staff",
+                    "One treble staff; low notes get ledger lines",
+                    "Treble clef with an 8 under it: written an octave above where it sounds (low whistle, guitar, tenor voice)",
+                    "Treble and bass together, split at middle C",
+                ];
+                let cur = (self.s.staff_mode as usize).min(3);
+                egui::ComboBox::from_id_salt("staff_mode").selected_text(names[cur].split(" (").next().unwrap_or("")).width(96.0).show_ui(ui, |ui| {
+                    for i in 0..4 {
+                        ui.selectable_value(&mut self.s.staff_mode, i as u8, names[i]).on_hover_text(tips[i]);
+                    }
+                });
+            }
             let w = (self.s.written as usize).min(WRITTEN.len() - 1);
             egui::ComboBox::from_id_salt("written").selected_text(WRITTEN[w].0.split(" (").next().unwrap_or("")).width(118.0).show_ui(ui, |ui| {
                 for (i, (n, _)) in WRITTEN.iter().enumerate() {
@@ -4012,31 +4035,69 @@ impl App {
         w
     }
 
+    /// (treble staff only, written an octave up on a "treble 8" clef), from the Staff setting:
+    /// Auto puts a single melody (a tune) on one treble staff, songs with a bass on the grand staff.
+    fn staff_kind(&self) -> (bool, bool) {
+        let lowest = self.song.as_ref().and_then(|s| {
+            let ch = if s.channels & 1 != 0 { 0 } else { s.channels.trailing_zeros() as u8 };
+            s.notes.iter().filter(|n| n.ch == ch).map(|n| n.key).min()
+        });
+        match self.s.staff_mode {
+            1 => (true, false),
+            2 => (true, true),
+            3 => (false, false),
+            _ => {
+                let melody = self.tune_info.is_some() || self.song.as_ref().map(|s| s.channels.count_ones() == 1).unwrap_or(false);
+                match (melody, lowest) {
+                    // a low melody (low whistle, cello tunes): written an octave up, as they're printed
+                    (true, Some(l)) if l < 50 => (true, true),
+                    (true, _) => (true, false),
+                    // nothing loaded: what you play goes on the grand staff
+                    _ => (false, false),
+                }
+            }
+        }
+    }
+
     fn score(&self, ui: &mut egui::Ui, rect: Rect) {
         let painter = ui.painter_at(rect);
         let dark = self.s.score_dark;
         painter.rect_filled(rect, 0.0, if dark { Color32::from_rgb(0x14, 0x17, 0x1c) } else { Color32::from_rgb(0xf3, 0xef, 0xe6) });
         let ink = if dark { Color32::from_rgb(0xd6, 0xdb, 0xe3) } else { Color32::from_rgb(0x1c, 0x1c, 0x22) };
-        let sp = (rect.height() / 19.0).clamp(6.0, 16.0); // staff space
+        // which staff: a tune's melody on one treble staff (ledger lines below), a low one on the
+        // tenor-style treble an octave down, or the full grand staff for songs with a bass part
+        let (treble_only, oct8) = self.staff_kind();
+        // pipe music: every melody stem points down, the gracenotes' up
+        let pipe_stems = !self.orn_marks.is_empty() && (self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland))));
+        let sp = (rect.height() / if treble_only { 15.0 } else { 19.0 }).clamp(6.0, if treble_only { 14.0 } else { 16.0 }); // staff space
         let half = sp / 2.0;
-        let cy = rect.center().y + sp * 0.5;
+        let cy = rect.center().y + sp * 0.5 + if treble_only { 6.0 * half } else { 0.0 };
         let y_of = |step: i32| cy - step as f32 * half;
         let left = rect.left() + 14.0;
         let right = rect.right() - 10.0;
-        for s in [2, 4, 6, 8, 10, -2, -4, -6, -8, -10] {
+        let lines: &[i32] = if treble_only { &[2, 4, 6, 8, 10] } else { &[2, 4, 6, 8, 10, -2, -4, -6, -8, -10] };
+        let bottom_line = if treble_only { 2 } else { -10 };
+        for &s in lines {
             painter.line_segment([Pos2::new(left, y_of(s)), Pos2::new(right, y_of(s))], Stroke::new(1.0_f32, ink.gamma_multiply(0.7)));
         }
         // brace-ish system line
-        painter.line_segment([Pos2::new(left, y_of(10)), Pos2::new(left, y_of(-10))], Stroke::new(2.0_f32, ink));
+        painter.line_segment([Pos2::new(left, y_of(10)), Pos2::new(left, y_of(bottom_line))], Stroke::new(2.0_f32, ink));
         let clef_x = left + 6.0;
         if self.music_font {
-            self.glyph(&painter, '\u{E050}', clef_x, y_of(4), sp, ink); // G clef on G4 line
-            self.glyph(&painter, '\u{E062}', clef_x, y_of(-4), sp, ink); // F clef on F3 line
+            self.glyph(&painter, if oct8 { '\u{E052}' } else { '\u{E050}' }, clef_x, y_of(4), sp, ink); // G clef on G4 line
+            if !treble_only {
+                self.glyph(&painter, '\u{E062}', clef_x, y_of(-4), sp, ink); // F clef on F3 line
+            }
         } else {
             painter.text(Pos2::new(clef_x, y_of(6)), Align2::LEFT_CENTER, "G", FontId::proportional(sp * 3.0), ink);
-            painter.text(Pos2::new(clef_x, y_of(-6)), Align2::LEFT_CENTER, "F", FontId::proportional(sp * 3.0), ink);
+            if oct8 {
+                painter.text(Pos2::new(clef_x + sp * 0.8, y_of(-1)), Align2::CENTER_CENTER, "8", FontId::proportional(sp * 1.2), ink);
+            }
+            if !treble_only {
+                painter.text(Pos2::new(clef_x, y_of(-6)), Align2::LEFT_CENTER, "F", FontId::proportional(sp * 3.0), ink);
+            }
         }
-        let woff = WRITTEN[(self.s.written as usize).min(WRITTEN.len() - 1)].1;
+        let woff = WRITTEN[(self.s.written as usize).min(WRITTEN.len() - 1)].1 + if oct8 { 12 } else { 0 };
         let speller = if self.scale_on {
             let pc = ((ROOTS[self.s.scale_root].1 as i32 + woff).rem_euclid(12)) as u8;
             let ri = ROOTS.iter().position(|r| r.1 == pc).unwrap_or(0);
@@ -4080,7 +4141,7 @@ impl App {
                     continue;
                 }
                 let x = left + sp * 3.6 + i as f32 * sp * 1.0;
-                for st in [step, step - 14] {
+                for st in if treble_only { vec![step] } else { vec![step, step - 14] } {
                     if self.music_font {
                         self.glyph(&painter, if sharps { '\u{E262}' } else { '\u{E260}' }, x, y_of(st), sp, ink);
                     } else {
@@ -4115,7 +4176,7 @@ impl App {
             let (step, spelled) = theory::staff_step(&speller, key);
             // only what the key signature doesn't already say; 9 = natural sign
             let acc = if spelled == sig[step.rem_euclid(7) as usize] { 0 } else if spelled == 0 { 9 } else { spelled };
-            let treble = key >= 60;
+            let treble = treble_only || key >= 60;
             let y = y_of(step);
             // ledger lines
             let mut ledgers: Vec<i32> = vec![];
@@ -4150,7 +4211,7 @@ impl App {
             }
             let (head, flags, dot) = beats.map(value_of).unwrap_or((2, 0, false));
             // stems: up below the middle line of each staff, down from it
-            let up = if treble { step < 6 } else { step < -6 };
+            let up = !pipe_stems && if treble { step < 6 } else { step < -6 };
             let has_stem = beats.is_some() && head != 0;
             let hx0 = x - sp * 0.59;
             let hw = if head == 0 { sp * 1.69 } else { sp * 1.18 };
@@ -4216,7 +4277,7 @@ impl App {
             for b in song.bars.iter() {
                 let x = now_x + ((*b - pos) * px_per_s) as f32;
                 if x > clip_left && x < right {
-                    painter.line_segment([Pos2::new(x - sp * 0.9, y_of(10)), Pos2::new(x - sp * 0.9, y_of(-10))], Stroke::new(1.2_f32, ink.gamma_multiply(0.75)));
+                    painter.line_segment([Pos2::new(x - sp * 0.9, y_of(10)), Pos2::new(x - sp * 0.9, y_of(bottom_line))], Stroke::new(1.2_f32, ink.gamma_multiply(0.75)));
                 }
             }
             if let Some(info) = &self.tune_info {
@@ -4254,6 +4315,7 @@ impl App {
         if let (Some(_), false) = (&self.song, self.orn_marks.is_empty()) {
             let pos = self.p.song_pos.get();
             let mut seen: Vec<&'static str> = Vec::new();
+            let highland = self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland)));
             for (t, key, mk) in self.orn_marks.iter() {
                 let x = now_x + ((*t - pos) * px_per_s) as f32;
                 if x < clip_left + sp * 3.0 || x > right {
@@ -4281,9 +4343,17 @@ impl App {
                     let top = y_of(step + 5);
                     painter.line_segment([Pos2::new(sx, gy), Pos2::new(sx, top)], Stroke::new(1.1_f32, col));
                     if n == 1 {
-                        // a single grace: flag and slash (an acciaccatura)
-                        painter.line_segment([Pos2::new(sx, top), Pos2::new(sx + gs * 0.7, top + gs * 0.9)], Stroke::new(1.1_f32, col));
-                        painter.line_segment([Pos2::new(sx - gs * 0.6, top + gs * 1.6), Pos2::new(sx + gs * 0.7, top + gs * 0.5)], Stroke::new(1.0_f32, col));
+                        if highland {
+                            // pipe music: a single gracenote carries three flags, no slash
+                            for f in 0..3 {
+                                let fy = top + f as f32 * gs * 0.55;
+                                painter.line_segment([Pos2::new(sx, fy), Pos2::new(sx + gs * 0.7, fy + gs * 0.8)], Stroke::new(1.1_f32, col));
+                            }
+                        } else {
+                            // a single grace: flag and slash (an acciaccatura)
+                            painter.line_segment([Pos2::new(sx, top), Pos2::new(sx + gs * 0.7, top + gs * 0.9)], Stroke::new(1.1_f32, col));
+                            painter.line_segment([Pos2::new(sx - gs * 0.6, top + gs * 1.6), Pos2::new(sx + gs * 0.7, top + gs * 0.5)], Stroke::new(1.0_f32, col));
+                        }
                     }
                 }
                 if n > 1 {
@@ -4292,8 +4362,11 @@ impl App {
                     let x1 = x - sp * 1.5 + gs * 0.5;
                     let top = mk.graces.iter().map(|g| theory::staff_step(&speller, wk(*g)).0 + 5).max().unwrap_or(14);
                     let yb = y_of(top);
-                    painter.line_segment([Pos2::new(x0, yb), Pos2::new(x1, yb)], Stroke::new(2.2_f32, col));
-                    painter.line_segment([Pos2::new(x0, yb + gs * 0.6), Pos2::new(x1, yb + gs * 0.6)], Stroke::new(2.2_f32, col));
+                    // two beams; pipe music beams its gracenotes three deep
+                    for b in 0..if highland { 3 } else { 2 } {
+                        let by = yb + b as f32 * gs * 0.55;
+                        painter.line_segment([Pos2::new(x0, by), Pos2::new(x1, by)], Stroke::new(2.0_f32, col));
+                    }
                 }
                 if let Some(sign) = mk.sign {
                     let (step, _) = theory::staff_step(&speller, wk(*key));
@@ -5098,11 +5171,14 @@ impl App {
         let feel = mine != 0 && self.s.tune_feel;
         let pipe_style = if on_pipes { Self::orn_style(self.s.pipe_idx) } else { None };
         let lo = song.notes.iter().filter(|n| n.ch == ch).map(|n| n.key).min().unwrap_or(62);
-        let tonic = if on_pipes && pipe_style == style {
+        let hi = song.notes.iter().filter(|n| n.ch == ch).map(|n| n.key).max().unwrap_or(81);
+        let tonic = if style == Some(Style::Highland) {
+            // Highland: pipe music is written with low A = A4 whatever the drones are tuned to,
+            // so a tune in the chanter's G4–A5 compass keeps that; anything else takes low A
+            // a tone above the low G at or below its lowest note
+            if lo >= 67 && hi <= 81 { 69 } else { lo - ((lo as i32 + 12 - 7) % 12) as u8 + 2 }
+        } else if on_pipes && pipe_style == style {
             self.p.pipe_tonic.load(Relaxed)
-        } else if style == Some(Style::Highland) {
-            // Highland: low A, a tone above the low G at or below the tune's lowest note
-            lo - ((lo as i32 + 12 - 7) % 12) as u8 + 2
         } else {
             // Irish, D chanter / whistle: the D at or below the tune's lowest note
             lo - ((lo as i32 + 12 - 2) % 12) as u8
@@ -5199,6 +5275,7 @@ impl App {
             self.dloop_sent = Some(path.clone());
             match crate::drone_rec::load(&path) {
                 Ok(d) => {
+                    self.dloop_native = d.cents;
                     let _ = self.tx.send(Cmd::DroneLoop(Some(std::sync::Arc::new(d))));
                     self.dloop_ok = true;
                 }
