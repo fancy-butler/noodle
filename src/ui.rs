@@ -232,7 +232,7 @@ pub struct App {
     orn_sent: String,
     orn_mine: u16,
     /// the ornaments the staff shows: (plain melody note start, its key, the ornament)
-    orn_marks: Vec<(f64, u8, crate::ornament::Mark)>,
+    orn_marks: Vec<(f64, f64, u8, crate::ornament::Mark)>,
     /// the ornaments how-to window
     orn_help: bool,
     /// the how-to's Highland tab
@@ -4453,8 +4453,9 @@ impl App {
             let pos = self.p.song_pos.get();
             let mut seen: Vec<&'static str> = Vec::new();
             let highland = self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland)));
-            for (t, key, mk) in self.orn_marks.iter() {
+            for (t, t_end, key, mk) in self.orn_marks.iter() {
                 let x = now_x + ((*t - pos) * px_per_s) as f32;
+                let x_end = now_x + ((*t_end - pos) * px_per_s) as f32;
                 if x < clip_left + sp * 3.0 || x > right {
                     continue;
                 }
@@ -4504,6 +4505,25 @@ impl App {
                         let by = yb + b as f32 * gs * 0.55;
                         painter.line_segment([Pos2::new(x0, by), Pos2::new(x1, by)], Stroke::new(2.0_f32, col));
                     }
+                }
+                // graces inside the note, where they fall along it: a roll's cut and tap, a cran's
+                // cuts — so "dum-dum-DAH-dum" shows as the pulses it is
+                for (g, f) in mk.inside.iter() {
+                    let gx = x + (x_end - x) * f;
+                    let (step, _) = theory::staff_step(&speller, wk(*g));
+                    let gy = y_of(step);
+                    if *g >= 60 && step >= 12 {
+                        let mut l = 12;
+                        while l <= step {
+                            painter.line_segment([Pos2::new(gx - gs * 0.9, y_of(l)), Pos2::new(gx + gs * 0.9, y_of(l))], Stroke::new(1.0_f32, ink.gamma_multiply(0.8)));
+                            l += 2;
+                        }
+                    }
+                    painter.add(egui::Shape::ellipse_filled(Pos2::new(gx, gy), Vec2::new(gs * 0.55, gs * 0.4), col));
+                    let sx = gx + gs * 0.5;
+                    let top = y_of(step + 5);
+                    painter.line_segment([Pos2::new(sx, gy), Pos2::new(sx, top)], Stroke::new(1.1_f32, col));
+                    painter.line_segment([Pos2::new(sx, top), Pos2::new(sx + gs * 0.7, top + gs * 0.9)], Stroke::new(1.1_f32, col));
                 }
                 if let Some(sign) = mk.sign {
                     let (step, _) = theory::staff_step(&speller, wk(*key));
@@ -5344,14 +5364,24 @@ impl App {
         let seed = song.name.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
         let mut s = if feel { crate::ornament::feel(&song, ch, !on_pipes, seed) } else { (*song).clone() };
         if let Some(st) = style {
-            let felt_len = crate::ornament::melody(&s, ch).len();
+            let felt = crate::ornament::melody(&s, ch);
             let (o, marks) = crate::ornament::apply_marked(&s, ch, st, tonic);
             s = o;
-            // the staff shows the tune as written: pin each mark to the written note
+            // the staff shows the tune as written: pin each mark to the written note it came from
+            // (Feel moves notes a little, and can add or drop a breath, so match by key and time)
             let plain = crate::ornament::melody(&song, ch);
-            if plain.len() == felt_len {
-                self.orn_marks = marks.into_iter().filter_map(|(i, mk)| plain.get(i).map(|n| (n.0, n.2, mk))).collect();
-            }
+            self.orn_marks = marks
+                .into_iter()
+                .filter_map(|(i, mk)| {
+                    let f = felt.get(i)?;
+                    plain
+                        .iter()
+                        .filter(|n| n.2 == f.2)
+                        .min_by(|a, b| (a.0 - f.0).abs().partial_cmp(&(b.0 - f.0).abs()).unwrap())
+                        .filter(|n| (n.0 - f.0).abs() < 0.25)
+                        .map(|n| (n.0, n.1, n.2, mk))
+                })
+                .collect();
         }
         let _ = self.tx.send(Cmd::SongSwap(Arc::new(s)));
     }

@@ -47,6 +47,9 @@ pub struct Mark {
     pub graces: Vec<u8>,
     /// drawn over the note instead of (or as well as) grace notes: "~" for a roll
     pub sign: Option<&'static str>,
+    /// grace notes that fall inside the note, after its start (a roll's cut and tap, a cran's
+    /// cuts): (key, where in the note, 0–1). The staff draws them at that point along the note.
+    pub inside: Vec<(u8, f32)>,
 }
 
 /// What an ornament is, read off its shape.
@@ -54,11 +57,12 @@ fn classify(style: Style, o: &Orn, k: u8, tonic: u8) -> Option<Mark> {
     if o.pre.is_empty() && o.on.is_empty() {
         return None;
     }
-    let graces: Vec<u8> = o.pre.iter().map(|x| x.0).chain(o.on.iter().map(|x| x.0)).filter(|g| *g != 0 && *g != k).collect();
+    // graces before the note, or right on its start; the ones later in the note go in `inside`
+    let graces: Vec<u8> = o.pre.iter().map(|x| x.0).chain(o.on.iter().filter(|x| x.1 < 0.012).map(|x| x.0)).filter(|g| *g != 0 && *g != k).collect();
     let popped = o.pre.iter().any(|x| x.0 == 0);
     let on: Vec<u8> = o.on.iter().map(|x| x.0).collect();
     let pre: Vec<u8> = o.pre.iter().map(|x| x.0).filter(|g| *g != 0).collect();
-    let m = |name: &'static str, sign: Option<&'static str>, graces: Vec<u8>| Some(Mark { name, graces, sign });
+    let m = |name: &'static str, sign: Option<&'static str>, graces: Vec<u8>| Some(Mark { name, graces, sign, inside: Vec::new() });
     match style {
         Style::Irish => {
             if popped {
@@ -68,10 +72,10 @@ fn classify(style: Style, o: &Orn, k: u8, tonic: u8) -> Option<Mark> {
                 return m("cran", None, graces);
             }
             if on.len() == 5 {
-                return m("roll", Some("~"), Vec::new());
+                return m("roll", Some("~"), graces);
             }
             if on.len() == 4 {
-                return m("short roll", Some("~"), Vec::new());
+                return m("short roll", Some("~"), graces);
             }
             if on.len() == 3 && on[0] == k {
                 return m("tap", None, graces);
@@ -158,7 +162,8 @@ pub fn apply_marked(song: &Song, ch: u8, style: Style, tonic: u8) -> (Song, Vec<
         let pre_total: f64 = orn.pre.iter().map(|g| g.1).sum();
         let pre_ok = !orn.pre.is_empty() && legato_from_prev && prev.map(|p| (p.1 - p.0) * 0.5 >= pre_total).unwrap_or(false);
         let shown = if pre_ok || orn.pre.is_empty() { classify(style, &orn, k, tonic) } else { classify(style, &Orn { pre: Vec::new(), on: orn.on.clone() }, k, tonic) };
-        if let Some(mk) = shown {
+        if let Some(mut mk) = shown {
+            mk.inside = orn.on.iter().filter(|x| x.1 >= 0.012 && x.0 != 0 && x.0 != k).map(|x| (x.0, (x.1 / d.max(0.01)).min(0.95) as f32)).collect();
             marks.push((i, mk));
         }
         if pre_ok {
@@ -668,3 +673,4 @@ mod feel_tests {
         assert!(o.evs.iter().any(|x| x.st == 0xB0 || x.d2 != 90));
     }
 }
+
