@@ -4209,12 +4209,30 @@ impl App {
                 i += 1;
             }
         }
+        // time signature (from the tune's M: line), after the key signature
+        let meter = self.tune_info.as_ref().map(|i| i.meter.trim().to_string()).filter(|m| !m.is_empty() && m != "none");
+        let ts_w = if meter.is_some() { sp * 2.4 } else { 0.0 };
+        if let Some(m) = &meter {
+            let x = left + sp * 4.0 + n_sig as f32 * sp * 1.0 + if n_sig > 0 { sp * 0.6 } else { 0.0 } + sp * 0.9;
+            let staves: Vec<i32> = if treble_only { vec![6] } else { vec![6, -6] };
+            for mid in staves {
+                if let Some((a, b)) = m.split_once('/') {
+                    let f = FontId::proportional(sp * 2.7);
+                    painter.text(Pos2::new(x, y_of(mid + 2)), Align2::CENTER_CENTER, a.trim(), f.clone(), ink);
+                    painter.text(Pos2::new(x, y_of(mid - 2)), Align2::CENTER_CENTER, b.trim(), f, ink);
+                } else {
+                    // C = common time, C| = cut time
+                    let t = if m.starts_with("C|") { "¢" } else { "C" };
+                    painter.text(Pos2::new(x, y_of(mid)), Align2::CENTER_CENTER, t, FontId::proportional(sp * 3.0), ink);
+                }
+            }
+        }
         let has_song = self.song.is_some();
         let now_x = if has_song { left + (right - left) * 0.3 } else { right - 60.0 };
         // room by the beat, not the second: a quarter note gets ~6 staff spaces at any tempo
         let beat_qpm = self.song.as_ref().map(|s| s.qpm).unwrap_or_else(|| self.p.bpm.get()).clamp(30.0, 300.0);
         let px_per_s = ((sp * 6.0 * beat_qpm / 60.0) as f64).max(90.0);
-        let clip_left = left + sp * 4.0 + n_sig as f32 * sp * 1.0 + if n_sig > 0 { sp * 0.8 } else { 0.0 };
+        let clip_left = left + sp * 4.0 + n_sig as f32 * sp * 1.0 + if n_sig > 0 { sp * 0.8 } else { 0.0 } + ts_w;
         painter.line_segment([Pos2::new(now_x, y_of(14)), Pos2::new(now_x, y_of(-14))], Stroke::new(1.5_f32, LIVE.gamma_multiply(0.5)));
 
         // note values: how many quarter notes a duration is, to the nearest written value
@@ -5295,7 +5313,15 @@ impl App {
             // Highland: pipe music is written with low A = A4 whatever the drones are tuned to,
             // so a tune in the chanter's G4–A5 compass keeps that; anything else takes low A
             // a tone above the low G at or below its lowest note
-            if lo >= 67 && hi <= 81 { 69 } else { lo - ((lo as i32 + 12 - 7) % 12) as u8 + 2 }
+            // (a tune that dips below the chanter still gets its gracenotes on High G, not a
+            // G in the middle of the staff); only a tune pitched a whole octave away moves it
+            {
+                let mut ks: Vec<i32> = song.notes.iter().filter(|n| n.ch == ch).map(|n| n.key as i32).collect();
+                ks.sort();
+                let median = ks.get(ks.len() / 2).copied().unwrap_or(74);
+                let _ = (lo, hi);
+                (69 + 12 * ((median - 74) as f32 / 12.0).round() as i32).clamp(45, 93) as u8
+            }
         } else if on_pipes && pipe_style == style {
             self.p.pipe_tonic.load(Relaxed)
         } else {
