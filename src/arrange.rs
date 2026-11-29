@@ -18,10 +18,13 @@ pub enum ArrStyle {
     ScottishPipes,
     /// clarinet and violin, krekhtsn and dreydlekh
     KlezmerDuo,
+    /// uilleann pipes (chanter + drones), fiddle, harp
+    PipesFiddleHarp,
 }
 
-pub const STYLES: [(ArrStyle, &str, &str); 4] = [
-    (ArrStyle::IrishTrio, "Irish trio", "Uilleann pipes with drones, low D whistle and high whistle: turns at the tune, a harmony, an ending"),
+pub const STYLES: [(ArrStyle, &str, &str); 5] = [
+    (ArrStyle::IrishTrio, "Irish trio", "Uilleann pipes with drones, low D whistle and a harp: the pipes start alone, the harp comes in with chords, the whistle harmonises then joins the tune"),
+    (ArrStyle::PipesFiddleHarp, "Pipes, fiddle and harp", "Uilleann pipes with drones, a fiddle (VSCO solo violin) and a harp"),
     (ArrStyle::UilleannSolo, "Uilleann pipes solo", "The pipes alone with drones: ornamented, every repeat varied"),
     (ArrStyle::ScottishPipes, "Scottish smallpipes", "Smallpipes with their drones and a whistle, Highland gracings"),
     (ArrStyle::KlezmerDuo, "Klezmer duo", "Clarinet and violin trading the tune, with krekhtsn, trills and bends"),
@@ -38,9 +41,16 @@ pub struct Part {
 
 type N = (f64, f64, u8, u8); // start, end, key, velocity
 
-/// The arrangement: (the song to play, the same parts as written — straight, unornamented, for
-/// the staves — and the parts).
-pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part>) {
+/// An arrangement: the song to play; the same parts as written (straight, unornamented, for the
+/// staves); the parts; and each part's ornaments, pinned to its written notes.
+pub struct Arrangement {
+    pub song: Song,
+    pub written: Song,
+    pub parts: Vec<Part>,
+    pub marks: Vec<(u8, Vec<(f64, f64, u8, ornament::Mark)>)>,
+}
+
+pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> Arrangement {
     let mel_ch = if song.channels & 1 != 0 { 0 } else { song.channels.trailing_zeros() as u8 };
     let m: Vec<N> = ornament::melody(song, mel_ch);
     let q = 60.0 / song.qpm.max(20.0) as f64;
@@ -59,7 +69,10 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part
 
     // the tune twice through: pass 0 and pass 1, each its own variation
     let pass = |p: usize, salt: u32| -> Vec<N> {
-        let v = if p == 0 && salt == 0 { m.clone() } else { vary(&m, &sc, beat, seed.wrapping_add(salt * 977 + p as u32 * 131)) };
+        // everyone playing the tune at once plays the same version of it (a variation per time
+        // round, shared): players each taking their own variation at once was a mess
+        let _ = salt;
+        let v = if p == 0 { m.clone() } else { vary(&m, &sc, beat, seed.wrapping_add(p as u32 * 131)) };
         v.into_iter().map(|n| (n.0 + p as f64 * dur, n.1 + p as f64 * dur, n.2, n.3)).collect()
     };
     let total = dur * 2.0;
@@ -69,24 +82,34 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part
     let oct = |v: Vec<N>, by: i32| -> Vec<N> { v.into_iter().map(|n| (n.0, n.1, (n.2 as i32 + by).clamp(0, 127) as u8, n.3)).collect() };
     let soft = |v: Vec<N>, f: f32| -> Vec<N> { v.into_iter().map(|n| (n.0, n.1, n.2, ((n.3 as f32 * f) as u8).max(1))).collect() };
 
+    let compound = song.compound.unwrap_or(false);
+    let bar = beat * if compound { 2.0 } else { 4.0 };
     let mut chans: Vec<(u8, Vec<N>, Option<Style>, u8)> = Vec::new(); // (ch, notes, ornaments, tonic)
+    // parts that play a plain harmony first: ornaments only from this time on (unwarped)
+    let mut plain_until: Vec<(u8, f64)> = Vec::new();
     let mut parts: Vec<Part> = Vec::new();
     match style {
-        ArrStyle::IrishTrio => {
-            // pipes: the whole way, varied the second time; low whistle: B part of pass 1 in
-            // harmony, all of pass 2 in unison (its own variation); high whistle: pass 2, an
-            // octave up, melody from the B part, harmony above at the end
-            let pipes = [pass(0, 0), pass(1, 1)].concat();
-            let lw = [harmony(&window(pass(0, 2), half(0), dur), &sc, -1, beat), window(pass(1, 2), dur, total)].concat();
-            let hw = oct(window(pass(1, 3), half(1), total), 12);
-            let hw_harm = soft(harmony(&oct(window(pass(1, 4), dur, half(1)), 12), &sc, 1, beat), 0.8);
+        ArrStyle::IrishTrio | ArrStyle::PipesFiddleHarp => {
+            // pipes: the whole way, varied the second time round. Harp: in after the pipes'
+            // first A part, chords under everything else. The second melody instrument: a
+            // harmony in the B part the first time, then the tune with the pipes.
+            let pipes = [pass(0, 0), pass(1, 0)].concat();
+            let second = [soft(harmony(&window(pass(0, 0), half(0), dur), &sc, -1, beat), 0.85), window(pass(1, 0), dur, total)].concat();
+            let harp_from = (dur / 4.0 / bar).round() * bar;
+            let hp: Vec<N> = harp(&[pass(0, 0), pass(1, 0)].concat(), &sc, beat, bar, compound).into_iter().filter(|n| n.0 >= harp_from - 1e-6).collect();
             chans.push((0, pipes, Some(Style::Irish), 62));
-            chans.push((1, soft(lw, 0.9), Some(Style::Irish), 62));
-            chans.push((2, [hw_harm, hw].concat(), Some(Style::Irish), 74));
-            chans.push((3, vec![(0.0, total + 1.0, drone_key(62), 80)], None, 0));
+            let fiddle = style == ArrStyle::PipesFiddleHarp;
+            chans.push((1, second, Some(Style::Irish), 62));
+            plain_until.push((1, dur));
+            chans.push((2, hp, None, 0));
+            chans.push((3, vec![(0.0, total + 1.0, drone_key(62), 70)], None, 0));
             parts.push(Part { ch: 0, role: "Uilleann chanter", pack: "Uilleann chanter (recorded)" });
-            parts.push(Part { ch: 1, role: "Low D whistle", pack: "Low D whistle (recorded)" });
-            parts.push(Part { ch: 2, role: "High whistle", pack: "Whistle in D (recorded)" });
+            if fiddle {
+                parts.push(Part { ch: 1, role: "Fiddle", pack: "Solo violin" });
+            } else {
+                parts.push(Part { ch: 1, role: "Low D whistle", pack: "Low D whistle (recorded)" });
+            }
+            parts.push(Part { ch: 2, role: "Harp", pack: "Folk harp" });
             parts.push(Part { ch: 3, role: "Drones", pack: "Uilleann drones (recorded)" });
         }
         ArrStyle::UilleannSolo => {
@@ -127,6 +150,9 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part
             continue;
         }
         let role = parts.iter().find(|p| p.ch == *ch).map(|p| p.pack).unwrap_or("");
+        if role == "Folk harp" {
+            continue; // voiced where it sits
+        }
         let (a, b) = compass(role);
         let mut ks: Vec<u8> = notes.iter().map(|n| n.2).collect();
         ks.sort();
@@ -145,7 +171,6 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part
     }
 
     // the ending: the last two bars slow (a ritardando), and everyone holds the last note
-    let bar = beat * if song.compound.unwrap_or(false) { 2.0 } else { 4.0 };
     let rit_from = (total - 2.0 * bar).max(0.0);
     let warp = |t: f64| -> f64 {
         if t <= rit_from {
@@ -205,8 +230,9 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part
             continue;
         }
         let pack = parts.iter().find(|p| p.ch == *ch).map(|p| p.pack).unwrap_or("");
-        let wind = !pack.contains("chanter") && !pack.contains("smallpipes");
-        let mut f = ornament::feel(&base, *ch, wind, seed.wrapping_add(*ch as u32 * 7919));
+        // breath-shaped swells for the instruments that breathe or bow; not pipes, not the harp
+        let wind = pack.contains("histle") || pack.contains("violin") || pack.contains("Clarinet");
+        let mut f = ornament::feel(&base, *ch, wind, seed);
         if style == ArrStyle::KlezmerDuo {
             f = ornament::klezmer_feel(&f, *ch);
         }
@@ -227,13 +253,44 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> (Song, Song, Vec<Part
     out.evs = evs;
     out.notes = notes;
     // then the ornaments, each in the style of the instrument
+    let mut marks: Vec<(u8, Vec<(f64, f64, u8, ornament::Mark)>)> = Vec::new();
     for (ch, _, st, tonic) in &chans {
         if let Some(st) = st {
-            let (o, _) = ornament::apply_marked(&out, *ch, *st, *tonic);
+            // a harmony is played plain: set its notes aside while the tune's notes get ornamented
+            let from = plain_until.iter().find(|x| x.0 == *ch).map(|x| warp(x.1)).unwrap_or(0.0);
+            let is_aside = |c: u8, t: f64| c == *ch && t < from - 1e-6;
+            let (aside_n, keep_n): (Vec<SongNote>, Vec<SongNote>) = out.notes.iter().copied().partition(|n| is_aside(n.ch, n.start));
+            let ends: Vec<(u8, f64)> = aside_n.iter().map(|n| (n.key, n.end)).collect();
+            let (aside_e, keep_e): (Vec<SongEv>, Vec<SongEv>) = out.evs.iter().copied().partition(|e| {
+                is_aside(e.ch, e.t) || (e.ch == *ch && e.st & 0xF0 == 0x80 && ends.iter().any(|(k, t)| *k == e.d1 && (t - e.t).abs() < 1e-6))
+            });
+            out.notes = keep_n;
+            out.evs = keep_e;
+            let felt = ornament::melody(&out, *ch);
+            let (o, mk) = ornament::apply_marked(&out, *ch, *st, *tonic);
             out = o;
+            out.notes.extend(aside_n);
+            out.evs.extend(aside_e);
+            out.notes.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap());
+            out.evs.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap().then((a.st & 0xF0 == 0x90).cmp(&(b.st & 0xF0 == 0x90))));
+            // pinned to the written notes, for the part's staff
+            let plain = ornament::melody(&written, *ch);
+            let pinned: Vec<(f64, f64, u8, ornament::Mark)> = mk
+                .into_iter()
+                .filter_map(|(i, m)| {
+                    let f = felt.get(i)?;
+                    plain
+                        .iter()
+                        .filter(|n| n.2 == f.2)
+                        .min_by(|a, b| (a.0 - f.0).abs().partial_cmp(&(b.0 - f.0).abs()).unwrap())
+                        .filter(|n| (n.0 - f.0).abs() < 0.25)
+                        .map(|n| (n.0, n.1, n.2, m))
+                })
+                .collect();
+            marks.push((*ch, pinned));
         }
     }
-    (out, written, parts)
+    (Arrangement { song: out, written, parts, marks })
 }
 
 /// Where a recorded instrument plays (lowest, highest key, as the sound is mapped).
@@ -247,6 +304,88 @@ fn compass(pack: &str) -> (i32, i32) {
         "Solo violin" => (55, 100),
         _ => (55, 90),
     }
+}
+
+/// The triads of the tune's scale, as (root pitch class, its three pitch classes).
+fn triads(sc: &[u8]) -> Vec<(u8, [u8; 3])> {
+    let pcs: Vec<u8> = {
+        let mut v: Vec<u8> = sc.iter().map(|k| k % 12).collect();
+        v.sort();
+        v.dedup();
+        v
+    };
+    (0..pcs.len()).map(|i| (pcs[i], [pcs[i], pcs[(i + 2) % pcs.len()], pcs[(i + 4) % pcs.len()]])).filter(|(_, t)| {
+        // major and minor triads only (no diminished)
+        let a = (t[1] + 12 - t[0]) % 12;
+        let b = (t[2] + 12 - t[0]) % 12;
+        b == 7 && (a == 3 || a == 4)
+    }).collect()
+}
+
+/// A harp under the tune: a chord for each half bar (each beat of a jig), the one whose notes the
+/// tune leans on most there (long notes and notes on the beat count more), the home chord
+/// winning ties and the chord staying put unless another fits clearly better. Played as a
+/// harper would: the bass note on the beat, the chord after it.
+fn harp(m: &[N], sc: &[u8], beat: f64, bar: f64, compound: bool) -> Vec<N> {
+    let tri = triads(sc);
+    if tri.is_empty() || m.is_empty() {
+        return Vec::new();
+    }
+    let home = m.last().map(|n| n.2 % 12).unwrap_or(tri[0].0);
+    let span = if compound { beat } else { bar / 2.0 };
+    let end = m.iter().map(|n| n.1).fold(0.0, f64::max);
+    let mut out = Vec::new();
+    let mut prev: Option<u8> = None;
+    let mut t = 0.0;
+    while t < end - 1e-6 {
+        let w_end = t + span;
+        let score = |c: &[u8; 3], root: u8| -> f64 {
+            let mut s = 0.0;
+            for n in m.iter().filter(|n| n.1 > t + 1e-6 && n.0 < w_end - 1e-6) {
+                let d = n.1.min(w_end) - n.0.max(t);
+                let on = ((n.0 - t) / beat).fract() < 0.05 || ((n.0 - t) / beat).fract() > 0.95;
+                let w = d * if on { 2.0 } else { 1.0 };
+                if c.contains(&(n.2 % 12)) {
+                    s += w;
+                } else {
+                    s -= w * 0.6;
+                }
+            }
+            if root == home {
+                s += 0.02;
+            }
+            if Some(root) == prev {
+                s += span * 0.25;
+            }
+            s
+        };
+        let any = m.iter().any(|n| n.1 > t + 1e-6 && n.0 < w_end - 1e-6);
+        if any {
+            let (root, c) = tri.iter().copied().max_by(|a, b| score(&a.1, a.0).partial_cmp(&score(&b.1, b.0)).unwrap()).unwrap();
+            prev = Some(root);
+            // bass in G2..F♯3, the chord above it from G3
+            let bass = 43 + ((root as i32 - 43).rem_euclid(12)) as u8;
+            let mut ch: Vec<u8> = c.iter().map(|pc| 55 + ((*pc as i32 - 55).rem_euclid(12)) as u8).collect();
+            ch.sort();
+            let (bv, cv) = (78u8, 58u8);
+            if compound {
+                // jig: bass on the beat, the chord on the third quaver
+                let q = beat / 3.0;
+                out.push((t, t + q * 2.0, bass, bv));
+                for k in &ch {
+                    out.push((t + q * 2.0, t + q * 3.0, *k, cv));
+                }
+            } else {
+                // reel/hornpipe: bass on the beat, the chord on the next beat
+                out.push((t, t + beat, bass, bv));
+                for k in &ch {
+                    out.push((t + beat, (t + 2.0 * beat).min(w_end), *k, cv));
+                }
+            }
+        }
+        t = w_end;
+    }
+    out
 }
 
 /// The tune's scale: the seven-note (diatonic) set its notes sit in best, weighted by how
@@ -321,6 +460,26 @@ fn harmony(m: &[N], sc: &[u8], dir: i32, beat: f64) -> Vec<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn harp_picks_the_chords_a_tune_outlines() {
+        // D major: a bar outlining D (D F♯ A F♯), then G (G B D B), then A (A C♯ E C♯), then D
+        let bars = [[62u8, 66, 69, 66], [67, 71, 74, 71], [69, 73, 76, 73], [62, 66, 69, 62]];
+        let mut m: Vec<N> = Vec::new();
+        for (b, ks) in bars.iter().enumerate() {
+            for (i, k) in ks.iter().enumerate() {
+                let t = b as f64 * 2.0 + i as f64 * 0.5;
+                m.push((t, t + 0.5, *k, 90));
+            }
+        }
+        let sc = scale_of(&m);
+        let h = harp(&m, &sc, 0.5, 2.0, false);
+        // the bass notes, one per half bar
+        let basses: Vec<u8> = h.iter().filter(|n| n.3 == 78).map(|n| n.2 % 12).collect();
+        assert_eq!(basses, vec![2, 2, 7, 7, 9, 9, 2, 2], "{basses:?}");
+        // chords sit under the tune and are full triads
+        assert!(h.iter().all(|n| n.2 < 62 + 12));
+    }
 
     #[test]
     fn harmony_stays_in_the_scale_and_consonant() {

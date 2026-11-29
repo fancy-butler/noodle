@@ -4262,13 +4262,14 @@ impl App {
     fn score(&self, ui: &mut egui::Ui, rect: Rect) {
         // an arrangement: a staff for each part that plays notes (not the drones), top to bottom
         if let (Some(a), true) = (&self.arr, self.arr_loaded) {
-            let staves: Vec<(&'static str, Arc<Song>)> = a.parts.iter().filter(|p| p.role != "Drones").map(|p| (p.role, a.staves.get(&p.ch).cloned())).filter_map(|(r, s)| s.map(|s| (r, s))).collect();
+            let staves: Vec<(&'static str, Arc<Song>, u8)> = a.parts.iter().filter(|p| p.role != "Drones").filter_map(|p| a.staves.get(&p.ch).cloned().map(|s| (p.role, s, p.ch))).collect();
             if !staves.is_empty() {
                 let pos = self.p.song_pos.get();
                 let h = rect.height() / staves.len() as f32;
-                for (i, (role, st)) in staves.iter().enumerate() {
+                for (i, (role, st, ch)) in staves.iter().enumerate() {
                     let r = Rect::from_min_size(Pos2::new(rect.left(), rect.top() + i as f32 * h), Vec2::new(rect.width(), h));
-                    self.score_staff(ui, r, Some(st), pos, i == 0, Some(role));
+                    let mk: &[(f64, f64, u8, crate::ornament::Mark)] = a.marks.get(&ch).map(|v| v.as_slice()).unwrap_or(&[]);
+                    self.score_staff(ui, r, Some(st), pos, i == 0, Some(role), mk);
                     if i > 0 {
                         ui.painter().line_segment([r.left_top(), r.right_top()], Stroke::new(1.0_f32, text_dim().gamma_multiply(0.4)));
                     }
@@ -4277,12 +4278,12 @@ impl App {
             }
         }
         let song = self.song.clone();
-        self.score_staff(ui, rect, song.as_ref(), self.view_pos(), true, None);
+        self.score_staff(ui, rect, song.as_ref(), self.view_pos(), true, None, &self.orn_marks);
     }
 
     /// One staff (or grand staff) of `song`, scrolling with `pos`. `primary`: the tune's own
     /// staff, with its ornaments, chord names and your part; a part of an arrangement otherwise.
-    fn score_staff(&self, ui: &mut egui::Ui, rect: Rect, song_in: Option<&Arc<Song>>, pos_in: f64, primary: bool, title: Option<&str>) {
+    fn score_staff(&self, ui: &mut egui::Ui, rect: Rect, song_in: Option<&Arc<Song>>, pos_in: f64, primary: bool, title: Option<&str>, marks: &[(f64, f64, u8, crate::ornament::Mark)]) {
         let song_opt: Option<Arc<Song>> = song_in.cloned();
         let song_user = if primary && title.is_none() { self.song_user } else { 0 };
         let painter = ui.painter_at(rect);
@@ -4294,7 +4295,12 @@ impl App {
         }
         // which staff: a tune's melody on one treble staff (ledger lines below), a low one on the
         // tenor-style treble an octave down, or the full grand staff for songs with a bass part
-        let (treble_only, oct8) = if title.is_some() { self.staff_kind_of(song_opt.as_ref(), true) } else { self.staff_kind() };
+        let (treble_only, oct8) = match title {
+            // a harp reads a grand staff
+            Some("Harp") => (false, false),
+            Some(_) => self.staff_kind_of(song_opt.as_ref(), true),
+            None => self.staff_kind(),
+        };
         // pipe music: every melody stem points down, the gracenotes' up
         let pipe_stems = title.is_none() && !self.orn_marks.is_empty() && (self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland))));
         let sp = (rect.height() / if treble_only { 15.0 } else { 19.0 }).clamp(6.0, if treble_only { 14.0 } else { 16.0 }); // staff space
@@ -4619,11 +4625,11 @@ impl App {
             }
         }
         // ornaments: small grace notes before the written note, ~ over rolls, ʼ over pops
-        if let (Some(_), false, None) = (&song_opt, self.orn_marks.is_empty(), title) {
+        if let (Some(_), false) = (&song_opt, marks.is_empty()) {
             let pos = pos_in;
             let mut seen: Vec<&'static str> = Vec::new();
             let highland = self.s.tune_orn == 2 || (self.s.tune_orn == 0 && self.s.drone_mode == 1 && matches!(Self::orn_style(self.s.pipe_idx), Some(crate::ornament::Style::Highland)));
-            for (t, t_end, key, mk) in self.orn_marks.iter() {
+            for (t, t_end, key, mk) in marks.iter() {
                 let x = now_x + ((*t - pos) * px_per_s) as f32;
                 let x_end = now_x + ((*t_end - pos) * px_per_s) as f32;
                 if x < clip_left + sp * 3.0 || x > right {

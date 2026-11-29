@@ -17,6 +17,8 @@ pub(super) struct ArrState {
     pub parts: Vec<Part>,
     /// each part as written, alone on channel 0, for its staff (by song channel)
     pub staves: std::collections::HashMap<u8, Arc<Song>>,
+    /// each part's ornaments, on its staff (by song channel)
+    pub marks: std::collections::HashMap<u8, Vec<(f64, f64, u8, crate::ornament::Mark)>>,
     /// sounds being loaded (off the UI thread); None once they're in the engine
     pub loading: Option<std::sync::mpsc::Receiver<Vec<(u8, Option<Arc<crate::native::InstDef>>)>>>,
     pub play_when_ready: bool,
@@ -69,19 +71,48 @@ impl App {
         }
     }
 
-    fn part_staves(written: &Song, parts: &[Part]) -> std::collections::HashMap<u8, Arc<Song>> {
-        parts
+    /// Each part alone on channel 0, at the pitch it's written at (a D whistle reads an octave
+    /// below where it sounds), with its ornaments.
+    fn part_staves(
+        written: &Song,
+        parts: &[Part],
+        marks: Vec<(u8, Vec<(f64, f64, u8, crate::ornament::Mark)>)>,
+    ) -> (std::collections::HashMap<u8, Arc<Song>>, std::collections::HashMap<u8, Vec<(f64, f64, u8, crate::ornament::Mark)>>) {
+        let shift = |p: &Part| -> i32 { if p.pack == "Whistle in D (recorded)" { -12 } else { 0 } };
+        let mv = |k: u8, by: i32| (k as i32 + by).clamp(0, 127) as u8;
+        let staves = parts
             .iter()
             .map(|p| {
+                let by = shift(p);
                 let mut s = written.clone();
-                s.notes = written.notes.iter().filter(|n| n.ch == p.ch).map(|n| crate::song::SongNote { ch: 0, ..*n }).collect();
-                s.evs = written.evs.iter().filter(|e| e.ch == p.ch).map(|e| crate::song::SongEv { ch: 0, ..*e }).collect();
+                s.notes = written.notes.iter().filter(|n| n.ch == p.ch).map(|n| crate::song::SongNote { ch: 0, key: mv(n.key, by), ..*n }).collect();
+                s.evs = written.evs.iter().filter(|e| e.ch == p.ch).map(|e| crate::song::SongEv { ch: 0, d1: if e.st & 0xE0 == 0x80 { mv(e.d1, by) } else { e.d1 }, ..*e }).collect();
                 s.channels = 1;
                 s.notes_per_ch = [0; 16];
                 s.notes_per_ch[0] = s.notes.len() as u32;
                 (p.ch, Arc::new(s))
             })
-            .collect()
+            .collect();
+        let marks = marks
+            .into_iter()
+            .map(|(ch, v)| {
+                let by = parts.iter().find(|p| p.ch == ch).map(shift).unwrap_or(0);
+                let v = v
+                    .into_iter()
+                    .map(|(a, b, k, mut m)| {
+                        for g in m.graces.iter_mut() {
+                            *g = mv(*g, by);
+                        }
+                        for g in m.inside.iter_mut() {
+                            g.0 = mv(g.0, by);
+                        }
+                        (a, b, mv(k, by), m)
+                    })
+                    .collect();
+                (ch, v)
+            })
+            .collect();
+        (staves, marks)
     }
 
     /// A level for each part of the arrangement (and a mute), in a row under the tune bar.
@@ -115,19 +146,22 @@ impl App {
 
     pub(super) fn arr_start(&mut self, style: ArrStyle, seed: u32, ctx: egui::Context) {
         let Some(base) = self.song.clone() else { return };
-        let (song, written, parts) = arrange::arrange(&base, style, seed);
-        let staves = Self::part_staves(&written, &parts);
+        let arr = arrange::arrange(&base, style, seed);
+        let (song, parts) = (arr.song, arr.parts);
+        let (staves, marks) = Self::part_staves(&arr.written, &parts, arr.marks);
         // fetch the sounds it needs
         for p in &parts {
             if let Some(pk) = crate::packs::PACKS.iter().find(|x| x.name == p.pack) {
                 if !crate::packs::installed(pk) {
+                    // fetched for the band, not for you: don't switch your sound to it
+                    self.dl_bulk.insert(pk.name);
                     self.dl.start(pk.clone(), ctx.clone());
                 }
             }
         }
         self.clear_parts();
         let pass = base.dur;
-        self.arr = Some(ArrState { style, seed, base, song: Arc::new(song), parts, staves, loading: None, play_when_ready: true, pass });
+        self.arr = Some(ArrState { style, seed, base, song: Arc::new(song), parts, staves, marks, loading: None, play_when_ready: true, pass });
     }
 
     /// The same band on the tune as it is now (another take, or the tune moved key).
@@ -138,14 +172,15 @@ impl App {
             self.arr_off();
             return;
         };
-        let (song, written, parts) = arrange::arrange(&base, style, seed);
-        let staves = Self::part_staves(&written, &parts);
+        let arr = arrange::arrange(&base, style, seed);
+        let (song, parts) = (arr.song, arr.parts);
+        let (staves, marks) = Self::part_staves(&arr.written, &parts, arr.marks);
         let playing = self.p.song_playing.load(Relaxed);
         let pos = self.p.song_pos.get();
         let pass = base.dur;
         let same_parts = a.parts.iter().map(|p| (p.ch, p.pack)).eq(parts.iter().map(|p| (p.ch, p.pack)));
         let ready = a.loading.is_none() && same_parts && self.arr_loaded;
-        self.arr = Some(ArrState { style, seed, base, song: Arc::new(song.clone()), parts, staves, loading: None, play_when_ready: play || playing, pass });
+        self.arr = Some(ArrState { style, seed, base, song: Arc::new(song.clone()), parts, staves, marks, loading: None, play_when_ready: play || playing, pass });
         if ready {
             // sounds already in: just the new notes, from where it was
             let _ = self.tx.send(Cmd::LoadSong(Some(Arc::new(song))));

@@ -4,7 +4,7 @@
 
 Noodle is a lightweight Linux, Windows and macOS instrument with a soft spot for traditional music. Open it and it's already making sound. Load a tune from The Session or the klezmer collection and it's on a real staff with its ornaments by name, played in its dance rhythm, on recorded whistles, uilleann pipes and smallpipes, or arranged for a band.
 
-![Noodle: Banish Misfortune arranged for uilleann pipes, low D and high whistle](docs/tunes.png)
+![Noodle: Banish Misfortune arranged for uilleann pipes, low D whistle and harp](docs/tunes.png)
 
 ## Four pages
 
@@ -19,7 +19,7 @@ Noodle is a lightweight Linux, Windows and macOS instrument with a soft spot for
 
 | | |
 |---|---|
-| **🎼 Arrange** | Pick a band and the loaded tune is played by it: **Irish trio** (uilleann pipes and drones, low D whistle, high whistle), **Uilleann pipes solo**, **Scottish smallpipes** with a whistle, or a **Klezmer duo** (clarinet, violin). The tune goes round twice; the instruments take turns, a harmony follows in thirds and sixths, each repeat is varied, each player gets their own feel and ornaments, and it ends with a ritardando and everyone landing together. A staff per part, a level and mute per part, and **Another take** for a fresh set of variations. |
+| **🎼 Arrange** | Pick a band and the loaded tune is played by it: **Irish trio** (uilleann pipes and drones, low D whistle, harp), **Pipes, fiddle and harp**, **Uilleann pipes solo**, **Scottish smallpipes** with a whistle, or a **Klezmer duo** (clarinet, violin). The tune goes round twice; the instruments take turns, a harmony follows in thirds and sixths, each repeat is varied, each player gets their own feel and ornaments, and it ends with a ritardando and everyone landing together. A staff per part, a level and mute per part, and **Another take** for a fresh set of variations. |
 | **✦ Ornaments** | Added to bare tunes and named the way players name them. **Irish:** cuts, taps, long and short rolls, cranns, slides. **Highland pipes:** G/D/E gracenotes, doublings, strikes, grips, taorluaths, throws on D, birls — written pipe-style, gracenotes beamed, melody stems down. **Klezmer:** krekhtsn, dreydlekh, glitshn, trills, bends and fall-offs (as real pitch bends). Each in its own colour on the staff, with graces inside a note drawn where they sound. |
 | **♩ Feel** | Tunes play in their dance rhythm: jig lilt, reel drive, swung hornpipes, the waltz one, the mazurka two, bulgar 3+3+2; klezmer pairs rushed with a breath before the beat, the hora's limp. **🎸 Backing** plays the chord symbols as guitar, piano, accordion, harp, banjo or strings. |
 | **Staff** | Real notation (Bravura): beamed, with time and key signatures, treble / treble-8 / grand staff, written pitch for B♭/E♭/F instruments and whistles. Tunes move by octaves into your instrument's range. |
