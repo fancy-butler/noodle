@@ -143,6 +143,9 @@ jobs:
           fi
           echo "tag=$t" >> "$GITHUB_OUTPUT"
           echo "name=Noodle $v" >> "$GITHUB_OUTPUT"
+      # what's new: the version commit's message (Noodle's updater shows it too)
+      - if: steps.tag.outputs.skip != '1'
+        run: git log -1 --format=%B | grep -v -e '^Co-Authored-By:' -e '^Claude-Session:' > release-notes.md
       - if: steps.tag.outputs.skip != '1'
         uses: actions/download-artifact@v4
         with: { pattern: noodle-* }
@@ -152,6 +155,7 @@ jobs:
           tag_name: ${{ steps.tag.outputs.tag }}
           name: ${{ steps.tag.outputs.name }}
           target_commitish: ${{ github.sha }}
+          body_path: release-notes.md
           generate_release_notes: true
           make_latest: true
           fail_on_unmatched_files: false
