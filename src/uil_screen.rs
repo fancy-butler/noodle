@@ -244,106 +244,195 @@ impl App {
     }
 }
 
-/// Draw the set across `r`. Returns the regulator keys' rectangles: (regulator, key bit, rect).
-fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones: [bool; 3], regs: [u8; 3], ink: Color32) -> Vec<(usize, u8, Rect)> {
-    let u = (r.width() / 100.0).min(r.height() / 70.0);
-    let o = Pos2::new(r.center().x - 50.0 * u, r.center().y - 35.0 * u);
-    let at = |x: f32, y: f32| o + Vec2::new(x * u, y * u);
-    let wood = Color32::from_rgb(0x2a, 0x1a, 0x12);
-    let wood_lit = Color32::from_rgb(0x6a, 0x3c, 0x22);
-    let brass = Color32::from_rgb(0xc9, 0xa2, 0x4a);
-    let brass_dim = Color32::from_rgb(0x8a, 0x70, 0x38);
-    let glow = |c: Pos2, rad: f32| {
-        for k in 0..4 {
-            p.circle_filled(c, rad * (1.0 + k as f32 * 0.5), Color32::from_rgba_unmultiplied(0xff, 0xc8, 0x5a, 18 - k * 4));
-        }
+/// Draw the set across `r`, laid flat the way makers photograph them: the bag in its velvet
+/// cover on the right, the stock coming out of its neck with the drones and regulators lying
+/// together along it (the bass drone's brass loop at the far end), the chanter below, the
+/// bellows at the bottom left. Returns the regulator keys: (regulator, key bit, rect).
+fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones: [bool; 3], regs: [u8; 3], _ink: Color32) -> Vec<(usize, u8, Rect)> {
+    // a 100 × 60 drawing, tilted a little, centred in r
+    let s = (r.width() / 118.0).min(r.height() / 66.0);
+    let (sa, ca) = (-0.10f32).sin_cos();
+    let c = r.center();
+    let t = |x: f32, y: f32| -> Pos2 {
+        let (dx, dy) = ((x - 46.0) * s, (y - 30.0) * s);
+        c + Vec2::new(dx * ca - dy * sa, dx * sa + dy * ca)
     };
-    let tube = |a: Pos2, b: Pos2, w: f32, lit: bool| {
-        let col = if lit { wood_lit } else { wood };
+    let black = Color32::from_rgb(0x17, 0x13, 0x14);
+    let black_lit = Color32::from_rgb(0x4a, 0x2c, 0x1c);
+    let cream = Color32::from_rgb(0xe9, 0xdd, 0xc2);
+    let cream_dk = Color32::from_rgb(0xb8, 0xa8, 0x88);
+    let brass = Color32::from_rgb(0xd2, 0xab, 0x52);
+    let brass_dk = Color32::from_rgb(0x8c, 0x6a, 0x2a);
+    let nickel = Color32::from_rgb(0xcf, 0xd3, 0xd8);
+    let warm = |a: u8| Color32::from_rgba_unmultiplied(0xff, 0xc4, 0x5a, a);
+    let quad = |x0: f32, x1: f32, y: f32, th: f32, fill: Color32| {
+        p.add(egui::Shape::convex_polygon(vec![t(x0, y - th / 2.0), t(x1, y - th / 2.0), t(x1, y + th / 2.0), t(x0, y + th / 2.0)], fill, Stroke::NONE));
+    };
+    // a wooden tube with a shine along it; lit = sounding
+    let tube = |x0: f32, x1: f32, y: f32, th: f32, lit: bool| {
         if lit {
-            p.line_segment([a, b], Stroke::new(w * 2.2, Color32::from_rgba_unmultiplied(0xff, 0xc8, 0x5a, 40)));
+            quad(x0 - 0.6, x1, y, th + 1.6, warm(45));
         }
-        p.line_segment([a, b], Stroke::new(w, col));
-        p.line_segment([a + Vec2::new(0.0, -w * 0.25), b + Vec2::new(0.0, -w * 0.25)], Stroke::new(w * 0.18, Color32::from_white_alpha(if lit { 40 } else { 18 })));
+        quad(x0, x1, y, th, if lit { black_lit } else { black });
+        p.line_segment([t(x0 + 0.5, y - th * 0.28), t(x1 - 0.5, y - th * 0.28)], Stroke::new((th * s * 0.14).max(1.0), Color32::from_white_alpha(if lit { 60 } else { 28 })));
     };
-    let ferrule = |c: Pos2, w: f32, h: f32| {
-        p.rect_filled(Rect::from_center_size(c, Vec2::new(w, h)), 1.5, brass);
+    // a turned mount (ivory-coloured) or a metal ferrule round a tube
+    let ring = |x: f32, w: f32, y: f32, th: f32, col: Color32| {
+        quad(x, x + w, y, th, col);
+        p.line_segment([t(x + w * 0.5, y - th / 2.0), t(x + w * 0.5, y + th / 2.0)], Stroke::new(1.0, Color32::from_black_alpha(50)));
+    };
+    let label = |x: f32, y: f32, txt: &str, on: bool, right: bool| {
+        p.text(t(x, y), if right { Align2::LEFT_CENTER } else { Align2::RIGHT_CENTER }, txt, FontId::proportional(11.0), if on { YOURS } else { text_dim() });
     };
 
-    // bellows, under the right arm (bottom left), strapped to the waist
-    let bel = [at(6.0, 56.0), at(24.0, 51.0), at(24.0, 61.0), at(8.0, 65.0)];
-    p.add(egui::Shape::convex_polygon(bel.to_vec(), Color32::from_rgb(0x5a, 0x3a, 0x24), Stroke::new(1.5, Color32::from_rgb(0x2a, 0x18, 0x0e))));
-    for k in 1..4 {
-        let t = k as f32 / 4.0;
-        p.line_segment([bel[0] + (bel[1] - bel[0]) * t, bel[3] + (bel[2] - bel[3]) * t], Stroke::new(1.0, Color32::from_rgb(0x3a, 0x24, 0x16)));
+    // ---- bellows (bottom left): a pear-shaped board, leather gusset, strap and buckle ----
+    {
+        let bc = (6.0, 50.0);
+        let pts = |rx: f32, ry: f32| -> Vec<Pos2> {
+            (0..28)
+                .map(|k| {
+                    let a = k as f32 / 28.0 * std::f32::consts::TAU;
+                    // narrower at the top (the nozzle end)
+                    let w = rx * (1.0 - 0.32 * (0.5 - 0.5 * a.sin()).powf(1.6));
+                    t(bc.0 + w * a.cos(), bc.1 + ry * a.sin())
+                })
+                .collect()
+        };
+        p.add(egui::Shape::convex_polygon(pts(9.0, 8.2), Color32::from_rgb(0x2a, 0x22, 0x20), Stroke::NONE));
+        p.add(egui::Shape::convex_polygon(pts(7.9, 7.2), Color32::from_rgb(0x7a, 0x48, 0x26), Stroke::new(1.0, Color32::from_rgb(0x4a, 0x2a, 0x16))));
+        // strap with a buckle, and the brass intake valve
+        quad(bc.0 - 7.8, bc.0 + 7.8, bc.1 - 1.0, 1.8, Color32::from_rgb(0x5a, 0x32, 0x1a));
+        p.add(egui::Shape::rect_stroke(Rect::from_center_size(t(bc.0 - 2.0, bc.1 - 1.0), Vec2::splat(2.6 * s)), 1.0, Stroke::new(1.5, nickel), egui::StrokeKind::Middle));
+        p.circle_filled(t(bc.0 + 4.0, bc.1 + 3.0), 1.4 * s, brass_dk);
+        p.circle_filled(t(bc.0 + 4.0, bc.1 + 3.0), 0.8 * s, brass);
+        p.text(t(bc.0, bc.1 + 9.5), Align2::CENTER_TOP, "bellows", FontId::proportional(11.0), text_dim());
     }
-    p.text(at(15.0, 66.0), Align2::CENTER_TOP, "bellows", FontId::proportional(11.0), text_dim());
-    // wind pipe from bellows to bag
-    p.line_segment([at(23.0, 54.0), at(28.0, 36.0)], Stroke::new(1.2 * u, Color32::from_rgb(0x3a, 0x2a, 0x22)));
 
-    // bag, under the left arm (a velvet cover)
-    let bag_c = at(31.0, 30.0);
-    p.add(egui::Shape::ellipse_filled(bag_c, Vec2::new(10.0 * u, 7.0 * u), Color32::from_rgb(0x1f, 0x4a, 0x3a)));
-    p.add(egui::Shape::ellipse_stroke(bag_c, Vec2::new(10.0 * u, 7.0 * u), Stroke::new(1.5, Color32::from_rgb(0x12, 0x2a, 0x20))));
-    p.text(bag_c + Vec2::new(-11.0 * u, 0.0), Align2::RIGHT_CENTER, "bag", FontId::proportional(11.0), text_dim());
-
-    // the stock: drones and regulators lie across the lap, from the bag to the right
-    let stock_y = 22.0;
-    let stock_a = at(41.0, stock_y + 2.0);
-    ferrule(stock_a, 2.4 * u, 16.0 * u);
-    // drones: tenor (shortest, top), baritone, bass (longest)
-    let names = ["tenor", "baritone", "bass"];
-    for (i, len) in [34.0, 42.0, 52.0].iter().enumerate() {
-        let y = stock_y - 5.0 + i as f32 * 2.2;
-        let a = at(42.0, y);
-        let b = at(42.0 + len, y - 9.0 + i as f32 * 2.5);
-        tube(a, b, 1.3 * u, drones[i]);
-        ferrule(b, 1.6 * u, 1.9 * u);
-        if drones[i] {
-            glow(b, 1.4 * u);
+    // ---- bag in its velvet cover (right), fringe round the edge ----
+    {
+        let mut pts = Vec::new();
+        for k in 0..90 {
+            let a = k as f32 / 90.0 * std::f32::consts::TAU;
+            // a teardrop: round at the right, drawn in to the neck at the left
+            let x = 82.0 + 16.0 * a.cos();
+            let squeeze = 1.0 - 0.55 * ((1.0 - a.cos()) / 2.0).powf(2.0);
+            let y = 22.0 + 13.0 * a.sin() * squeeze;
+            pts.push(t(x, y));
         }
-        p.text(b + Vec2::new(1.5 * u, 0.0), Align2::LEFT_CENTER, names[i], FontId::proportional(10.5), if drones[i] { YOURS } else { text_dim() });
-    }
-    // regulators: tenor, baritone, bass, below the drones, with their keys
-    let mut keys = Vec::new();
-    for (i, (len, nk)) in [(26.0f32, 5usize), (32.0, 4), (38.0, 4)].iter().enumerate() {
-        let y = stock_y + 3.5 + i as f32 * 4.5;
-        let a = at(42.0, y);
-        let b = at(47.0 + len, y + 2.0);
-        let lit = regs[i] != 0;
-        tube(a, b, 1.6 * u, lit);
-        ferrule(b, 1.4 * u, 2.2 * u);
-        // keys along the top of each regulator, the first nearest the stock end (lowest bit)
-        for k in 0..*nk {
-            let t = 0.25 + 0.7 * (k as f32 + 0.5) / *nk as f32;
-            let c = a + (b - a) * t + Vec2::new(0.0, -1.6 * u);
-            let kr = Rect::from_center_size(c, Vec2::new(2.6 * u, 1.3 * u));
-            let on = regs[i] & (1 << k) != 0;
-            p.rect_filled(kr, 1.5, if on { YOURS } else { brass_dim });
-            p.rect_stroke(kr, 1.5, Stroke::new(1.0_f32, brass), egui::StrokeKind::Inside);
-            if on {
-                glow(c, 1.0 * u);
+        p.add(egui::Shape::convex_polygon(pts.clone(), Color32::from_rgb(0x1c, 0x4a, 0x34), Stroke::new(1.5, Color32::from_rgb(0x10, 0x2c, 0x20))));
+        // velvet sheen
+        p.add(egui::Shape::convex_polygon(pts.iter().map(|q| *q + (t(84.0, 18.0) - *q) * 0.45).collect(), Color32::from_rgba_unmultiplied(0x40, 0x80, 0x60, 40), Stroke::NONE));
+        // gold fringe
+        for (k, q) in pts.iter().enumerate() {
+            let out = (*q - t(82.0, 22.0)).normalized();
+            // the fringe hangs along the lower edge
+            if (*q - t(82.0, 22.0)).y > 0.0 || k % 3 == 0 {
+                p.line_segment([*q, *q + out * 0.9 * s], Stroke::new(1.2, Color32::from_rgb(0xc8, 0xa8, 0x5a)));
             }
-            keys.push((i, k as u8, kr.expand(2.0)));
         }
-        p.text(b + Vec2::new(1.5 * u, 0.0), Align2::LEFT_CENTER, ["tenor reg.", "baritone reg.", "bass reg."][i], FontId::proportional(10.5), if lit { YOURS } else { text_dim() });
+        p.text(t(88.0, 37.5), Align2::CENTER_TOP, "bag", FontId::proportional(11.0), text_dim());
     }
 
-    // chanter: down from the bag onto the knee (the piper's knee pad at the foot)
-    let ca = at(34.0, 36.0);
-    let cb = at(40.0, 64.0);
-    tube(ca, cb, 2.2 * u, chanter_on);
-    ferrule(ca, 2.6 * u, 1.4 * u);
-    ferrule(cb, 3.0 * u, 1.6 * u);
-    for k in 0..7 {
-        let t = 0.18 + 0.1 * k as f32;
-        let c = ca + (cb - ca) * t + Vec2::new(-0.2 * u, 0.0);
-        p.circle_filled(c, 0.55 * u, Color32::from_rgb(0x0a, 0x06, 0x04));
+    // ---- the stock, out of the bag's neck ----
+    tube(56.0, 69.0, 22.0, 16.0, false);
+    for x in [56.0, 61.5, 67.0] {
+        ring(x, 1.4, 22.0, 16.6, brass);
     }
-    if chanter_on {
-        glow(cb + Vec2::new(0.0, 1.0 * u), 1.6 * u);
+
+    // ---- drones and regulators, lying together along the stock ----
+    // (y, left end, thickness): tenor drone, baritone drone, three regulators, bass drone
+    let tenor_d = (14.6, 24.0, 1.5);
+    let bari_d = (17.0, 12.0, 1.7);
+    let bass_d = (30.0, 4.0, 2.1);
+    for (i, (y, x0, th)) in [tenor_d, bari_d, bass_d].iter().enumerate() {
+        tube(*x0, 56.0, *y, *th, drones[i]);
+        // mounts along it, an end cap with its tuning pin and ball
+        for x in [x0 + 0.0, (x0 + 56.0) / 2.0, 52.0] {
+            ring(x, 1.6, *y, th * 1.7, cream);
+        }
+        if i < 2 {
+            p.line_segment([t(x0 - 0.2, *y), t(x0 - 3.0, *y)], Stroke::new(0.5 * s, nickel));
+            p.circle_filled(t(x0 - 3.4, *y), th * 0.55 * s, cream);
+            p.circle_stroke(t(x0 - 3.4, *y), th * 0.55 * s, Stroke::new(1.0, cream_dk));
+        }
+        if drones[i] {
+            p.circle_filled(t(x0 - 2.0, *y), 2.4 * s, warm(30));
+        }
     }
-    p.text(cb + Vec2::new(3.0 * u, 0.0), Align2::LEFT_CENTER, if fingered { "chanter" } else { "chanter (on the knee)" }, FontId::proportional(11.0), if chanter_on { YOURS } else { text_dim() });
-    let _ = ink;
+    // the bass drone doubles back through its brass loop
+    {
+        let (y, x0, th) = bass_d;
+        let r0 = 2.4;
+        let cx = x0;
+        let cy = y + r0;
+        let n = 12;
+        let arc: Vec<Pos2> = (0..=n).map(|k| {
+            let a = std::f32::consts::FRAC_PI_2 + k as f32 / n as f32 * std::f32::consts::PI;
+            t(cx + r0 * a.cos(), cy - r0 * a.sin())
+        }).collect();
+        let w = th * s * 0.8;
+        if drones[2] {
+            p.add(egui::Shape::line(arc.clone(), Stroke::new(w * 2.4, warm(45))));
+        }
+        p.add(egui::Shape::line(arc, Stroke::new(w, brass)));
+        let yb = y + 2.0 * r0;
+        p.line_segment([t(cx, yb), t(cx + 14.0, yb)], Stroke::new(w, brass));
+        ring(cx + 14.0, 2.2, yb, th * 1.6, cream);
+        p.circle_filled(t(cx + 17.0, yb), th * 0.75 * s, cream);
+        p.circle_filled(t(cx + 17.0, yb), th * 0.3 * s, black);
+    }
+    label(tenor_d.1 - 5.0, tenor_d.0 - 0.5, "tenor drone", drones[0], false);
+    label(bari_d.1 - 5.0, bari_d.0 + 0.5, "baritone drone", drones[1], false);
+    label(bass_d.1 - 3.0, bass_d.0 + 2.4, "bass drone", drones[2], false);
+
+    // regulators: thicker, keys on their upper side (polished teardrop keys on pins)
+    let mut keys = Vec::new();
+    let regs_def = [(20.2, 32.0, 2.4, 5usize, "tenor reg."), (23.4, 26.0, 2.6, 4, "baritone reg."), (26.8, 20.0, 2.8, 4, "bass reg.")];
+    for (i, (y, x0, th, nk, nm)) in regs_def.iter().enumerate() {
+        let lit = regs[i] != 0;
+        tube(*x0, 56.0, *y, *th, lit);
+        ring(*x0 - 1.4, 1.6, *y, th * 1.5, cream);
+        p.circle_filled(t(x0 - 1.8, *y), th * 0.62 * s, cream);
+        ring(52.0, 1.6, *y, th * 1.5, cream);
+        for k in 0..*nk {
+            let kx = x0 + 3.0 + (49.0 - x0 - 3.0) * (k as f32 + 0.5) / *nk as f32;
+            let on = regs[i] & (1 << k) != 0;
+            let col = if on { YOURS } else { nickel };
+            // the key: a lever along the tube ending in a cup
+            p.line_segment([t(kx - 2.4, y - th * 0.35), t(kx + 0.6, y - th * 0.35)], Stroke::new((0.55 * s).max(1.0), col));
+            let cup = t(kx - 2.6, y - th * 0.35);
+            p.add(egui::Shape::ellipse_filled(cup, Vec2::new(1.05 * s, 0.7 * s), col));
+            p.circle_filled(t(kx + 0.8, y - th * 0.35), 0.35 * s, brass);
+            if on {
+                p.circle_filled(cup, 1.8 * s, warm(60));
+            }
+            let hit = Rect::from_center_size(t(kx - 1.0, *y - th * 0.3), Vec2::new(3.6 * s, 2.2 * s));
+            keys.push((i, k as u8, hit));
+        }
+        label(x0 - 4.6, *y, nm, lit, false);
+    }
+    // drone switch on the stock
+    p.circle_filled(t(58.8, 13.4), 0.9 * s, nickel);
+
+    // ---- chanter, below: blackwood, seven holes and the thumb hole, a brass key, the bell ----
+    {
+        let (x0, x1, y, th) = (28.0, 80.0, 47.0, 2.4);
+        tube(x0, x1, y, th, chanter_on);
+        ring(x1 - 2.0, 2.4, y, th * 1.6, cream);
+        ring(x0 + 9.0, 1.6, y, th * 1.5, cream);
+        // the bell: flared, with its ivory ring
+        quad(x0 - 2.5, x0 + 0.5, y, th * 1.9, black);
+        ring(x0 - 4.0, 1.8, y, th * 2.4, cream);
+        for k in 0..7 {
+            let hx = x0 + 14.0 + k as f32 * 6.2;
+            p.circle_filled(t(hx, y - th * 0.15), 0.55 * s, Color32::from_rgb(0x05, 0x03, 0x02));
+        }
+        p.line_segment([t(x0 + 16.0, y - th * 0.7), t(x0 + 24.0, y - th * 0.7)], Stroke::new((0.5 * s).max(1.0), brass));
+        p.add(egui::Shape::ellipse_filled(t(x0 + 15.5, y - th * 0.7), Vec2::new(0.9 * s, 0.6 * s), brass));
+        if chanter_on {
+            p.circle_filled(t(x0 - 3.2, y), 3.2 * s, warm(40));
+        }
+        p.text(t(x1 + 2.0, y), Align2::LEFT_CENTER, if fingered { "chanter" } else if chanter_on { "chanter (open)" } else { "chanter (on the knee)" }, FontId::proportional(11.0), if chanter_on { YOURS } else { text_dim() });
+    }
     keys
 }
