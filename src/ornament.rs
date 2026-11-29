@@ -318,7 +318,8 @@ fn tune_scale(tonic: u8, m: &[(f64, f64, u8, u8)]) -> Vec<u8> {
 #[allow(clippy::too_many_arguments)]
 fn klezmer(beat: f64, d: f64, k: u8, sc: &[u8], prev: Option<u8>, next: Option<(u8, f64)>, on_beat: bool, h: u32) -> Orn {
     let mut o = none();
-    let long = d >= beat * 0.85;
+    // a jig's crotchet counts as held; its quavers mostly run on
+    let long = d >= beat * 0.6;
     let falls = next.map(|(n, gap)| n < k && gap < 0.05).unwrap_or(true);
     // krekhts: on a held note that falls (or ends a phrase), the last moment flicks up about a
     // fourth (two scale steps above the next one up), short and thin — the cry before moving on
@@ -330,13 +331,13 @@ fn klezmer(beat: f64, d: f64, k: u8, sc: &[u8], prev: Option<u8>, next: Option<(
     }
     // glitsh: after a leap of a third or more up, slide in from a semitone under
     if let Some(p) = prev {
-        if k >= p + 3 && d >= beat * 0.45 && h % 3 == 0 {
+        if k >= p + 3 && d >= beat * 0.3 && h % 3 == 0 {
             o.pre = vec![(k - 1, 0.045)];
             return o;
         }
     }
     // dreydl: on a crotchet or longer on the beat, a quick turn to the note above and back
-    if d >= beat * 0.45 && on_beat && h % 4 == 1 {
+    if (d >= beat * 0.3 && on_beat && h % 3 == 1) || (long && h % 2 == 0) {
         let up = above(sc, k);
         o.on = vec![(k, 0.0), (up, 0.045), (k, 0.085)];
         return o;

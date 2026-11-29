@@ -157,6 +157,11 @@ pub struct Settings {
     pub orn_colour: bool,
     /// staff: 0 auto, 1 treble, 2 treble an octave down (8 under the clef), 3 grand staff
     pub staff_mode: u8,
+    /// on-screen mod wheel and expression (MIDI values), portamento on and its time
+    pub ui_mod: u8,
+    pub ui_expr: u8,
+    pub porta: bool,
+    pub porta_time: u8,
     /// Highland pipes use the recorded chanter when it's downloaded
     pub ghb_rec: bool,
     /// uilleann pipes use the recorded chanter when it's downloaded
@@ -317,6 +322,10 @@ impl Default for Settings {
             tune_orn: 0,
             orn_colour: true,
             staff_mode: 0,
+            ui_mod: 0,
+            ui_expr: 127,
+            porta: false,
+            porta_time: 40,
             ghb_rec: true,
             uil_rec: true,
             uil_drones_rec: true,

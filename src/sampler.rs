@@ -1002,6 +1002,8 @@ struct Voice {
     key: u8,
     pos: f64,
     pitch: f32, // semitones offset from region center at note-on
+    /// portamento: semitones still to glide (from the last note), shrinking to 0
+    porta: f32,
     vel_gain: f32,
     stage: Stage,
     t: f32,
@@ -1027,6 +1029,8 @@ pub struct Player {
     rng: u32,
     vib_phase: f32,
     vib_amt: f32,
+    /// the last note started, for portamento
+    last_key: Option<u8>,
     expr: f32,
     /// fixed tuning offset in semitones (accordion musette reeds)
     pub fine: f32,
@@ -1043,7 +1047,7 @@ impl Player {
         for &(n, v) in &inst.init_cc {
             cc[n as usize] = v;
         }
-        Player { boost: 1.0, inst, sr, voices: Vec::with_capacity(MAX_VOICES), held: Vec::with_capacity(16), cc, sustain: false, bend: 0.0, fine: 0.0, seq: 0, rng: 0x2545_f491, vib_phase: 0.0, vib_amt: 0.0, expr: 1.0 }
+        Player { boost: 1.0, inst, sr, voices: Vec::with_capacity(MAX_VOICES), held: Vec::with_capacity(16), cc, sustain: false, bend: 0.0, fine: 0.0, seq: 0, rng: 0x2545_f491, vib_phase: 0.0, vib_amt: 0.0, last_key: None, expr: 1.0 }
     }
 
     fn rand(&mut self) -> f32 {
@@ -1055,6 +1059,14 @@ impl Player {
 
     fn start(&mut self, key: u8, vel: u8, trig: Trig, legato: bool) {
         let rnd = self.rand();
+        // portamento on (CC65): glide in from the last note played
+        let porta_from = match (self.cc[65] >= 64, self.last_key) {
+            (true, Some(l)) if trig == Trig::Attack && l != key => l as f32 - key as f32,
+            _ => 0.0,
+        };
+        if trig == Trig::Attack {
+            self.last_key = Some(key);
+        }
         self.seq = self.seq.wrapping_add(1);
         let first = self.held.len() <= 1;
         let inst = self.inst.clone();
@@ -1103,6 +1115,7 @@ impl Player {
                 key,
                 pos: (r.offset + skip).min(r.end.saturating_sub(1)) as f64,
                 pitch: (key as f32 - r.center) * r.keytrack / 100.0 + r.tune / 100.0,
+                porta: porta_from,
                 vel_gain,
                 stage: if legato { Stage::Sustain } else if r.delay > 0.0 { Stage::Delay } else { Stage::Attack },
                 t: 0.0,
@@ -1263,10 +1276,17 @@ impl Player {
         let inst = self.inst.clone();
         let sr = self.sr;
         let bend = self.bend + self.fine;
+        // portamento time (CC5): 0 → 15 ms, 127 → ~0.8 s to get most of the way there
+        let tau = 0.015 + (self.cc[5] as f32 / 127.0).powi(2) * 0.27;
+        let porta_k = (-block_t / tau).exp();
         for v in self.voices.iter_mut() {
             let r = &inst.regions[v.r];
             let s = &r.sample;
-            let step = (s.rate / sr) as f64 * 2f64.powf(((v.pitch + bend + vib) / 12.0) as f64);
+            v.porta *= porta_k;
+            if v.porta.abs() < 0.002 {
+                v.porta = 0.0;
+            }
+            let step = (s.rate / sr) as f64 * 2f64.powf(((v.pitch + v.porta + bend + vib) / 12.0) as f64);
             let (gl, gr) = {
                 let p = r.pan;
                 let a = (p + 1.0) * std::f32::consts::FRAC_PI_4;

@@ -240,6 +240,9 @@ pub struct App {
     orn_help_hl: u8,
     /// width of the header's right-hand cluster, last frame
     hdr_right_w: f32,
+    /// the on-screen bend wheel (−1…1), and the portamento state last sent
+    ui_bend: f32,
+    porta_sent: Option<(bool, u8)>,
     /// each module card's width, last frame (fx, wind, looper, drums, arp, drone)
     card_w: [f32; 6],
     /// the chanter sound last put on the pipes (to tell your own pick from ours)
@@ -664,6 +667,8 @@ impl App {
             orn_help: false,
             orn_help_hl: 0,
             hdr_right_w: 600.0,
+            ui_bend: 0.0,
+            porta_sent: None,
             card_w: [280.0, 200.0, 210.0, 580.0, 210.0, 330.0],
             chanter_set: None,
             reg_mouse: None,
@@ -6804,6 +6809,45 @@ impl App {
             ui.label(RichText::new(format!("C{}", self.s.kb_octave)).monospace().size(12.5).strong());
             if ui.small_button("▶").on_hover_text("Computer keys up an octave (X)").clicked() {
                 self.s.kb_octave = (self.s.kb_octave + 1).min(8);
+            }
+            ui.separator();
+            // on-screen wheels: what a keyboard's bend and mod wheels, an expression pedal and a
+            // portamento switch would send, for when there's no controller (or it has none)
+            ui.label(RichText::new("Bend").color(text_dim()));
+            let mut b = self.ui_bend;
+            let r = ui.add(egui::Slider::new(&mut b, -1.0..=1.0).show_value(false).trailing_fill(false)).on_hover_text("Pitch bend, ±2 semitones: drag and let go, it springs back");
+            if r.drag_stopped() || (!r.dragged() && b != 0.0 && !r.changed()) {
+                b = 0.0;
+            }
+            if b != self.ui_bend {
+                self.ui_bend = b;
+                let v = (8192.0 + b * 8191.0).round().clamp(0.0, 16383.0) as u16;
+                let _ = self.tx.send(Cmd::Midi([0xE0, (v & 0x7F) as u8, (v >> 7) as u8]));
+            }
+            for (label, cc, tip) in [("Mod", 1u8, "Mod wheel: vibrato"), ("Expr", 11u8, "Expression: how loud, under the volume (a swell pedal, a breath)")] {
+                ui.label(RichText::new(label).color(text_dim()));
+                let cur = if cc == 1 { &mut self.s.ui_mod } else { &mut self.s.ui_expr };
+                let before = *cur;
+                ui.add(egui::Slider::new(cur, 0..=127).show_value(false)).on_hover_text(tip);
+                if *cur != before {
+                    let v = *cur;
+                    let _ = self.tx.send(Cmd::Midi([0xB0, cc, v]));
+                }
+            }
+            let was = (self.s.porta, self.s.porta_time);
+            ui.toggle_value(&mut self.s.porta, "Glide").on_hover_text("Portamento: each note slides in from the last one (recorded and built-in sounds)");
+            if self.s.porta {
+                ui.add(egui::Slider::new(&mut self.s.porta_time, 0..=127).show_value(false)).on_hover_text("Glide time");
+            }
+            if self.porta_sent.is_none() {
+                // first frame: the saved wheels into the synths
+                let _ = self.tx.send(Cmd::Midi([0xB0, 1, self.s.ui_mod]));
+                let _ = self.tx.send(Cmd::Midi([0xB0, 11, self.s.ui_expr]));
+            }
+            if was != (self.s.porta, self.s.porta_time) || self.porta_sent != Some((self.s.porta, self.s.porta_time)) {
+                self.porta_sent = Some((self.s.porta, self.s.porta_time));
+                let _ = self.tx.send(Cmd::Midi([0xB0, 65, if self.s.porta { 127 } else { 0 }]));
+                let _ = self.tx.send(Cmd::Midi([0xB0, 5, self.s.porta_time]));
             }
             ui.separator();
             ui.label(RichText::new("Layout").color(text_dim()));
