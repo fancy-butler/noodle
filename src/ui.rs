@@ -1975,17 +1975,23 @@ impl App {
     /// Play's instrument views, under the header.
     fn play_tabs(&mut self, ui: &mut egui::Ui) {
         let cur = self.s.play_view;
-        let pick = pages::sub_tabs(
-            ui,
-            cur,
-            &[
+        let mut pick = cur;
+        egui::Frame::new().fill(card_bg()).corner_radius(8.0).inner_margin(egui::Margin::same(3)).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            for (i, n, tip) in [
                 (0u8, "🎹 Keyboard", "Play your sound from the keyboard, with drones, looper and fingerings"),
                 (5, "🕹 Synth", "The fun stuff: drums, arpeggiator, filter and effects, retro and chip sounds"),
                 (1, "Accordion", "Turn Noodle into a button accordion: Irish, Scottish, French, English diatonics, C-griff, B-griff, bayan, Finnish. Space is the bellows."),
                 (3, "Ocarina", "A big 12-hole ocarina that shows which holes to cover for every note you play, and the next one in a song"),
                 (4, "Uilleann", "A full set of uilleann pipes: chanter, drones and regulators, recorded or modelled, all in one place"),
-            ],
-        );
+            ] {
+                let on = cur == i;
+                let b = egui::Button::new(RichText::new(n).size(14.0).color(if on { Color32::BLACK } else { fg() })).fill(if on { LIVE } else { Color32::TRANSPARENT }).min_size(Vec2::new(0.0, 26.0));
+                if ui.add(b).on_hover_text(tip).clicked() {
+                    pick = i;
+                }
+            }
+        });
         if pick != cur {
             self.s.play_view = pick;
             self.set_mode(pick as usize);
@@ -2019,6 +2025,11 @@ impl App {
             }
             ui.add_space(8.0);
             self.page_tabs(ui);
+            if self.s.page == 0 {
+                // Play's instruments, right beside it, so they're where the old mode tabs were
+                ui.add_space(4.0);
+                self.play_tabs(ui);
+            }
             ui.add_space(8.0);
             if ui.add(egui::Button::new(RichText::new("◀").size(18.0))).on_hover_text("Previous sound (←)").clicked() {
                 self.step_preset(false, -1);
@@ -7273,7 +7284,6 @@ impl eframe::App for App {
         });
         if page == 0 && self.acc_mode {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(10, 6))).show(ctx, |ui| {
-                self.play_tabs(ui);
                 let rect = ui.available_rect_before_wrap();
                 ui.allocate_rect(rect, Sense::hover());
                 self.acc_screen(ui, rect);
@@ -7330,7 +7340,6 @@ impl eframe::App for App {
             2 => self.learn_page(ui),
             3 => self.setup_page(ui),
             _ => {
-                self.play_tabs(ui);
                 if self.oc_mode {
                     let rect = ui.available_rect_before_wrap();
                     ui.allocate_rect(rect, Sense::hover());
