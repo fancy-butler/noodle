@@ -64,6 +64,21 @@ pub struct Settings {
     pub swing: f32,
     pub drum_pattern: usize,
     pub view: u8,
+    /// the page: 0 Play, 1 Tunes, 2 Learn, 3 Setup
+    #[serde(default)]
+    pub page: u8,
+    /// Play's instrument view: 0 keyboard, 1 accordion, 3 ocarina, 4 uilleann (the old modes)
+    #[serde(default)]
+    pub play_view: u8,
+    /// Tunes: the library (true) or the score
+    #[serde(default)]
+    pub tunes_lib: bool,
+    /// Learn: 0 game, 1 ornaments, 2 fingering charts
+    #[serde(default)]
+    pub learn_tab: u8,
+    /// Setup: 0 sounds, 1 audio & MIDI, 2 controllers
+    #[serde(default)]
+    pub setup_tab: u8,
     pub scale_root: usize,
     pub scale_idx: usize,
     pub scale_on: bool,
@@ -255,6 +270,11 @@ impl Default for Settings {
             swing: 0.0,
             drum_pattern: 1,
             view: 2,
+            page: 0,
+            play_view: 0,
+            tunes_lib: true,
+            learn_tab: 0,
+            setup_tab: 0,
             scale_root: 2,
             scale_idx: 0,
             scale_on: false,

@@ -26,6 +26,8 @@ mod orn_help;
 mod uil_screen;
 #[path = "arr_ui.rs"]
 mod arr_ui;
+#[path = "pages.rs"]
+mod pages;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -310,6 +312,11 @@ pub struct App {
     last_live: Option<u8>,
     show_chart: bool,
     tunes_open: bool,
+    /// a window shown as the page itself this frame: (which, where). 1 tunes, 2 ornaments,
+    /// 3 fingering chart, 4 sounds
+    dock: Option<(u8, Rect)>,
+    /// the song the Tunes library last saw (a new one switches to the tune)
+    lib_song: usize,
     tunes: crate::session::Loader,
     coll: crate::collections::Loader,
     coll_q: String,
@@ -731,6 +738,8 @@ impl App {
             last_live: None,
             show_chart: std::env::var("NOODLE_SHOW_CHART").is_ok(),
             tunes_open: std::env::var("NOODLE_SHOW_TUNES").is_ok(),
+            dock: None,
+            lib_song: usize::MAX,
             tunes: Default::default(),
             coll: Default::default(),
             coll_q: String::new(),
@@ -1887,6 +1896,80 @@ impl App {
         }
     }
 
+    /// A window that's the page itself this frame: pinned over the page's area, no title bar.
+    fn dockable<'a>(&self, w: egui::Window<'a>, who: u8) -> egui::Window<'a> {
+        match self.dock {
+            Some((d, r)) if d == who => w
+                .fixed_rect(r)
+                .title_bar(false)
+                .collapsible(false)
+                .resizable(false)
+                .movable(false)
+                .frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(4, 4))),
+            _ => w,
+        }
+    }
+
+    fn docked(&self, who: u8) -> bool {
+        matches!(self.dock, Some((d, _)) if d == who)
+    }
+
+    /// Go to a page. Leaving Learn's game puts the instrument you were playing back.
+    fn set_page(&mut self, pg: u8) {
+        if self.s.page == pg {
+            return;
+        }
+        self.s.page = pg;
+        let want = if pg == 2 && self.s.learn_tab == 0 { 2 } else { self.s.play_view as usize };
+        let cur = if self.acc_mode { 1 } else if self.game_mode { 2 } else if self.oc_mode { 3 } else if self.uil_mode { 4 } else { 0 };
+        if want != cur && (want == 2 || cur == 2 || pg == 0) {
+            self.set_mode(want);
+        }
+    }
+
+    /// The page tabs, and on Play the instrument it shows.
+    fn page_tabs(&mut self, ui: &mut egui::Ui) {
+        let mut want = self.s.page;
+        egui::Frame::new().fill(card_bg()).corner_radius(8.0).inner_margin(egui::Margin::same(3)).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            for (i, n, tip) in [
+                (0u8, "Play", "Play your sound: on the keyboard, or as an accordion, ocarina or set of uilleann pipes"),
+                (1, "Tunes", "Tunes and songs: the library, the score, Arrange"),
+                (2, "Learn", "The game, ornaments and how they're played, fingering charts"),
+                (3, "Setup", "Sounds to download, audio and MIDI, wind controllers"),
+            ] {
+                let on = self.s.page == i;
+                let b = egui::Button::new(RichText::new(n).size(15.0).strong().color(if on { Color32::BLACK } else { fg() })).fill(if on { YOURS } else { Color32::TRANSPARENT }).min_size(Vec2::new(0.0, 28.0));
+                if ui.add(b).on_hover_text(tip).clicked() {
+                    want = i;
+                }
+            }
+        });
+        if want != self.s.page {
+            self.set_page(want);
+        }
+    }
+
+    /// Play's instrument views, under the header.
+    fn play_tabs(&mut self, ui: &mut egui::Ui) {
+        let cur = self.s.play_view;
+        let pick = pages::sub_tabs(
+            ui,
+            cur,
+            &[
+                (0u8, "🎹 Keyboard", "Play your sound from the keyboard, with drones, looper and fingerings"),
+                (5, "🕹 Synth", "The fun stuff: drums, arpeggiator, filter and effects, retro and chip sounds"),
+                (1, "Accordion", "Turn Noodle into a button accordion: Irish, Scottish, French, English diatonics, C-griff, B-griff, bayan, Finnish. Space is the bellows."),
+                (3, "Ocarina", "A big 12-hole ocarina that shows which holes to cover for every note you play, and the next one in a song"),
+                (4, "Uilleann", "A full set of uilleann pipes: chanter, drones and regulators, recorded or modelled, all in one place"),
+            ],
+        );
+        if pick != cur {
+            self.s.play_view = pick;
+            self.set_mode(pick as usize);
+        }
+    }
+
     fn header(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("NOODLE").size(24.0).strong().color(LIVE));
@@ -1913,30 +1996,7 @@ impl App {
                 }
             }
             ui.add_space(8.0);
-            // the three ways to use Noodle, up front
-            let cur_mode = if self.acc_mode { 1 } else if self.game_mode { 2 } else if self.oc_mode { 3 } else if self.uil_mode { 4 } else { 0 };
-            let mut want = cur_mode;
-            egui::Frame::new().fill(card_bg()).corner_radius(8.0).inner_margin(egui::Margin::same(3)).show(ui, |ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                for (i, n, tip) in [
-                    (0, "Keyboard", "Play sounds from your keyboard: the normal Noodle"),
-                    (1, "Accordion", "Turn Noodle into a button accordion: Irish, Scottish, French, English diatonics, C-griff, B-griff, bayan, Finnish. Space is the bellows."),
-                    (3, "Ocarina", "A big 12-hole ocarina that shows which holes to cover for every note you play, and the next one in a song"),
-                    (4, "Uilleann", "A full set of uilleann pipes: chanter, drones and regulators, recorded or modelled, all in one place"),
-                    (2, "Game", "Rhythm-game training: notes fall, you hit them on time"),
-                ]
-                {
-                    let (n, tip) = (&n, &tip);
-                    let on = cur_mode == i;
-                    let b = egui::Button::new(RichText::new(*n).size(15.0).strong().color(if on { Color32::BLACK } else { fg() })).fill(if on { YOURS } else { Color32::TRANSPARENT }).min_size(Vec2::new(0.0, 28.0));
-                    if ui.add(b).on_hover_text(*tip).clicked() {
-                        want = i;
-                    }
-                }
-            });
-            if want != cur_mode {
-                self.set_mode(want);
-            }
+            self.page_tabs(ui);
             ui.add_space(8.0);
             if ui.add(egui::Button::new(RichText::new("◀").size(18.0))).on_hover_text("Previous sound (←)").clicked() {
                 self.step_preset(false, -1);
@@ -2011,7 +2071,8 @@ impl App {
                     }
                 }
             });
-            ui.separator();
+        });
+        ui.horizontal_wrapped(|ui| {
             let mut mode = self.p.mode.load(Relaxed);
             for (i, n) in ["Single", "Layer", "Split"].iter().enumerate() {
                 if ui.selectable_label(mode == i as u8, RichText::new(*n).size(14.0)).on_hover_text(match i {
@@ -2047,8 +2108,7 @@ impl App {
                     }
                 }
             }
-        });
-        ui.horizontal_wrapped(|ui| {
+            ui.separator();
             let mut tr = self.p.transpose.load(Relaxed);
             ui.label(RichText::new("Transpose").color(text_dim()));
             if ui.small_button("−8va").clicked() {
@@ -2119,28 +2179,7 @@ impl App {
             if ui.add(egui::Button::new(RichText::new("🎷 Get sounds").strong().color(Color32::BLACK)).fill(YOURS).corner_radius(8.0)).on_hover_text("Free, real-instrument sample libraries: flutes, recorders, whistles' cousins, bagpipe, brass, strings, harps…").clicked() {
                 self.packs_open = !self.packs_open;
             }
-            ui.label(RichText::new("Bank").color(text_dim()));
-            let cur = self.sf_current.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().to_string());
-            let txt = self.loading.clone().map(|l| format!("Loading {l}…")).or(cur).unwrap_or_else(|| "none".into());
-            let mut pick = None;
-            egui::ComboBox::from_id_salt("sf").selected_text(txt).width(170.0).show_ui(ui, |ui| {
-                ui.label(RichText::new("The bank plays the 128 standard sounds (piano, strings, GM flute…).\nOne at a time; switching changes all of those at once.\nRecorded instruments from Get sounds work with any bank.").size(11.0).color(text_dim()));
-                ui.separator();
-                for p in &self.sf_paths {
-                    let n = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                    let mb = std::fs::metadata(p).map(|m| m.len() / 1_000_000).unwrap_or(0);
-                    let sel = Some(p) == self.sf_current.as_ref();
-                    if ui.selectable_label(sel, RichText::new(format!("{n}  ({mb} MB)")).strong()).on_hover_text(p.display().to_string()).clicked() {
-                        pick = Some(p.clone());
-                    }
-                    ui.label(RichText::new(format!("   {}", sounds::bank_blurb(p))).size(11.0).color(text_dim()));
-                }
-                ui.separator();
-                ui.label(RichText::new("Drop any .sf2 on the window to add it").size(11.0).color(text_dim()));
-            });
-            if let Some(p) = pick {
-                self.load_sf(p);
-            }
+
             // the right-hand cluster: right-aligned when it fits, on its own line below when the
             // window is too narrow (it was cut off before). Its width is measured the frame before.
             let w = self.hdr_right_w.max(120.0);
@@ -2303,7 +2342,9 @@ impl App {
         if self.wind_active {
             ids.push(1);
         }
-        for (on, id) in [(self.s.show_loop, 2u8), (self.s.show_drums, 3), (self.s.show_arp, 4), (self.s.show_drone, 5)] {
+        // trad up front: drums and the arpeggiator live on the Synth view, drones on the Keyboard one
+        let synth = self.s.play_view == 5;
+        for (on, id) in [(self.s.show_loop, 2u8), (self.s.show_drums && synth, 3), (self.s.show_arp && synth, 4), (self.s.show_drone && !synth, 5)] {
             if on {
                 ids.push(id);
             }
@@ -3613,8 +3654,46 @@ impl App {
     }
 
     // ---------- learn bar: view, scales, songs ----------
-    fn learn_bar(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
+    /// The score / falling notes, by the View setting.
+    fn views(&mut self, ui: &mut egui::Ui, rect: Rect) {
+        match self.s.view {
+            0 => self.waterfall(ui, rect),
+            1 => self.score(ui, rect),
+            _ => {
+                let split = rect.top() + rect.height() * 0.55;
+                let top = Rect::from_min_max(rect.min, Pos2::new(rect.right(), split - 2.0));
+                let bot = Rect::from_min_max(Pos2::new(rect.left(), split + 2.0), rect.max);
+                self.score(ui, top);
+                self.waterfall(ui, bot);
+            }
+        }
+    }
+
+    /// On Play: one line for the tune that's loaded, with the way to the Tunes page.
+    fn now_playing(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            if let Some(song) = self.song.clone() {
+                let playing = self.p.song_playing.load(Relaxed);
+                if ui.button(if playing { "⏸" } else { "▶" }).clicked() {
+                    let _ = self.tx.send(Cmd::SongPlay(!playing));
+                }
+                ui.label(RichText::new(&song.name).strong());
+                let pos = self.p.song_pos.get() as f32;
+                let fmt = |t: f32| format!("{}:{:02}", (t / 60.0) as i32, (t % 60.0) as i32);
+                ui.label(RichText::new(format!("{} / {}", fmt(pos), fmt(self.play_dur(&song) as f32))).monospace().size(12.0).color(text_dim()));
+                if ui.button("Open in Tunes →").on_hover_text("The tune's page: the score, Arrange, the mix, Feel and ornaments").clicked() {
+                    self.s.tunes_lib = false;
+                    self.set_page(1);
+                }
+            } else if ui.add(egui::Button::new(RichText::new("🎵 Tunes & songs").strong().color(Color32::BLACK)).fill(YOURS).corner_radius(8.0)).clicked() {
+                self.s.tunes_lib = true;
+                self.set_page(1);
+            }
+        });
+    }
+
+    fn view_bar(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("View").color(text_dim()));
             for (i, n) in ["Falling notes", "Score", "Both"].iter().enumerate() {
                 if ui.selectable_label(self.s.view == i as u8, *n).clicked() {
@@ -3767,19 +3846,12 @@ impl App {
             }
         }
 
+    }
+
+    /// Tunes page: the tune's controls (transport, key, Feel, ornaments, Arrange, mix, play along).
+    fn tune_bar(&mut self, ui: &mut egui::Ui) {
         // song bar
-        ui.horizontal(|ui| {
-            // one obvious way in: every tune and song lives in Tunes & songs
-            if ui
-                .add(egui::Button::new(RichText::new("🎵 Tunes & songs").strong().size(14.0).color(Color32::BLACK)).fill(YOURS).corner_radius(8.0))
-                .on_hover_text("Your MIDI, MuseScore and ABC files, The Session's trad tunes, the klezmer collection, or paste a tune")
-                .clicked()
-            {
-                if !self.tunes_open && self.song.is_none() && !self.song_files.is_empty() {
-                    self.tune_tab = 4;
-                }
-                self.tunes_open = !self.tunes_open;
-            }
+        ui.horizontal_wrapped(|ui| {
             if let Some((_, n)) = &self.score_pending {
                 ui.add(egui::Spinner::new());
                 let what = if n.to_lowercase().ends_with(".pdf") { format!("Reading the sheet music in {n} (Audiveris, about half a minute)…") } else { format!("Opening {n}…") };
@@ -4824,13 +4896,13 @@ impl App {
 
     fn chart_window(&mut self, ctx: &egui::Context) {
         use crate::fingering::{parse, CHARTS};
-        if !self.show_chart {
+        if !self.show_chart && !self.docked(3) {
             return;
         }
         let idx = self.s.fing_idx.min(CHARTS.len() - 1);
         let chart = &CHARTS[idx];
         let mut open = true;
-        egui::Window::new(format!("{} — every note", chart.name)).open(&mut open).collapsible(false).resizable(true).default_width(980.0).show(ctx, |ui| {
+        self.dockable(egui::Window::new(format!("{} — every note", chart.name)).open(&mut open).collapsible(false).resizable(true).default_width(980.0), 3).show(ctx, |ui| {
             ui.label(RichText::new(format!("Transcribed from: {}.  ? = hard to read on that chart, please confirm.", chart.source)).size(11.0).color(text_dim()));
             let per_row = 12usize;
             egui::ScrollArea::vertical().max_height(ui.ctx().screen_rect().height() - 160.0).show(ui, |ui| {
@@ -5802,7 +5874,7 @@ impl App {
 
     fn tunes_window(&mut self, ctx: &egui::Context) {
         use crate::session::{self, Status};
-        if !self.tunes_open {
+        if !self.docked(1) {
             return;
         }
         if matches!(self.tunes.status(), Status::Idle) && session::downloaded() {
@@ -5810,7 +5882,7 @@ impl App {
         }
         let mut open = true;
         let mut load: Option<String> = None;
-        egui::Window::new("🎵 Tunes & songs").open(&mut open).collapsible(false).resizable(true).default_size([860.0, 560.0]).max_height(640.0).show(ctx, |ui| {
+        self.dockable(egui::Window::new("🎵 Tunes & songs").open(&mut open).collapsible(false).resizable(true).default_size([860.0, 560.0]), 1).show(ctx, |ui| {
             // how ABC tunes play back (not for your MIDI/MuseScore files)
             if self.tune_tab != 4 && self.tune_tab != 5 { ui.horizontal(|ui| {
                 let mut changed = false;
@@ -5940,7 +6012,7 @@ impl App {
                             self.tune_sel = hits.first().copied();
                             self.tune_setting = 0;
                         }
-                        let avail = 430.0;
+                        let avail = (ui.available_height() - 40.0).max(300.0);
                         ui.horizontal_top(|ui| {
                             ui.vertical(|ui| {
                                 ui.set_width(380.0);
@@ -6178,13 +6250,13 @@ impl App {
                 Err(e) => self.rec_report = Some(vec![format!("✕ {e}")]),
             }
         }
-        if !self.packs_open {
+        if !self.packs_open && !self.docked(4) {
             return;
         }
         let mut open = true;
         let mut play: Option<(i32, i32)> = None;
         let mut sf: Option<PathBuf> = None;
-        egui::Window::new("🎷 Get sounds").open(&mut open).collapsible(false).resizable(true).default_size([620.0, 600.0]).max_height(700.0).show(ctx, |ui| {
+        self.dockable(egui::Window::new("🎷 Get sounds").open(&mut open).collapsible(false).resizable(true).default_size([620.0, 600.0]).max_height(if self.docked(4) { 4000.0 } else { 700.0 }), 4).show(ctx, |ui| {
             ui.label(RichText::new("Real recorded instruments, free to download and use. Each one downloads on its own (5–150 MB each; pianos and basses are the big ones), straight from its makers. They appear under Samples in the sound list.").size(12.5).color(text_dim()));
             ui.label(RichText::new(format!("Saved in {}", packs::root().display())).size(11.0).color(text_dim()));
             ui.horizontal(|ui| {
@@ -6845,7 +6917,7 @@ impl App {
     }
 
     fn kb_bar(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Keys").color(text_dim()));
             for (size, _) in KB_SIZES {
                 if ui.selectable_label(self.s.kb_size == size, RichText::new(size.to_string()).size(12.5)).clicked() {
@@ -6964,9 +7036,7 @@ impl App {
             if self.wind_active {
                 ui.label(RichText::new("● breath").size(11.5).color(ARP));
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new("V view · F2 panels · F1 help").size(11.0).color(text_dim()));
-            });
+            ui.label(RichText::new("V view · F2 panels · F1 help").size(11.0).color(text_dim()));
         });
     }
 
@@ -7059,6 +7129,25 @@ impl eframe::App for App {
                         }
                     }
                 }
+                // the instrument you were playing on Play, back as it was
+                if matches!(self.s.play_view, 1 | 3 | 4) {
+                    let v = self.s.play_view as usize;
+                    self.set_mode(v);
+                }
+                if let Ok(v) = std::env::var("NOODLE_PAGE") {
+                    // screenshots/tests: "page[,sub]"
+                    let n: Vec<u8> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+                    if let Some(&pg) = n.first() {
+                        match (pg, n.get(1)) {
+                            (1, Some(&t)) => self.s.tunes_lib = t == 0,
+                            (2, Some(&t)) => self.s.learn_tab = t,
+                            (3, Some(&t)) => self.s.setup_tab = t,
+                            (0, Some(&t)) => self.s.play_view = t,
+                            _ => {}
+                        }
+                        self.s.page = pg;
+                    }
+                }
                 if let Some(v) = std::env::var("NOODLE_VIEW").ok().and_then(|v| v.parse().ok()) {
                     self.s.view = v;
                 }
@@ -7137,9 +7226,22 @@ impl eframe::App for App {
             }
         }
 
+        let page = self.s.page;
+        // Tunes & songs asked for from anywhere: that's the Tunes page's library now
+        if self.tunes_open {
+            self.tunes_open = false;
+            self.s.tunes_lib = true;
+            self.set_page(1);
+        }
+        if self.packs_open {
+            self.packs_open = false;
+            self.s.setup_tab = 0;
+            self.set_page(3);
+        }
+        self.dock = None;
         egui::TopBottomPanel::top("header").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin::symmetric(10, 8))).show(ctx, |ui| {
             self.header(ui);
-            if !self.acc_mode && !self.oc_mode && !self.game_mode && !self.uil_mode {
+            if page == 0 && !self.acc_mode && !self.oc_mode && !self.uil_mode {
                 self.sync_play_as();
                 self.play_as_row(ui);
             }
@@ -7147,73 +7249,84 @@ impl eframe::App for App {
                 ui.label(RichText::new(e).color(BAD));
             }
         });
-        if self.acc_mode {
+        if page == 0 && self.acc_mode {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(10, 6))).show(ctx, |ui| {
+                self.play_tabs(ui);
                 let rect = ui.available_rect_before_wrap();
                 ui.allocate_rect(rect, Sense::hover());
                 self.acc_screen(ui, rect);
             });
             self.help(ctx);
-            self.tunes_window(ctx);
             self.sound_browser(ctx);
-            self.packs_window(ctx);
             let now = now_s(&self.t0);
             self.autosave(now);
             ctx.request_repaint();
             return;
         }
-        if !self.s.hide_modules && !self.game_mode && !self.oc_mode && !self.uil_mode {
-            egui::TopBottomPanel::top("modules").frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(10, 8))).show(ctx, |ui| {
-                // never more than ~40% of the window: past that the cards scroll and the staff stays
-                let maxh = (ctx.content_rect().height() * 0.4).max(200.0);
-                egui::ScrollArea::vertical().max_height(maxh).min_scrolled_height(maxh).auto_shrink([false, true]).show(ui, |ui| {
-                    self.modules(ui);
-                });
+        if page != 3 {
+            egui::TopBottomPanel::bottom("kbbar").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 10, right: 10, top: 5, bottom: 0 })).show(ctx, |ui| {
+                self.kb_bar(ui);
             });
+            egui::TopBottomPanel::bottom("piano")
+                .exact_height(if self.s.kb_size <= 37 { 170.0 } else { 140.0 })
+                .frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 10, right: 10, top: 4, bottom: 8 }))
+                .show(ctx, |ui| self.piano(ui));
         }
-        egui::TopBottomPanel::bottom("kbbar").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 10, right: 10, top: 5, bottom: 0 })).show(ctx, |ui| {
-            self.kb_bar(ui);
-        });
-        egui::TopBottomPanel::bottom("piano")
-            .exact_height(if self.s.kb_size <= 37 { 170.0 } else { 140.0 })
-            .frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 10, right: 10, top: 4, bottom: 8 }))
-            .show(ctx, |ui| self.piano(ui));
-        if !self.game_mode && !self.oc_mode {
+        if page == 0 && !self.s.hide_modules && !self.oc_mode && !self.uil_mode {
+            // the panels in a rail down the left: they tile into as many columns as the rail is
+            // wide, scroll when they don't fit, and the staff keeps its full height
+            // room left for the staff: the window less the fingering pane and ~480 px of music
+            let w = ctx.content_rect().width();
+            let fing = if self.s.fing_mode != 2 { 380.0 } else { 0.0 };
+            let room = w - fing - 480.0;
+            if room < 260.0 {
+                // too narrow for a rail: the panels go across the top, as before, capped
+                egui::TopBottomPanel::top("modules").frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(10, 8))).show(ctx, |ui| {
+                    let maxh = (ctx.content_rect().height() * 0.35).max(180.0);
+                    egui::ScrollArea::vertical().max_height(maxh).min_scrolled_height(maxh).auto_shrink([false, true]).show(ui, |ui| {
+                        self.modules(ui);
+                    });
+                });
+            } else {
+            egui::SidePanel::left("rail")
+                .resizable(true)
+                .default_width((w * 0.34).clamp(280.0, 600.0).min(room))
+                .max_width(room.max(280.0))
+                .frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(8, 6)))
+                .show(ctx, |ui| {
+                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                        self.modules(ui);
+                    });
+                });
+            }
+        }
+        if (page == 0 && !self.oc_mode) || page == 1 || (page == 2 && self.s.learn_tab == 0 && false) {
             self.fingering_pane(ctx);
         }
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin { left: 10, right: 10, top: 4, bottom: 0 })).show(ctx, |ui| {
-            if self.game_mode {
-                let rect = ui.available_rect_before_wrap();
-                ui.allocate_rect(rect, Sense::hover());
-                self.game_screen(ui, rect);
-                return;
-            }
-            if self.oc_mode {
-                let rect = ui.available_rect_before_wrap();
-                ui.allocate_rect(rect, Sense::hover());
-                self.oc_screen(ui, rect);
-                return;
-            }
-            if self.uil_mode {
-                let rect = ui.available_rect_before_wrap();
-                ui.allocate_rect(rect, Sense::hover());
-                self.uil_screen(ui, rect);
-                return;
-            }
-            self.learn_bar(ui);
-            ui.add_space(4.0);
-            let rect = ui.available_rect_before_wrap();
-            ui.allocate_rect(rect, Sense::hover());
-            match self.s.view {
-                0 => self.waterfall(ui, rect),
-                1 => self.score(ui, rect),
-                _ => {
-                    let split = rect.top() + rect.height() * 0.55;
-                    let top = Rect::from_min_max(rect.min, Pos2::new(rect.right(), split - 2.0));
-                    let bot = Rect::from_min_max(Pos2::new(rect.left(), split + 2.0), rect.max);
-                    self.score(ui, top);
-                    self.waterfall(ui, bot);
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin { left: 10, right: 10, top: 4, bottom: 0 })).show(ctx, |ui| match page {
+            1 => self.tunes_page(ui),
+            2 => self.learn_page(ui),
+            3 => self.setup_page(ui),
+            _ => {
+                self.play_tabs(ui);
+                if self.oc_mode {
+                    let rect = ui.available_rect_before_wrap();
+                    ui.allocate_rect(rect, Sense::hover());
+                    self.oc_screen(ui, rect);
+                    return;
                 }
+                if self.uil_mode {
+                    let rect = ui.available_rect_before_wrap();
+                    ui.allocate_rect(rect, Sense::hover());
+                    self.uil_screen(ui, rect);
+                    return;
+                }
+                self.view_bar(ui);
+                self.now_playing(ui);
+                ui.add_space(4.0);
+                let rect = ui.available_rect_before_wrap();
+                ui.allocate_rect(rect, Sense::hover());
+                self.views(ui, rect);
             }
         });
         self.help(ctx);

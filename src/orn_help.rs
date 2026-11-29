@@ -221,7 +221,7 @@ impl Default for HelpPlay {
 
 impl App {
     pub(super) fn orn_help_window(&mut self, ctx: &egui::Context) {
-        if !self.orn_help {
+        if !self.orn_help && !self.docked(2) {
             return;
         }
         let mut open = true;
@@ -229,7 +229,7 @@ impl App {
         let name = self.preset_name(self.s.main).to_lowercase();
         let d = if name.contains("low") || name.contains("uilleann") || self.s.drone_mode == 1 { 62u8 } else { 74 };
         let la = if self.s.drone_mode == 1 && self.s.pipe_idx == 1 { 57u8 } else { 69 };
-        egui::Window::new("Ornaments: how they're played").open(&mut open).resizable(true).default_size([700.0, 640.0]).show(ctx, |ui| {
+        self.dockable(egui::Window::new("Ornaments: how they're played").open(&mut open).resizable(true).default_size([700.0, 640.0]), 2).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut self.orn_help_hl, 0, RichText::new("☘ Irish").size(15.0));
                 ui.selectable_value(&mut self.orn_help_hl, 1, RichText::new("Highland pipes").size(15.0));
