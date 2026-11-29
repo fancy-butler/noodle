@@ -238,6 +238,10 @@ pub struct App {
     /// the how-to's Highland tab
     /// the how-to's tab: 0 Irish, 1 Highland, 2 klezmer
     orn_help_hl: u8,
+    /// the how-to's playback speed (1 = as played), looping, and what's playing
+    orn_help_speed: f32,
+    orn_help_loop: bool,
+    orn_play: Arc<orn_help::HelpPlay>,
     /// width of the header's right-hand cluster, last frame
     hdr_right_w: f32,
     /// the on-screen bend wheel (−1…1), and the portamento state last sent
@@ -666,6 +670,9 @@ impl App {
             orn_marks: Vec::new(),
             orn_help: false,
             orn_help_hl: 0,
+            orn_help_speed: 1.0,
+            orn_help_loop: false,
+            orn_play: Arc::new(orn_help::HelpPlay::default()),
             hdr_right_w: 600.0,
             ui_bend: 0.0,
             porta_sent: None,
@@ -7239,6 +7246,9 @@ pub(crate) fn orn_colour(name: &str, dark: bool) -> Color32 {
         "pop" | "birl" => (0xd8, 0x3f, 0x8a),
         "slide" => (0xb8, 0x9a, 0x10),
         "krekhts" => (0xd8, 0x3f, 0x5a),
+        "trill" => (0xe0, 0x9a, 0x20),
+        "bend" => (0x8a, 0x6a, 0xe0),
+        "fall-off" => (0x5a, 0xa0, 0xa0),
         "dreydl" => (0x2f, 0x9f, 0xd0),
         "glitsh" => (0x9a, 0xc8, 0x3a),
         _ => (0x80, 0x80, 0x80),

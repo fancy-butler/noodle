@@ -55,6 +55,16 @@ pub struct Mark {
 
 /// What an ornament is, read off its shape.
 fn classify(style: Style, o: &Orn, k: u8, tonic: u8) -> Option<Mark> {
+    if let Some(n) = o.name {
+        let graces: Vec<u8> = o.pre.iter().map(|x| x.0).chain(o.on.iter().filter(|x| x.1 < 0.012).map(|x| x.0)).filter(|g| *g != 0 && *g != k).collect();
+        let sign = match n {
+            "bend" => Some("⌒"),
+            "fall-off" => Some("↘"),
+            "trill" => Some("tr"),
+            _ => None,
+        };
+        return Some(Mark { name: n, graces, sign, inside: Vec::new() });
+    }
     if o.pre.is_empty() && o.on.is_empty() {
         return None;
     }
@@ -167,6 +177,9 @@ pub fn apply_marked(song: &Song, ch: u8, style: Style, tonic: u8) -> (Song, Vec<
     };
     // every change of the chanter: (time, key, owner note's end)
     let mut segs: Vec<(f64, u8, f64, u8)> = Vec::new();
+    // pitch-bend ramps (from, semitones, to, semitones) and where to put the pitch back
+    let mut bend_ramps: Vec<(f64, f32, f64, f32)> = Vec::new();
+    let mut bend_resets: Vec<f64> = Vec::new();
     for i in 0..m.len() {
         let (s, e, k, _) = m[i];
         let d = e - s;
@@ -177,12 +190,12 @@ pub fn apply_marked(song: &Song, ch: u8, style: Style, tonic: u8) -> (Song, Vec<
         let orn = match style {
             Style::Irish => irish(kind, beat, s, d, k, tonic, &sc, repeated, on_beat(s), h),
             Style::Highland => highland(kind, beat, s, d, k, tonic, repeated, on_beat(s), prev.map(|p| (p.2, p.1 - p.0)), h),
-            Style::Klezmer => klezmer(beat, d, k, &ksc, prev.map(|p| p.2), m.get(i + 1).map(|n| (n.2, n.0 - e)), on_beat(s), h),
+            Style::Klezmer => klezmer(kind, beat, d, k, &ksc, prev.map(|p| p.2), m.get(i + 1).map(|n| (n.2, n.0 - e)), on_beat(s), h),
         };
         // anticipatory graces take their time from the note before (at most half of it)
         let pre_total: f64 = orn.pre.iter().map(|g| g.1).sum();
         let pre_ok = !orn.pre.is_empty() && legato_from_prev && prev.map(|p| (p.1 - p.0) * 0.5 >= pre_total).unwrap_or(false);
-        let shown = if pre_ok || orn.pre.is_empty() { classify(style, &orn, k, tonic) } else { classify(style, &Orn { pre: Vec::new(), on: orn.on.clone() }, k, tonic) };
+        let shown = if pre_ok || orn.pre.is_empty() { classify(style, &orn, k, tonic) } else { classify(style, &Orn { pre: Vec::new(), on: orn.on.clone(), bends: orn.bends.clone(), name: orn.name }, k, tonic) };
         if let Some(mut mk) = shown {
             mk.inside = orn.on.iter().filter(|x| x.1 >= 0.012 && x.0 != 0 && x.0 != k).map(|x| (x.0, (x.1 / d.max(0.01)).min(0.95) as f32)).collect();
             marks.push((i, mk));
@@ -193,6 +206,12 @@ pub fn apply_marked(song: &Song, ch: u8, style: Style, tonic: u8) -> (Song, Vec<
                 segs.push((t, *g, e, m[i].3));
                 t += len;
             }
+        }
+        for w in orn.bends.windows(2) {
+            bend_ramps.push((s + w[0].0, w[0].1, s + w[1].0, w[1].1));
+        }
+        if !orn.bends.is_empty() {
+            bend_resets.push(e);
         }
         if orn.on.is_empty() {
             segs.push((s, k, e, m[i].3));
@@ -221,6 +240,23 @@ pub fn apply_marked(song: &Song, ch: u8, style: Style, tonic: u8) -> (Song, Vec<
     // same time: the new note first, then the old one's off (legato, the chanter never drops)
     mine.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap().then(b.1.cmp(&a.1)));
     evs.extend(mine.into_iter().map(|x| x.2));
+    // the bends as pitch-wheel moves (±2 semitones = the wheel's ends), a step every ~12 ms
+    let wheel = |semi: f32| -> (u8, u8) {
+        let v = (8192.0 + semi / 2.0 * 8191.0).round().clamp(0.0, 16383.0) as u16;
+        ((v & 0x7F) as u8, (v >> 7) as u8)
+    };
+    for (t0, a, t1, b) in bend_ramps {
+        let n = (((t1 - t0) / 0.012).ceil() as usize).clamp(1, 200);
+        for j in 0..=n {
+            let f = j as f32 / n as f32;
+            let (l, h) = wheel(a + (b - a) * f);
+            evs.push(SongEv { t: t0 + (t1 - t0) * f as f64, ch, st: 0xE0, d1: l, d2: h });
+        }
+    }
+    for t in bend_resets {
+        let (l, h) = wheel(0.0);
+        evs.push(SongEv { t: t + 0.001, ch, st: 0xE0, d1: l, d2: h });
+    }
     evs.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap());
     out.evs = evs;
     (out, marks)
@@ -271,10 +307,15 @@ struct Orn {
     pre: Vec<(u8, f64)>,
     /// from the beat: (key, offset from the note's start); the last entry is the melody note again
     on: Vec<(u8, f64)>,
+    /// pitch bends through the note: (offset from its start, semitones) — the pitch glides
+    /// from one to the next; back to 0 at the next note
+    bends: Vec<(f64, f32)>,
+    /// the ornament's name, when the style says it outright
+    name: Option<&'static str>,
 }
 
 fn none() -> Orn {
-    Orn { pre: Vec::new(), on: Vec::new() }
+    Orn { pre: Vec::new(), on: Vec::new(), bends: Vec::new(), name: None }
 }
 
 fn hash(i: u32, k: u8) -> u32 {
@@ -311,35 +352,70 @@ fn tune_scale(tonic: u8, m: &[(f64, f64, u8, u8)]) -> Vec<u8> {
         .collect()
 }
 
-/// Klezmer ornaments (dreydlekh), after the fiddle and clarinet descriptions (Svigals, the
-/// klezmer violin method books, Brandwein and Tarras transcriptions): the krekhts — a "sob", a
-/// quick flick high above the end of a held note as it falls to the next; the dreydl — a fast
-/// turn to the note above and back; the glitsh — a slide up into a note after a leap.
+/// Klezmer ornaments (dreydlekh), after Alicia Svigals (The Strad) and the klezmer fiddle
+/// teaching of the Greenfidl blog, and Brandwein's and Tarras's clarinet:
+/// - krekhts, the sob: after the note has had its full value, a flick stopped *above the pitch of
+///   the note that follows*, as the bow (or breath) tugs — it trails its note, never leads it
+/// - trill instead of vibrato: narrow (a half or whole step, as the mode has it), after the note
+///   has sounded, on long notes
+/// - bend: a long note eased down about a quarter-tone and slowly back, building tension
+/// - fall-off: the end of a note slipping down a hair before the next, lower one
+/// - glitsh: a slide up into a note mid-phrase; dreydl: a quick turn above and back
 #[allow(clippy::too_many_arguments)]
-fn klezmer(beat: f64, d: f64, k: u8, sc: &[u8], prev: Option<u8>, next: Option<(u8, f64)>, on_beat: bool, h: u32) -> Orn {
+fn klezmer(kind: Kind, beat: f64, d: f64, k: u8, sc: &[u8], prev: Option<u8>, next: Option<(u8, f64)>, on_beat: bool, h: u32) -> Orn {
     let mut o = none();
-    // a jig's crotchet counts as held; its quavers mostly run on
     let long = d >= beat * 0.6;
-    let falls = next.map(|(n, gap)| n < k && gap < 0.05).unwrap_or(true);
-    // krekhts: on a held note that falls (or ends a phrase), the last moment flicks up about a
-    // fourth (two scale steps above the next one up), short and thin — the cry before moving on
+    let very_long = d >= beat * 1.4;
+    let next_k = next.filter(|(_, gap)| *gap < 0.05).map(|x| x.0);
+    let falls = next_k.map(|n| n < k).unwrap_or(true);
+    // trill on the longest notes of a slow tune (a doina, a nigun), in place of vibrato
+    if very_long && kind == Kind::Air && h % 2 == 0 {
+        let up = above(sc, k);
+        let rate = 0.055;
+        let mut t = d * 0.22;
+        o.on.push((k, 0.0));
+        while t < d * 0.7 {
+            o.on.push((up, t));
+            o.on.push((k, t + rate * 0.5));
+            t += rate;
+        }
+        o.name = Some("trill");
+        return o;
+    }
+    // krekhts: the note at its full value, then the flick above the next note's pitch
     if long && falls && h % 5 < 3 {
-        let up = above(sc, above(sc, above(sc, k)));
-        let at = (d - 0.055).max(d * 0.78);
+        let base = next_k.unwrap_or(k);
+        let up = above(sc, above(sc, base)).max(above(sc, k));
+        let at = (d - 0.05).max(d * 0.8);
         o.on = vec![(k, 0.0), (up, at)];
+        o.name = Some("krekhts");
+        return o;
+    }
+    // bend: a held note leaned down a quarter-tone and slowly back
+    if very_long && h % 3 != 2 {
+        o.bends = vec![(d * 0.2, 0.0), (d * 0.55, -0.5), (d * 0.9, 0.0)];
+        o.name = Some("bend");
+        return o;
+    }
+    // fall-off into a lower next note
+    if long && falls && next_k.is_some() && h % 3 == 0 {
+        o.bends = vec![(d * 0.8, 0.0), (d * 0.98, -0.45)];
+        o.name = Some("fall-off");
         return o;
     }
     // glitsh: after a leap of a third or more up, slide in from a semitone under
     if let Some(p) = prev {
         if k >= p + 3 && d >= beat * 0.3 && h % 3 == 0 {
             o.pre = vec![(k - 1, 0.045)];
+            o.name = Some("glitsh");
             return o;
         }
     }
-    // dreydl: on a crotchet or longer on the beat, a quick turn to the note above and back
+    // dreydl: a quick turn to the note above and back as the note starts
     if (d >= beat * 0.3 && on_beat && h % 3 == 1) || (long && h % 2 == 0) {
         let up = above(sc, k);
         o.on = vec![(k, 0.0), (up, 0.045), (k, 0.085)];
+        o.name = Some("dreydl");
         return o;
     }
     o

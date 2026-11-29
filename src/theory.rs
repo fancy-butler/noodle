@@ -151,6 +151,13 @@ fn flat_spell(pc: u8) -> Spell {
 }
 
 impl Speller {
+    pub fn default_flats() -> Self {
+        let mut table = [Spell { letter: 0, acc: 0 }; 12];
+        for pc in 0..12 {
+            table[pc] = flat_spell(pc as u8);
+        }
+        Speller { table, in_key: 0xFFF }
+    }
     pub fn default_sharps() -> Self {
         let mut table = [Spell { letter: 0, acc: 0 }; 12];
         for pc in 0..12 {
