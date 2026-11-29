@@ -130,6 +130,15 @@ pub struct Settings {
     pub breath_curve: f32,
     pub breath_filter: f32,
     pub wind_setup_done: bool,
+    /// wind controller: the bite's CC (vibrato), its depth, the cut and roll buttons' CCs (0 = none)
+    #[serde(default)]
+    pub wind_bite_cc: u8,
+    #[serde(default = "default_bite_depth")]
+    pub wind_bite_depth: f32,
+    #[serde(default)]
+    pub wind_cut_cc: u8,
+    #[serde(default)]
+    pub wind_roll_cc: u8,
     pub written: u8, // staff transposition preset
     pub theme: u8,   // 0 dark, 1 light, 2 follow system
     pub midi_off: Vec<String>,
@@ -314,6 +323,10 @@ impl Default for Settings {
             wind: 0,
             breath_src: 0,
             breath_curve: 0.5,
+            wind_bite_cc: 0,
+            wind_bite_depth: 0.6,
+            wind_cut_cc: 0,
+            wind_roll_cc: 0,
             breath_filter: 0.3,
             wind_setup_done: false,
             written: 0,
@@ -471,6 +484,10 @@ impl Settings {
         p.scale_snap.store(self.scale_snap, Relaxed);
         p.breath_src.store(self.breath_src, Relaxed);
         p.breath_curve.set(self.breath_curve);
+        p.wind_bite_cc.store(self.wind_bite_cc, Relaxed);
+        p.wind_bite_depth.set(self.wind_bite_depth);
+        p.wind_cut_cc.store(self.wind_cut_cc, Relaxed);
+        p.wind_roll_cc.store(self.wind_roll_cc, Relaxed);
         p.breath_filter.set(self.breath_filter);
     }
 
@@ -507,6 +524,14 @@ impl Settings {
         self.scale_snap = p.scale_snap.load(Relaxed);
         self.breath_src = p.breath_src.load(Relaxed);
         self.breath_curve = p.breath_curve.get();
+        self.wind_bite_cc = p.wind_bite_cc.load(Relaxed);
+        self.wind_bite_depth = p.wind_bite_depth.get();
+        self.wind_cut_cc = p.wind_cut_cc.load(Relaxed);
+        self.wind_roll_cc = p.wind_roll_cc.load(Relaxed);
         self.breath_filter = p.breath_filter.get();
     }
+}
+
+fn default_bite_depth() -> f32 {
+    0.6
 }

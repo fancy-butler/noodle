@@ -218,8 +218,124 @@ impl App {
     }
 
     fn controllers_setup(&mut self, ui: &mut egui::Ui) {
+        let p = self.p.clone();
+        let now = now_s(&self.t0);
         ui.heading("Wind controller");
-        ui.label(RichText::new("Aerophone, EWI and other breath controllers: Noodle reads breath and shapes the sound with it. Blow and watch the meter.").color(text_dim()));
-        self.wind_card(ui);
+        ui.horizontal_wrapped(|ui| {
+            if self.wind_name.is_empty() {
+                ui.label(RichText::new("No Aerophone or EWI found by name.").color(text_dim()));
+            } else {
+                ui.label(RichText::new(format!("● {}", self.wind_name)).color(GOOD).strong());
+            }
+            let wn = ["Auto-detect", "Off", "On"];
+            egui::ComboBox::from_id_salt("wind_setup").selected_text(format!("Wind mode: {}", wn[self.s.wind.min(2) as usize])).width(170.0).show_ui(ui, |ui| {
+                for (i, n) in wn.iter().enumerate() {
+                    ui.selectable_value(&mut self.s.wind, i as u8, *n);
+                }
+            });
+            if !self.wind_active {
+                ui.label(RichText::new("Off: breath is ignored. Turn it On if your controller has another name.").size(11.5).color(text_dim()));
+            }
+        });
+        ui.add_space(8.0);
+        ui.horizontal_top(|ui| {
+            // live meters: air, bite, bend
+            let meter = |ui: &mut egui::Ui, name: &str, v: f32, col: Color32, centred: bool| {
+                ui.vertical(|ui| {
+                    let (r, _) = ui.allocate_exact_size(Vec2::new(44.0, 170.0), Sense::hover());
+                    let pnt = ui.painter();
+                    pnt.rect_filled(r, 8.0, gray(35));
+                    if centred {
+                        let mid = r.center().y;
+                        let y = mid - v.clamp(-1.0, 1.0) * r.height() / 2.0;
+                        pnt.rect_filled(Rect::from_min_max(Pos2::new(r.left(), y.min(mid)), Pos2::new(r.right(), y.max(mid))), 4.0, col);
+                        pnt.line_segment([Pos2::new(r.left(), mid), Pos2::new(r.right(), mid)], Stroke::new(1.0_f32, fg()));
+                    } else {
+                        let b = v.clamp(0.0, 1.0);
+                        pnt.rect_filled(Rect::from_min_max(Pos2::new(r.left(), r.bottom() - b * r.height()), r.max), 8.0, col);
+                    }
+                    ui.label(RichText::new(name).size(12.0).color(text_dim()));
+                });
+            };
+            meter(ui, "Air", if self.wind_active { p.breath_val.get() } else { 0.0 }, ARP.lerp_to_gamma(LIVE, p.breath_val.get()), false);
+            meter(ui, "Bite", p.wind_bite_val.get(), GOOD, false);
+            meter(ui, "Bend", self.bend as f32 / 8192.0, YOURS, true);
+            ui.add_space(16.0);
+            ui.vertical(|ui| {
+                ui.label(RichText::new("Teach Noodle your controls: press Learn, then use the control.").color(text_dim()));
+                let locked = p.breath_locked.load(Relaxed);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Breath").strong());
+                    let t = match (p.breath_src.load(Relaxed), locked) {
+                        (0, 0) => "blow, and Noodle locks on to what your controller sends".to_string(),
+                        (0, 200) | (200, _) => "aftertouch".to_string(),
+                        (0, c) => format!("CC {c} (found by blowing)"),
+                        (c, _) => format!("CC {c}"),
+                    };
+                    ui.label(t);
+                });
+                let roles: [(u8, &str, u8, &str); 3] = [
+                    (1, "Bite → vibrato", p.wind_bite_cc.load(Relaxed), "Bite the mouthpiece"),
+                    (2, "Button → cut on the next note", p.wind_cut_cc.load(Relaxed), "Press the button (S1, a thumb key…)"),
+                    (3, "Button → roll on the next note", p.wind_roll_cc.load(Relaxed), "Press the other button"),
+                ];
+                for (id, name, cc, how) in roles {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(name).strong());
+                        let learning = matches!(self.wind_learn, Some((r, _)) if r == id);
+                        if learning {
+                            ui.label(RichText::new(format!("{how}…")).color(YOURS));
+                            if ui.button("Cancel").clicked() {
+                                self.wind_learn = None;
+                            }
+                        } else {
+                            ui.label(if cc == 0 { RichText::new("not set").color(text_dim()) } else { RichText::new(format!("CC {cc}")) });
+                            if ui.button("Learn").clicked() {
+                                self.wind_learn = Some((id, now));
+                            }
+                            if cc != 0 && ui.small_button("✕").on_hover_text("Forget it").clicked() {
+                                match id {
+                                    1 => p.wind_bite_cc.store(0, Relaxed),
+                                    2 => p.wind_cut_cc.store(0, Relaxed),
+                                    _ => p.wind_roll_cc.store(0, Relaxed),
+                                }
+                            }
+                        }
+                    });
+                }
+                match p.wind_armed.load(Relaxed) {
+                    1 => ui.label(RichText::new("Cut ready: it goes on your next note").color(LIVE)),
+                    2 => ui.label(RichText::new("Roll ready: it goes on your next note").color(LIVE)),
+                    _ => ui.label(""),
+                };
+                ui.horizontal(|ui| {
+                    let mut c = p.breath_curve.get();
+                    if knob(ui, "Response", &mut c, 0.5, ARP, |v| if v < 0.4 { "soft".into() } else if v > 0.6 { "hard".into() } else { "linear".into() }) {
+                        p.breath_curve.set(c);
+                    }
+                    let mut f = p.breath_filter.get();
+                    if knob(ui, "Air→Tone", &mut f, 0.3, LIVE, pct) {
+                        p.breath_filter.set(f);
+                    }
+                    let mut d = p.wind_bite_depth.get();
+                    if knob(ui, "Vibrato", &mut d, 0.6, GOOD, pct) {
+                        p.wind_bite_depth.set(d);
+                    }
+                });
+                ui.label(RichText::new("Air→Tone: soft breath sounds darker, harder opens it up. Response: how quickly the sound swells with breath.").size(11.0).color(text_dim()));
+            });
+        });
+        ui.add_space(10.0);
+        ui.label(RichText::new("Works already").strong());
+        for t in [
+            "Slurs and tonguing: on recorded winds (whistles, chanter, flute…), a new note while one's held slurs into it; a new breath starts a fresh tongued attack.",
+            "Fingering: the fingering pane shows the whistle or pipe fingering for whatever note you play, so you can finger sax and learn whistle.",
+            "Scenes: a Program Change from the controller switches Noodle's sound.",
+            "Bagpipes: breath works the bag — drones keep going through a breath and run dry after a few seconds.",
+        ] {
+            ui.label(RichText::new(format!("• {t}")).size(12.0));
+        }
+        ui.add_space(6.0);
+        ui.label(RichText::new("Aerophone (AE-30 / Pro, AE-20): set the MIDI CONTROL switch on, and 'MIDI Ctrl Sound' Off so only Noodle sounds. USB is steadier than Bluetooth on Windows.").size(11.5).color(text_dim()));
     }
 }

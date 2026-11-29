@@ -275,6 +275,8 @@ pub struct App {
     bend: i16,
     pad_hit: [f64; 8],
     wind_active: bool,
+    /// wind controller learn: which control we're waiting for (1 bite, 2 cut, 3 roll) and since when
+    wind_learn: Option<(u8, f64)>,
     wind_name: String,
     scale_filter: String,
     style_done: bool,
@@ -708,6 +710,7 @@ impl App {
             bend: 0,
             pad_hit: [-10.0; 8],
             wind_active: false,
+            wind_learn: None,
             wind_name: String::new(),
             scale_filter: String::new(),
             style_done: false,
@@ -1512,6 +1515,25 @@ impl App {
                 UiEvt::Cc { cc, val } => {
                     self.cc_vals[cc as usize] = val;
                     self.cc_seen[cc as usize] = now;
+                    // learning a wind controller's bite or button: the first other control that moves
+                    if let Some((role, t0)) = self.wind_learn {
+                        let breath = self.p.breath_locked.load(Relaxed);
+                        if now - t0 > 0.3 && !matches!(cc, 0 | 2 | 7 | 11 | 32 | 64 | 120..=127) && cc != breath && val > 8 {
+                            let p = &self.p;
+                            // one job per control
+                            for a in [&p.wind_bite_cc, &p.wind_cut_cc, &p.wind_roll_cc] {
+                                if a.load(Relaxed) == cc {
+                                    a.store(0, Relaxed);
+                                }
+                            }
+                            match role {
+                                1 => p.wind_bite_cc.store(cc, Relaxed),
+                                2 => p.wind_cut_cc.store(cc, Relaxed),
+                                _ => p.wind_roll_cc.store(cc, Relaxed),
+                            }
+                            self.wind_learn = None;
+                        }
+                    }
                 }
                 UiEvt::Bend(v) => self.bend = v,
                 UiEvt::OutOfRange(k) => self.wrong[k as usize] = now,

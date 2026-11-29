@@ -200,6 +200,15 @@ pub struct Params {
     pub cc_map: [AtomicU8; 128],
     // wind controllers (EWI, Aerophone…): breath → expression
     pub wind_on: AtomicBool,
+    /// wind controller extras (0 = not assigned): the bite's CC → vibrato, two buttons' CCs →
+    /// a cut / a roll on the next note
+    pub wind_bite_cc: AtomicU8,
+    pub wind_bite_depth: AF32,
+    pub wind_cut_cc: AtomicU8,
+    pub wind_roll_cc: AtomicU8,
+    /// engine → UI: the bite (0–1) and which ornament is armed (0 none, 1 cut, 2 roll)
+    pub wind_bite_val: AF32,
+    pub wind_armed: AtomicU8,
     pub breath_src: AtomicU8, // 0 auto, 2/7/11 = that CC, 200 = aftertouch
     pub breath_curve: AF32,   // 0 soft … 0.5 linear … 1 hard
     pub breath_filter: AF32,  // how much breath opens the filter
@@ -321,6 +330,12 @@ impl Params {
             beat: AF64::new(0.0),
             cc_map: std::array::from_fn(|_| AtomicU8::new(0)),
             wind_on: AtomicBool::new(false),
+            wind_bite_cc: AtomicU8::new(0),
+            wind_bite_depth: AF32::new(0.6),
+            wind_cut_cc: AtomicU8::new(0),
+            wind_roll_cc: AtomicU8::new(0),
+            wind_bite_val: AF32::new(0.0),
+            wind_armed: AtomicU8::new(0),
             breath_src: AtomicU8::new(0),
             breath_curve: AF32::new(0.5),
             breath_filter: AF32::new(0.0),
@@ -654,6 +669,10 @@ pub struct Engine {
     wait_done_t: f64,
     enc_last: [u8; 128],
     breath_lock: u8,
+    /// ornaments from a wind controller's buttons: notes to play/stop a moment from now
+    /// (sample time, key the player is holding, note on (vel) / off (0), the key it sounds)
+    orn_pend: Vec<(u64, u8, u8, u8)>,
+    clock: u64,
     wind_was: bool,
     /// bagpipes on a wind controller: breath (0–1), the chanter's gate, the bag's fill
     pipe_breath: f32,
@@ -799,6 +818,8 @@ impl Engine {
             wait_done_t: -1.0,
             enc_last: [64; 128],
             breath_lock: 0,
+            orn_pend: Vec::new(),
+            clock: 0,
             wind_was: false,
             pipe_breath: 1.0,
             pipe_gate: 1.0,
@@ -1224,6 +1245,57 @@ impl Engine {
             self.lp_record(9, if on { 0x90 } else { 0x80 }, m[1], m[2]);
             return;
         }
+        if self.p.wind_on.load(Relaxed) && st == 0xB0 {
+            let c = m[1] & 0x7F;
+            let bite = self.p.wind_bite_cc.load(Relaxed);
+            if bite != 0 && c == bite {
+                // bite → vibrato: the mod wheel, scaled by depth
+                let v = m[2] as f32 / 127.0;
+                self.p.wind_bite_val.set(v);
+                let _ = self.tx.try_send(UiEvt::Cc { cc: c, val: m[2] });
+                let d = (v * self.p.wind_bite_depth.get().clamp(0.0, 1.0) * 127.0) as i32;
+                for ch in [MAIN_CH, LAYER_CH] {
+                    self.msg(ch, 0xB0, 1, d);
+                }
+                return;
+            }
+            for (cc, o) in [(self.p.wind_cut_cc.load(Relaxed), 1u8), (self.p.wind_roll_cc.load(Relaxed), 2)] {
+                if cc != 0 && c == cc {
+                    let _ = self.tx.try_send(UiEvt::Cc { cc: c, val: m[2] });
+                    if m[2] >= 64 {
+                        self.p.wind_armed.store(o, Relaxed);
+                    }
+                    return;
+                }
+            }
+        }
+        if self.p.wind_on.load(Relaxed) && st == 0x90 && m[2] > 0 {
+            let armed = self.p.wind_armed.swap(0, Relaxed);
+            if armed != 0 {
+                self.wind_ornament(m[1] & 0x7F, m[2], armed);
+                return;
+            }
+        }
+        if !self.orn_pend.is_empty() && (st == 0x80 || st == 0x90 && m[2] == 0) {
+            // let go during an ornament: it stops with the note
+            let k = m[1] & 0x7F;
+            let mut sounding: Vec<u8> = Vec::new();
+            self.orn_pend.retain(|e| {
+                if e.1 == k {
+                    if e.2 == 0 {
+                        sounding.push(e.3);
+                    }
+                    false
+                } else {
+                    true
+                }
+            });
+            for g in sounding {
+                if g != k {
+                    self.live_off(g);
+                }
+            }
+        }
         if self.p.wind_on.load(Relaxed) {
             let id = match st {
                 0xB0 if matches!(m[1], 2 | 7 | 11) => m[1],
@@ -1334,6 +1406,40 @@ impl Engine {
                 let _ = self.tx.try_send(UiEvt::Program { bank, prog: m[1] as i32 });
             }
             _ => {}
+        }
+    }
+
+    /// A cut (a flick above, then the note) or a roll (cut, note, tap below, note) on `k`,
+    /// asked for with a button on the wind controller. Grace notes a whole tone away.
+    fn wind_ornament(&mut self, k: u8, vel: u8, kind: u8) {
+        let sr = self.sr as f64;
+        let ms = move |t: f64| (t * sr / 1000.0) as u64;
+        let now = self.clock;
+        let up = (k + 2).min(127);
+        let down = k.saturating_sub(2);
+        self.live_on(up, vel);
+        let mut seq: Vec<(u64, u8, u8)> = vec![(ms(28.0), 0, up), (ms(28.0), vel, k)];
+        if kind == 2 {
+            seq.extend([(ms(150.0), 0, k), (ms(150.0), vel, down), (ms(178.0), 0, down), (ms(178.0), vel, k)]);
+        }
+        for (t, v, key) in seq {
+            self.orn_pend.push((now + t, k, v, key));
+        }
+    }
+
+    fn orn_tick(&mut self) {
+        if self.orn_pend.is_empty() {
+            return;
+        }
+        let now = self.clock;
+        let due: Vec<(u64, u8, u8, u8)> = self.orn_pend.iter().filter(|e| e.0 <= now).copied().collect();
+        self.orn_pend.retain(|e| e.0 > now);
+        for (_, _, v, key) in due {
+            if v == 0 {
+                self.live_off(key);
+            } else {
+                self.live_on(key, v);
+            }
         }
     }
 
@@ -2616,6 +2722,8 @@ impl Engine {
             return;
         }
         self.apply_params();
+        self.orn_tick();
+        self.clock += n as u64;
         self.pipe_bag(n);
         let wind = self.p.wind_on.load(Relaxed);
         if wind != self.wind_was {
