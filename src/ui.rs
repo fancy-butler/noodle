@@ -30,6 +30,8 @@ mod arr_ui;
 mod pages;
 #[path = "synth_ui.rs"]
 mod synth_ui;
+#[path = "xy_ui.rs"]
+mod xy_ui;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -276,6 +278,7 @@ pub struct App {
     song_wait: bool,
     // misc
     taps: Vec<f64>,
+    xy: xy_ui::XyState,
     music_font: bool,
     show_help: bool,
     // controller
@@ -478,6 +481,7 @@ fn rack_plate(title: &str) -> (Color32, Color32) {
         "DRUMS" => (Color32::from_rgb(0x2a, 0x2a, 0x2d), Color32::from_rgb(0xec, 0xe6, 0xd6)),
         "ARPEGGIATOR" => (Color32::from_rgb(0x2b, 0x3a, 0x33), Color32::from_rgb(0xd8, 0xe8, 0xdd)),
         "LOOPER" => (Color32::from_rgb(0x35, 0x2b, 0x4a), Color32::from_rgb(0xe4, 0xdc, 0xf2)),
+        "XY PAD" => (Color32::from_rgb(0x1a, 0x1c, 0x2e), Color32::from_rgb(0xd8, 0xe6, 0xff)),
         _ => (Color32::from_rgb(0x2a, 0x2d, 0x31), Color32::from_gray(215)),
     }
 }
@@ -489,6 +493,7 @@ fn rack_colour(title: &str) -> Color32 {
         "DRUMS" => Color32::from_rgb(0xff, 0x4d, 0x5e),
         "ARPEGGIATOR" => ARP,
         "LOOPER" => LOOPC,
+        "XY PAD" => Color32::from_rgb(0xff, 0x3e, 0xa5),
         _ => YOURS,
     }
 }
@@ -933,6 +938,7 @@ impl App {
             song_user: 0,
             song_wait: false,
             taps: vec![],
+            xy: Default::default(),
             music_font,
             show_help: false,
             ml3_active: false,
@@ -2551,6 +2557,7 @@ impl App {
             ui.checkbox(&mut self.s.show_loop, "Looper");
             ui.checkbox(&mut self.s.show_drums, "Drums");
             ui.checkbox(&mut self.s.show_arp, "Arpeggiator");
+            ui.checkbox(&mut self.s.show_xy, "XY pad");
             if ui.checkbox(&mut self.s.show_drone, "Drone · bagpipes · shruti · harmonium").changed() && !self.s.show_drone {
                 // nothing keeps sounding from a hidden panel
                 self.s.drone_mode = 0;
@@ -2693,6 +2700,7 @@ impl App {
             1 => self.wind_card(ui),
             2 => self.loop_card(ui),
             3 => self.drum_card(ui),
+            6 => self.xy_card(ui),
             _ => self.arp_card(ui),
         }
     }
@@ -2782,7 +2790,8 @@ impl App {
         }
         // trad up front: drums and the arpeggiator live on the Synth view, drones on the Keyboard one
         let synth = self.s.play_view == 5;
-        for (on, id) in [(self.s.show_loop, 2u8), (self.s.show_drums && synth, 3), (self.s.show_arp && synth, 4), (self.s.show_drone && !synth, 5)] {
+        // on the Synth view the XY pad pairs with the effects, drums with the arpeggiator
+        for (on, id) in [(self.s.show_xy && synth, 6u8), (self.s.show_drums && synth, 3), (self.s.show_arp && synth, 4), (self.s.show_loop, 2), (self.s.show_drone && !synth, 5)] {
             if on {
                 ids.push(id);
             }
