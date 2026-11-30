@@ -3778,7 +3778,7 @@ impl App {
 
     fn set_drum_kit_chip(&mut self, k: Option<usize>) {
         self.s.drum_chip = k;
-        let inst = k.map(|k| Arc::new(crate::native::InstDef::ChipDrums(k)));
+        let inst = k.map(|k| Arc::new(if k >= 100 { crate::native::InstDef::TrDrums(k - 100) } else { crate::native::InstDef::ChipDrums(k) }));
         let _ = self.tx.send(Cmd::DrumInst(inst));
     }
 
@@ -3792,6 +3792,17 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 if big_toggle(ui, playing, if playing { "■ STOP" } else { "▶ PLAY" }, GOOD, Vec2::new(78.0, 26.0)).on_hover_text("Space").clicked() {
                     p.drums_on.store(!playing, Relaxed);
+                }
+                let rec = p.drum_rec.load(Relaxed);
+                let rec_col = if rec && playing { BAD.gamma_multiply(0.55 + 0.45 * pulse) } else { BAD };
+                if big_toggle(ui, rec, "● REC", rec_col, Vec2::new(64.0, 26.0))
+                    .on_hover_text("Record from your pads: while the pattern plays, each pad hit lands on the nearest step. Hit hard to accent it.")
+                    .clicked()
+                {
+                    p.drum_rec.store(!rec, Relaxed);
+                    if !rec && !playing {
+                        p.drums_on.store(true, Relaxed);
+                    }
                 }
                 let mut pick = None;
                 egui::ComboBox::from_id_salt("pattern").selected_text(format!("{} · {}", (b'A' + sel as u8) as char, self.s.drum_slot_names.get(sel).cloned().unwrap_or_default())).width(150.0).show_ui(ui, |ui| {
@@ -3808,12 +3819,14 @@ impl App {
                         p.drum_bank[sel][r].store(rows[r], Relaxed);
                     }
                     p.drum_bank_len[sel].store(len, Relaxed);
+                    p.drum_accent[sel].store(0, Relaxed);
                     if let Some(name) = self.s.drum_slot_names.get_mut(sel) {
                         *name = n.to_string();
                     }
                 }
                 let kit = p.drum_kit.load(Relaxed);
                 let kname = match self.s.drum_chip {
+                    Some(k) if k >= 100 => format!("{}", crate::tr::MODELS[(k - 100).min(crate::tr::MODELS.len() - 1)]),
                     Some(k) => format!("👾 {}", crate::chip::DRUM_KITS[k.min(crate::chip::DRUM_KITS.len() - 1)]),
                     None => KITS.iter().find(|k| k.1 == kit).map(|k| k.0).unwrap_or("Kit").to_string(),
                 };
@@ -3823,6 +3836,13 @@ impl App {
                         if ui.selectable_label(self.s.drum_chip.is_none() && kit == *prog, *n).clicked() {
                             p.drum_kit.store(*prog, Relaxed);
                             chip_pick = Some(None);
+                        }
+                    }
+                    ui.separator();
+                    ui.label(RichText::new("Synth drum machines (tune & decay each drum)").size(11.0).color(text_dim()));
+                    for (i, n) in crate::tr::MODELS.iter().enumerate() {
+                        if ui.selectable_label(self.s.drum_chip == Some(100 + i), n.to_string()).clicked() {
+                            chip_pick = Some(Some(100 + i));
                         }
                     }
                     ui.separator();
@@ -3925,11 +3945,14 @@ impl App {
                 let chh = 17.0 * k;
                 let led_h = 12.0 * k;
                 let num_h = 13.0 * k;
-                let size = Vec2::new(lw + cw * 16.0, led_h + chh * DRUM_ROWS as f32 + num_h);
+                // the pattern's rows plus an accent row under them
+                let nrows = DRUM_ROWS + 1;
+                let size = Vec2::new(lw + cw * 16.0, led_h + chh * nrows as f32 + num_h + 3.0);
                 let (full, resp) = ui.allocate_exact_size(size, Sense::click());
                 let painter = ui.painter_at(full.expand(2.0));
                 // the pads' area (clicks are worked out from it)
-                let rect = Rect::from_min_size(full.min + Vec2::new(0.0, led_h), Vec2::new(size.x, chh * DRUM_ROWS as f32));
+                let rect = Rect::from_min_size(full.min + Vec2::new(0.0, led_h), Vec2::new(size.x, chh * nrows as f32 + 3.0));
+                let accents = p.drum_accent[sel].load(Relaxed);
                 let step = if playing && cur == sel { p.drum_step.load(Relaxed) } else { 255 };
                 let len = p.drum_bank_len[sel].load(Relaxed) as usize;
                 let mute = p.drum_mute.load(Relaxed);
@@ -3947,7 +3970,30 @@ impl App {
                     }
                     painter.circle_filled(c, 2.6 * k, if s >= len { gray(30) } else if lit { on_col } else { Color32::from_rgb(0x4a, 0x16, 0x12) });
                 }
-                for r in 0..DRUM_ROWS {
+                for r in 0..nrows {
+                    if r == DRUM_ROWS {
+                        // accents: steps hit harder (the whole kit), drawn as red keys
+                        let y = rect.top() + r as f32 * chh + 3.0;
+                        painter.line_segment([Pos2::new(rect.left(), y - 2.0), Pos2::new(rect.right(), y - 2.0)], Stroke::new(1.0_f32, ink.gamma_multiply(0.25)));
+                        painter.text(Pos2::new(rect.left(), y + chh / 2.0), Align2::LEFT_CENTER, "ACCENT", FontId::monospace(10.5 * k.powf(0.8)), Color32::from_rgb(0xff, 0x6a, 0x55));
+                        for s in 0..16 {
+                            let x = rect.left() + lw + s as f32 * cw;
+                            let cell = Rect::from_min_size(Pos2::new(x + 1.5, y + 1.5), Vec2::new(cw - 3.0, chh - 3.0));
+                            if s >= len {
+                                painter.rect_filled(cell, 3.0, gray(22));
+                                continue;
+                            }
+                            let red = Color32::from_rgb(0xe2, 0x2a, 0x1e);
+                            if accents & (1 << s) != 0 {
+                                painter.rect_filled(cell, 3.0, if s as u8 == step { red.lerp_to_gamma(Color32::WHITE, 0.5) } else { red });
+                                painter.text(cell.center(), Align2::CENTER_CENTER, ">", FontId::monospace(10.0 * k.powf(0.8)), Color32::WHITE);
+                            } else {
+                                painter.rect_filled(cell, 3.0, Color32::from_rgb(0x1c, 0x1c, 0x1e));
+                                painter.rect_stroke(cell, 3.0, Stroke::new(1.0_f32, red.gamma_multiply(0.35)), StrokeKind::Inside);
+                            }
+                        }
+                        continue;
+                    }
                     let y = rect.top() + r as f32 * chh;
                     let muted = mute & (1 << r) != 0;
                     painter.text(Pos2::new(rect.left(), y + chh / 2.0), Align2::LEFT_CENTER, DRUM_NAMES[r].to_uppercase(), FontId::monospace(10.5 * k.powf(0.8)), if muted { BAD } else { ink.gamma_multiply(0.85) });
@@ -3989,7 +4035,12 @@ impl App {
                 if resp.clicked() {
                     if let Some(pos) = resp.interact_pointer_pos() {
                         let r = ((pos.y - rect.top()) / chh).floor();
-                        if pos.x < rect.left() + lw {
+                        if r as usize == DRUM_ROWS || (pos.y - rect.top()) > chh * DRUM_ROWS as f32 {
+                            let s = ((pos.x - rect.left() - lw) / cw).floor();
+                            if (0.0..16.0).contains(&s) {
+                                p.drum_accent[sel].fetch_xor(1 << s as u16, Relaxed);
+                            }
+                        } else if pos.x < rect.left() + lw {
                             if r >= 0.0 && (r as usize) < DRUM_ROWS {
                                 p.drum_mute.store(mute ^ (1 << r as u8), Relaxed);
                             }
@@ -4003,7 +4054,7 @@ impl App {
                         }
                     }
                 }
-                resp.on_hover_text("Click a step to toggle it · click a row name to mute that row");
+                resp.on_hover_text("Click a step to toggle it · click a row name to mute that row · ACCENT steps hit harder");
                 ui.vertical(|ui| {
                     let mut sw = p.swing.get();
                     if knob(ui, "Swing", &mut sw, 0.0, GOOD, pct) {
@@ -4015,6 +4066,33 @@ impl App {
                     }
                 });
             });
+            // the synth drum machines: tune and decay for each drum, like the knobs above each
+            // instrument on the real boxes
+            if self.s.drum_chip.is_some_and(|k| k >= 100) {
+                const SHORT: [&str; DRUM_ROWS] = ["Kick", "Snare", "Clap", "Hat", "Open hat", "Lo tom", "Hi tom", "Crash"];
+                let col = Color32::from_rgb(0xf0, 0x8c, 0x22);
+                for (name, which) in [("TUNE", 0), ("DECAY", 1)] {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        ui.add_sized(Vec2::new(62.0 * knob_k().powf(0.8), 40.0), egui::Label::new(RichText::new(name).monospace().size(10.5 * knob_k().powf(0.8)).color(text_dim())));
+                        for r in 0..DRUM_ROWS {
+                            let a = if which == 0 { &crate::tr::TUNE[r] } else { &crate::tr::DECAY[r] };
+                            let mut v = crate::tr::get(a);
+                            let ch = if which == 0 {
+                                knob(ui, SHORT[r], &mut v, 0.5, col, |v| {
+                                    let st = ((v - 0.5) * 24.0).round();
+                                    if st == 0.0 { "as built".into() } else { format!("{st:+} semitones") }
+                                })
+                            } else {
+                                knob(ui, SHORT[r], &mut v, 0.5, Color32::from_rgb(0xf2, 0xca, 0x48), |v| format!("×{:.2} length", crate::tr::decay_mul(v)))
+                            };
+                            if ch {
+                                crate::tr::set(a, v);
+                            }
+                        }
+                    });
+                }
+            }
         });
     }
 

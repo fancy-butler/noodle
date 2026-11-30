@@ -157,6 +157,10 @@ pub struct Params {
     /// 8 pattern slots (A–H): rows and length
     pub drum_bank: [[AtomicU16; DRUM_ROWS]; DRUM_SLOTS],
     pub drum_bank_len: [AtomicU8; DRUM_SLOTS],
+    /// accented steps per slot (hit harder)
+    pub drum_accent: [AtomicU16; DRUM_SLOTS],
+    /// pads write into the pattern while it plays
+    pub drum_rec: AtomicBool,
     /// slot playing now (engine writes while playing; UI sets it when stopped)
     pub drum_cur: AtomicU8,
     /// slot to switch to at the next bar (255 = none)
@@ -300,6 +304,8 @@ impl Params {
             drums_on: AtomicBool::new(false),
             drum_bank: Default::default(),
             drum_bank_len: std::array::from_fn(|_| AtomicU8::new(16)),
+            drum_accent: Default::default(),
+            drum_rec: AtomicBool::new(false),
             drum_cur: AtomicU8::new(0),
             drum_queue: AtomicU8::new(255),
             drum_fill: AtomicBool::new(false),
@@ -651,6 +657,9 @@ pub struct Engine {
     drum_k: u64,
     drum_bar_k: u64,
     drum_slot: usize,
+    /// the beat the current audio block starts on (pad recording quantizes against it)
+    drum_now: f64,
+    rec_skip: [Option<u64>; DRUM_ROWS],
     fill_active: bool,
     crash_next: bool,
     chain_i: usize,
@@ -802,6 +811,8 @@ impl Engine {
             drum_k: 0,
             drum_bar_k: 0,
             drum_slot: 0,
+            drum_now: 0.0,
+            rec_skip: [None; DRUM_ROWS],
             fill_active: false,
             crash_next: false,
             chain_i: 0,
@@ -1260,6 +1271,9 @@ impl Engine {
             let _ = self.tx.try_send(UiEvt::Pad { note: m[1], vel: if on { m[2] } else { 0 } });
             if on {
                 self.msg(DRUM_CH, 0x90, m[1] as i32, m[2] as i32);
+                if let Some(row) = crate::tr::row_of(m[1]) {
+                    self.drum_rec_hit(row, m[2]);
+                }
             } else {
                 self.msg(DRUM_CH, 0x80, m[1] as i32, 0);
             }
@@ -1931,6 +1945,7 @@ impl Engine {
                 if val > 0 {
                     self.msg(DRUM_CH, 0x90, DRUM_NOTES[row] as i32, val as i32);
                     self.lp_record(9, 0x90, DRUM_NOTES[row], val);
+                    self.drum_rec_hit(row, val);
                 }
                 let _ = self.tx.try_send(UiEvt::Pad { note: 36 + row as u8, vel: val });
             }
@@ -2224,7 +2239,28 @@ impl Engine {
         r
     }
 
+    /// A pad hit while recording: write it into the pattern at the nearest step. A hard hit
+    /// (velocity 110+) also accents that step.
+    fn drum_rec_hit(&mut self, row: usize, vel: u8) {
+        if !self.p.drum_rec.load(Relaxed) || !self.drums_were_on || row >= DRUM_ROWS {
+            return;
+        }
+        let len = (self.p.drum_bank_len[self.drum_slot].load(Relaxed) as i64).clamp(1, 16);
+        let near = ((self.drum_now - self.drum_origin) / 0.25).round() as i64;
+        let step = (near - self.drum_bar_k as i64).rem_euclid(len) as usize;
+        let slot = self.drum_slot;
+        self.p.drum_bank[slot][row].fetch_or(1 << step, Relaxed);
+        if vel >= 110 {
+            self.p.drum_accent[slot].fetch_or(1 << step, Relaxed);
+        }
+        if near >= self.drum_k as i64 {
+            // rounded forward onto a step not played yet: don't play it twice
+            self.rec_skip[row] = Some(near as u64);
+        }
+    }
+
     fn tick_drums(&mut self, b0: f64, b1: f64) {
+        self.drum_now = b0;
         let on = self.p.drums_on.load(Relaxed);
         if on && !self.drums_were_on {
             self.drum_origin = b0;
@@ -2270,9 +2306,17 @@ impl Engine {
                 self.crash_next = false;
             }
             let mute = self.p.drum_mute.load(Relaxed);
+            let accents = self.p.drum_accent[self.drum_slot].load(Relaxed);
+            let acc = bit(accents, step);
             for row in 0..DRUM_ROWS {
+                // a step a pad has just recorded was already heard when it was hit
+                if self.rec_skip[row] == Some(k) {
+                    self.rec_skip[row] = None;
+                    continue;
+                }
                 if mute & (1 << row) == 0 && bit(rows[row], step) {
-                    self.msg(DRUM_CH, 0x90, DRUM_NOTES[row] as i32, DRUM_VEL[row]);
+                    let v = if acc { 127 } else if accents != 0 { DRUM_VEL[row] * 85 / 100 } else { DRUM_VEL[row] };
+                    self.msg(DRUM_CH, 0x90, DRUM_NOTES[row] as i32, v);
                 }
             }
             self.drum_k += 1;

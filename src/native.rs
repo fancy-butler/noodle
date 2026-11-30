@@ -9,6 +9,8 @@ pub enum InstDef {
     Sampler(Arc<crate::sampler::Instrument>),
     Chip(crate::chip::Patch),
     ChipDrums(usize),
+    /// a synthesized drum machine (0 = 808-style, 1 = 909-style)
+    TrDrums(usize),
     Analog(crate::analog::Patch),
     Reed(crate::reed::Register, &'static [crate::reed::Rank], crate::reed::Tuning, Option<Arc<crate::sampler::Instrument>>),
     /// a DX7-style patch, and its level (Noodle's own patches are evened out)
@@ -19,6 +21,7 @@ pub enum Native {
     Sampler(crate::sampler::Player),
     Chip(Box<crate::chip::Player>),
     Drums(crate::chip::DrumPlayer),
+    Tr(Box<crate::tr::Player>),
     Analog(Box<crate::analog::Player>),
     Reed(Box<crate::reed::Accordion>),
     Fm(Box<crate::fm::Player>),
@@ -30,6 +33,7 @@ impl Native {
             InstDef::Sampler(i) => Native::Sampler(crate::sampler::Player::new(i.clone(), sr)),
             InstDef::Chip(p) => Native::Chip(Box::new(crate::chip::Player::new(*p, sr))),
             InstDef::ChipDrums(k) => Native::Drums(crate::chip::DrumPlayer::new(*k, sr)),
+            InstDef::TrDrums(k) => Native::Tr(Box::new(crate::tr::Player::new(*k, sr))),
             InstDef::Analog(p) => Native::Analog(Box::new(crate::analog::Player::new(*p, sr))),
             InstDef::Fm(p, g) => Native::Fm(Box::new(crate::fm::Player::new(*p, sr).with_gain(*g))),
             InstDef::Reed(r, b, t, smp) => {
@@ -51,6 +55,7 @@ impl Native {
                 Native::Sampler(p) => p.cc(k, v),
                 Native::Chip(p) => p.cc(k, v),
                 Native::Drums(p) => p.cc(k, v),
+                Native::Tr(p) => p.cc(k, v),
                 Native::Analog(p) => p.cc(k, v),
                 Native::Fm(p) => p.cc(k, v),
                 Native::Reed(p) => {
@@ -64,7 +69,7 @@ impl Native {
                 match self {
                     Native::Sampler(p) => p.bend(v14),
                     Native::Chip(p) => p.bend(v14),
-                    Native::Drums(_) => {}
+                    Native::Drums(_) | Native::Tr(_) => {}
                     Native::Analog(p) => p.bend(v14),
                     Native::Fm(p) => p.bend(v14),
                     Native::Reed(_) => {}
@@ -79,6 +84,7 @@ impl Native {
             Native::Sampler(p) => p.note_on(k, v),
             Native::Chip(p) => p.note_on(k, v),
             Native::Drums(p) => p.note_on(k, v),
+            Native::Tr(p) => p.note_on(k, v),
             Native::Analog(p) => p.note_on(k, v),
             Native::Fm(p) => p.note_on(k, v),
             Native::Reed(p) => p.treble_on(1000 + k as u16, k),
@@ -104,7 +110,7 @@ impl Native {
         match self {
             Native::Sampler(p) => p.note_off(k),
             Native::Chip(p) => p.note_off(k),
-            Native::Drums(_) => {}
+            Native::Drums(_) | Native::Tr(_) => {}
             Native::Analog(p) => p.note_off(k),
             Native::Fm(p) => p.note_off(k),
             Native::Reed(p) => p.off(1000 + k as u16),
@@ -116,6 +122,7 @@ impl Native {
             Native::Sampler(p) => p.all_off(hard),
             Native::Chip(p) => p.all_off(hard),
             Native::Drums(p) => p.all_off(),
+            Native::Tr(p) => p.all_off(),
             Native::Analog(p) => p.all_off(hard),
             Native::Fm(p) => p.all_off(hard),
             Native::Reed(p) => p.all_off(hard),
@@ -131,6 +138,7 @@ impl Native {
             Native::Sampler(_) => 1.0,
             Native::Chip(_) => 0.13,
             Native::Drums(_) => 0.6,
+            Native::Tr(_) => 0.6,
             Native::Analog(_) => 0.6,
             Native::Reed(_) => 0.35,
             Native::Fm(_) => 0.12, // measured: Noodle's FM patches came out ~13 dB over the GM piano at 0.5
@@ -142,6 +150,7 @@ impl Native {
             Native::Sampler(p) => p.render(l, r),
             Native::Chip(p) => p.render(l, r),
             Native::Drums(p) => p.render(l, r),
+            Native::Tr(p) => p.render(l, r),
             Native::Analog(p) => p.render(l, r),
             Native::Reed(p) => p.render(l, r),
             Native::Fm(p) => p.render(l, r),

@@ -54,6 +54,11 @@ pub struct Settings {
     /// pattern slots A–H: (rows, steps)
     pub drum_slots: Vec<([u16; DRUM_ROWS], u8)>,
     pub drum_slot_names: Vec<String>,
+    /// accent steps per slot
+    pub drum_accents: Vec<u16>,
+    /// the synth drum machines' tune and decay per row (0..1, 0.5 = as designed)
+    pub drum_tune: [f32; DRUM_ROWS],
+    pub drum_decay: [f32; DRUM_ROWS],
     pub drum_sel: usize,
     /// arrangement: (slot, fill on last bar, bars)
     pub drum_chain: Vec<(u8, bool, u16)>,
@@ -288,6 +293,9 @@ impl Default for Settings {
             drum_sel: 0,
             drum_chain: vec![(0, false, 4), (1, true, 4)],
             drum_chip: None,
+            drum_accents: Vec::new(),
+            drum_tune: [0.5; DRUM_ROWS],
+            drum_decay: [0.5; DRUM_ROWS],
             drum_len: 16,
             drum_kit: 0,
             drum_vol: 0.8,
@@ -493,6 +501,13 @@ impl Settings {
             }
             p.drum_bank_len[k].store(*len, Relaxed);
         }
+        for (k, a) in self.drum_accents.iter().enumerate().take(crate::engine::DRUM_SLOTS) {
+            p.drum_accent[k].store(*a, Relaxed);
+        }
+        for r in 0..DRUM_ROWS {
+            crate::tr::set(&crate::tr::TUNE[r], self.drum_tune[r]);
+            crate::tr::set(&crate::tr::DECAY[r], self.drum_decay[r]);
+        }
         p.drum_cur.store(self.drum_sel.min(7) as u8, Relaxed);
         for (i, c) in self.drum_chain.iter().take(crate::engine::CHAIN_MAX).enumerate() {
             p.chain[i].store((c.0 as u16 & 7) | if c.1 { 8 } else { 0 } | (c.2.clamp(1, 4095) << 4), Relaxed);
@@ -537,6 +552,11 @@ impl Settings {
                 slot.0[i] = p.drum_bank[k][i].load(Relaxed);
             }
             slot.1 = p.drum_bank_len[k].load(Relaxed);
+        }
+        self.drum_accents = p.drum_accent.iter().map(|a| a.load(Relaxed)).collect();
+        for r in 0..DRUM_ROWS {
+            self.drum_tune[r] = crate::tr::get(&crate::tr::TUNE[r]);
+            self.drum_decay[r] = crate::tr::get(&crate::tr::DECAY[r]);
         }
         self.drum_kit = p.drum_kit.load(Relaxed);
         self.drum_vol = p.drum_vol.get();

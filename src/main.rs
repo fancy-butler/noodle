@@ -41,6 +41,7 @@ mod settings;
 mod song;
 mod sounds;
 mod theory;
+mod tr;
 mod ui;
 mod update;
 
