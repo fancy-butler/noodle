@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
       - run: cargo test --release
       - name: sheet-music reader downloads, unpacks and runs (Audiveris)
         continue-on-error: true

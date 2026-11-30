@@ -45,6 +45,7 @@ mod tr;
 mod tracker;
 mod history;
 mod lofi;
+mod gamepad;
 mod ui;
 mod update;
 
@@ -141,7 +142,9 @@ fn main() {
             .with_min_inner_size([980.0, 640.0]),
         ..Default::default()
     };
-    let handles = ui::Handles { p, tx, rx: urx, devices, blocked, sample_rate, audio_info, engine: engine.clone(), audio, midi_out_status };
+    // game controllers: their own thread, notes straight to the engine
+    let pads = gamepad::start(tx.clone(), p.clone());
+    let handles = ui::Handles { p, tx, rx: urx, devices, blocked, sample_rate, audio_info, engine: engine.clone(), audio, midi_out_status, pads };
     let res = eframe::run_native("Noodle", options, Box::new(move |cc| Ok(Box::new(ui::App::new(cc, handles)))));
     if let Err(e) = res {
         eprintln!("noodle: {e}");

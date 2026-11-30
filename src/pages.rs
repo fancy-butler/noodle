@@ -100,7 +100,7 @@ impl App {
             &[
                 (0, "🎷 Sounds", "Free recorded instruments to download, and the General MIDI bank"),
                 (1, "🔊 Audio & MIDI", "Output, latency, MIDI keyboards in and out"),
-                (2, "🎛 Controllers", "Wind controllers (Aerophone, EWI), MiniLab and other keyboards"),
+                (2, "🎮 Controllers", "Game controllers, wind controllers (Aerophone, EWI), MiniLab and other keyboards"),
             ],
         );
         self.s.setup_tab = pick;
@@ -234,6 +234,7 @@ impl App {
     }
 
     fn controllers_setup(&mut self, ui: &mut egui::Ui) {
+        self.gamepad_panel(ui);
         let p = self.p.clone();
         let now = now_s(&self.t0);
         ui.heading("Wind controller");

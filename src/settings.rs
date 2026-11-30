@@ -118,6 +118,8 @@ pub struct Settings {
     pub show_tracker: bool,
     /// the lo-fi tape: shown, on, the cozy knob, and wow, noise, crunch, warmth, pump
     pub show_tape: bool,
+    /// play with game controllers
+    pub gamepad_on: bool,
     pub tape_on: bool,
     pub tape_cozy: f32,
     pub tape_knobs: [f32; 5],
@@ -351,6 +353,7 @@ impl Default for Settings {
             show_xy: true,
             show_tracker: true,
             show_tape: true,
+            gamepad_on: true,
             tape_on: false,
             tape_cozy: 0.6,
             tape_knobs: [0.42, 0.33, 0.24, 0.51, 0.36],

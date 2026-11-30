@@ -36,6 +36,8 @@ mod xy_ui;
 mod tracker_ui;
 #[path = "lofi_ui.rs"]
 mod lofi_ui;
+#[path = "gamepad_ui.rs"]
+mod gamepad_ui;
 #[path = "game_ui.rs"]
 mod game_ui;
 #[path = "header_ui.rs"]
@@ -156,6 +158,7 @@ pub struct Handles {
     pub engine: crate::audio::SharedEngine,
     pub audio: Option<crate::audio::Audio>,
     pub midi_out_status: Arc<Mutex<String>>,
+    pub pads: Arc<crate::gamepad::Shared>,
 }
 
 pub struct App {
@@ -215,6 +218,7 @@ pub struct App {
     dl: crate::packs::Downloads,
     /// a recorded drum kit being fetched, to switch to when it arrives
     kit_pending: Option<usize>,
+    pads: Arc<crate::gamepad::Shared>,
     egui_ctx: egui::Context,
     dl_seen: std::collections::HashSet<&'static str>,
     /// "Download all": packs waiting their turn (two download at a time)
@@ -872,6 +876,7 @@ impl App {
             rx: h.rx,
             devices: h.devices,
             midi_out_status: h.midi_out_status,
+            pads: h.pads,
             sound_search: String::new(),
             file_search: String::new(),
             sets: crate::sets::load(),
@@ -1919,6 +1924,7 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.gamepad_sync();
         let want_light = match self.s.theme {
             1 => true,
             2 => ctx.system_theme() == Some(egui::Theme::Light),
