@@ -50,7 +50,7 @@ fn knob_lin(ui: &mut egui::Ui, label: &str, v: &mut f32, lo: f32, hi: f32, defau
 /// A section of a device: a small heading over its controls.
 fn section<R>(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     ui.vertical(|ui| {
-        ui.label(RichText::new(name).monospace().size(11.0).color(Color32::from_gray(150)));
+        ui.label(RichText::new(name).monospace().size(11.0 * knob_k().powf(0.8)).color(text_dim()));
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             add(ui)
@@ -67,7 +67,7 @@ fn seg<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, opts: &[(T, &str)]) 
         ui.spacing_mut().item_spacing.x = 1.0;
         for (v, n) in opts {
             let on = *cur == *v;
-            let b = egui::Button::new(RichText::new(*n).monospace().size(11.0).color(if on { Color32::from_rgb(0x6c, 0xff, 0x8c) } else { Color32::from_gray(150) })).fill(if on { Color32::from_rgb(0x0c, 0x1a, 0x10) } else { Color32::from_gray(22) }).min_size(Vec2::new(0.0, 20.0));
+            let b = egui::Button::new(RichText::new(*n).monospace().size(11.0 * knob_k().powf(0.8)).color(if on { Color32::from_rgb(0x6c, 0xff, 0x8c) } else { Color32::from_gray(150) })).fill(if on { Color32::from_rgb(0x0c, 0x1a, 0x10) } else { Color32::from_gray(22) }).min_size(Vec2::new(0.0, 20.0 * knob_k()));
             if ui.add(b).clicked() && !on {
                 *cur = *v;
                 ch = true;
@@ -100,7 +100,7 @@ impl App {
             let r = {
                 let before = ui.cursor().min;
                 lcd(ui, name, 260.0);
-                Rect::from_min_size(before, Vec2::new(260.0, 24.0))
+                Rect::from_min_size(before, Vec2::new(260.0, 24.0) * knob_k().powf(0.8))
             };
             let resp = ui.interact(r, ui.id().with("synth_lcd"), Sense::click()).on_hover_text("Choose a synth sound");
             let popup = ui.id().with("synth_list");
@@ -179,7 +179,7 @@ impl App {
                     pt = orig;
                     ch = true;
                 }
-                ui.label(RichText::new("Every control is live while you play.").size(11.0).color(Color32::from_gray(140)));
+                ui.label(RichText::new("Every control is live while you play.").size(11.0 * knob_k().powf(0.8)).color(text_dim()));
             });
             ui.add_space(4.0);
             // three rows: sound sources, then shape over time, then playing and effects (egui
@@ -351,7 +351,7 @@ impl App {
                     }
                 });
             }
-            ui.label(RichText::new("Carriers make the sound you hear; modulators (the others, by algorithm) make it brighter. Decay is each operator's second envelope rate.").size(11.0).color(Color32::from_gray(140)));
+            ui.label(RichText::new("Carriers make the sound you hear; modulators (the others, by algorithm) make it brighter. Decay is each operator's second envelope rate.").size(11.0 * knob_k().powf(0.8)).color(Color32::from_gray(140)));
         });
         if ch {
             self.fm_edit = Some((self.s.main, cur.clone()));

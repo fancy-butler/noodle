@@ -58,6 +58,11 @@ fn card_hi() -> Color32 {
     pick(Color32::from_rgb(0x2b, 0x30, 0x38), Color32::from_rgb(0xe2, 0xe5, 0xea))
 }
 fn text_dim() -> Color32 {
+    // on a rack faceplate: the plate's own ink, softened (grey was lost on orange and cream)
+    if rack() {
+        let i = rack_ink();
+        return Color32::from_rgba_unmultiplied(i.r(), i.g(), i.b(), 190);
+    }
     pick(Color32::from_rgb(0x8a, 0x93, 0xa0), Color32::from_rgb(0x5d, 0x66, 0x73))
 }
 /// main text / ink colour
@@ -439,6 +444,20 @@ fn rack() -> bool {
 }
 
 thread_local! {
+    /// how big the rack's knobs are drawn: the rack grows its controls to fill a big window
+    static KNOB_SCALE: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
+}
+thread_local! {
+    /// the height a rack device is stretched to (so the two halves of a row line up), and the
+    /// height its controls actually needed
+    static RACK_MIN_H: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+    static RACK_NAT_H: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+}
+pub(super) fn knob_k() -> f32 {
+    if rack() { KNOB_SCALE.with(|k| k.get()) } else { 1.0 }
+}
+
+thread_local! {
     /// the ink of the rack device being drawn (dark on light faceplates)
     static RACK_INK: std::cell::Cell<Color32> = const { std::cell::Cell::new(Color32::from_gray(215)) };
 }
@@ -479,7 +498,8 @@ fn rack_screw(p: &egui::Painter, c: Pos2) {
 
 /// An LCD readout, the way a hardware synth shows its patch name.
 fn lcd(ui: &mut egui::Ui, text: &str, w: f32) {
-    let (r, _) = ui.allocate_exact_size(Vec2::new(w, 24.0), Sense::hover());
+    let k = knob_k().powf(0.8);
+    let (r, _) = ui.allocate_exact_size(Vec2::new(w * k, 24.0 * k), Sense::hover());
     let p = ui.painter();
     p.rect_filled(r, 3.0, Color32::from_rgb(0x0c, 0x1a, 0x10));
     p.rect_stroke(r, 3.0, Stroke::new(1.0_f32, Color32::from_gray(20)), egui::StrokeKind::Inside);
@@ -490,11 +510,12 @@ fn lcd(ui: &mut egui::Ui, text: &str, w: f32) {
         y += 3.0;
     }
     let t: String = text.to_uppercase().chars().take((w / 8.5) as usize).collect();
-    p.text(Pos2::new(r.left() + 7.0, r.center().y), Align2::LEFT_CENTER, t, FontId::monospace(13.0), Color32::from_rgb(0x6c, 0xff, 0x8c));
+    p.text(Pos2::new(r.left() + 7.0 * k, r.center().y), Align2::LEFT_CENTER, t, FontId::monospace(13.0 * k), Color32::from_rgb(0x6c, 0xff, 0x8c));
 }
 
 fn knob(ui: &mut egui::Ui, label: &str, v: &mut f32, default: f32, col: Color32, fmt: impl Fn(f32) -> String) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(54.0, 64.0), Sense::click_and_drag());
+    let k = knob_k();
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(54.0, 64.0) * k, Sense::click_and_drag());
     let mut changed = false;
     if resp.dragged() {
         let d = resp.drag_delta();
@@ -520,8 +541,8 @@ fn knob(ui: &mut egui::Ui, label: &str, v: &mut f32, default: f32, col: Color32,
         resp.clone().on_hover_text("Drag or scroll · double-click resets · right-click: learn a knob on your controller");
     }
     let p = ui.painter();
-    let c = Pos2::new(rect.center().x, rect.top() + 24.0);
-    let r = 17.0;
+    let c = Pos2::new(rect.center().x, rect.top() + 24.0 * k);
+    let r = 17.0 * k;
     let a0 = std::f32::consts::PI * 0.75;
     let a1 = std::f32::consts::PI * 2.25;
     if rack() {
@@ -529,24 +550,24 @@ fn knob(ui: &mut egui::Ui, label: &str, v: &mut f32, default: f32, col: Color32,
         for i in 0..=10 {
             let a = a0 + (a1 - a0) * i as f32 / 10.0;
             let d = Vec2::new(a.cos(), a.sin());
-            p.line_segment([c + d * (r + 1.0), c + d * (r + 4.0)], Stroke::new(1.0_f32, Color32::from_gray(120)));
+            p.line_segment([c + d * (r + 1.0), c + d * (r + 4.0 * k)], Stroke::new(1.0_f32, Color32::from_gray(120)));
         }
         let lit = (*v * 10.0).round() as i32;
         for i in 0..=10 {
             let a = a0 + (a1 - a0) * i as f32 / 10.0;
             let d = Vec2::new(a.cos(), a.sin());
-            p.circle_filled(c + d * (r - 1.0), 1.6, if i <= lit && *v > 0.003 { col } else { Color32::from_gray(45) });
+            p.circle_filled(c + d * (r - 1.0), 1.6 * k, if i <= lit && *v > 0.003 { col } else { Color32::from_gray(45) });
         }
-        p.circle_filled(c + Vec2::new(0.0, 1.5), r - 4.5, Color32::from_gray(8));
-        p.circle_filled(c, r - 5.0, Color32::from_gray(28));
-        p.circle_stroke(c, r - 5.0, Stroke::new(1.0_f32, Color32::from_gray(70)));
-        p.circle_filled(c, r - 9.0, Color32::from_gray(36));
+        p.circle_filled(c + Vec2::new(0.0, 1.5 * k), r - 4.5 * k, Color32::from_gray(8));
+        p.circle_filled(c, r - 5.0 * k, Color32::from_gray(28));
+        p.circle_stroke(c, r - 5.0 * k, Stroke::new(1.0_f32, Color32::from_gray(70)));
+        p.circle_filled(c, r - 9.0 * k, Color32::from_gray(36));
         let av = a0 + (a1 - a0) * *v;
         let d = Vec2::new(av.cos(), av.sin());
-        p.line_segment([c + d * 3.0, c + d * (r - 6.0)], Stroke::new(2.2_f32, Color32::WHITE));
+        p.line_segment([c + d * 3.0 * k, c + d * (r - 6.0 * k)], Stroke::new(2.2 * k, Color32::WHITE));
         let txt = if resp.hovered() || resp.dragged() { fmt(*v) } else { label.to_uppercase() };
         let ink = rack_ink();
-        p.text(Pos2::new(c.x, rect.bottom() - 7.0), Align2::CENTER_CENTER, txt, FontId::proportional(10.0), if resp.hovered() { ink } else { ink.gamma_multiply(0.85) });
+        p.text(Pos2::new(c.x, rect.bottom() - 7.0 * k), Align2::CENTER_CENTER, txt, FontId::proportional(10.0 * k.sqrt()), if resp.hovered() { ink } else { ink.gamma_multiply(0.85) });
         resp.on_hover_text(format!("{label}: {}\nDrag up/down · Shift = fine · double-click resets", fmt(*v)));
         return changed;
     }
@@ -682,8 +703,16 @@ fn rack_unit<R>(ui: &mut egui::Ui, title: &str, height: f32, add: impl FnOnce(&m
             let prev = rack_ink();
             RACK_INK.with(|r| r.set(ink));
             if !folded {
+                let y0 = ui.min_rect().top();
                 out = add.take().map(|f| f(ui));
+                let used = ui.min_rect().bottom() - y0;
+                RACK_NAT_H.with(|h| h.set(used + 30.0));
+                let want = RACK_MIN_H.with(|h| h.get()) - 30.0;
+                if used < want {
+                    ui.add_space(want - used);
+                }
             } else {
+                RACK_NAT_H.with(|h| h.set(44.0));
                 ui.add_space(14.0);
             }
             RACK_INK.with(|r| r.set(prev));
@@ -2648,6 +2677,53 @@ impl App {
         }
     }
 
+    /// The Synth view's rack: the synth across the top, then the smaller devices side by side
+    /// in pairs (half-rack units), so nothing sits in a wide empty plate.
+    fn rack_body(&mut self, ui: &mut egui::Ui, ids: Vec<u8>, full: f32) {
+        let gap = 6.0;
+        let half = (full - gap) / 2.0;
+        // a bigger rack: text and buttons grow with the knobs
+        let k = KNOB_SCALE.with(|k| k.get());
+        let fk = k.powf(0.8);
+        let st = ui.style_mut();
+        for f in st.text_styles.values_mut() {
+            f.size *= fk;
+        }
+        st.spacing.interact_size *= fk;
+        st.spacing.button_padding *= fk;
+        st.spacing.item_spacing.x *= fk;
+        self.rack_device(ui, 9);
+        if full < 900.0 {
+            for id in ids {
+                self.rack_device(ui, id);
+            }
+            return;
+        }
+        for (i, pair) in ids.chunks(2).enumerate() {
+            // both halves of a row as tall as the taller one (its height from the last frame)
+            let hid = egui::Id::new(("rack_row_h", i));
+            let row_h = ui.ctx().data(|d| d.get_temp::<f32>(hid)).unwrap_or(0.0);
+            let mut nat: f32 = 0.0;
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                for id in pair {
+                    ui.allocate_ui_with_layout(Vec2::new(half, 10.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                        ui.set_width(half);
+                        RACK_MIN_H.with(|h| h.set(row_h));
+                        self.rack_device(ui, *id);
+                        RACK_MIN_H.with(|h| h.set(0.0));
+                        nat = nat.max(RACK_NAT_H.with(|h| h.get()));
+                    });
+                }
+            });
+            if (nat - row_h).abs() > 0.5 {
+                ui.ctx().data_mut(|d| d.insert_temp(hid, nat));
+                ui.ctx().request_repaint();
+            }
+            ui.add_space(3.0);
+        }
+    }
+
     fn modules(&mut self, ui: &mut egui::Ui) {
         // the cards in order; each row takes as many as fit the window (widths from the last
         // frame), so a narrow window gets a second row instead of cards running off the edge
@@ -2666,28 +2742,38 @@ impl App {
             // the Synth view: a rack, one device above the other — the synth itself on top
             RACK.with(|r| r.set(true));
             ui.spacing_mut().item_spacing.y = 3.0;
-            // like a studio rack: wide windows get two columns, the synth leading the first
-            let cols = if ui.available_width() > 1500.0 { 2 } else { 1 };
-            let mut devs: Vec<u8> = vec![9];
-            devs.extend(ids.iter().copied());
-            if cols == 1 {
-                for id in devs {
-                    self.rack_device(ui, id);
-                }
-            } else {
-                let w = (ui.available_width() - 10.0) / 2.0;
-                let (left, right): (Vec<u8>, Vec<u8>) = (devs.iter().copied().filter(|d| matches!(d, 9 | 0)).collect(), devs.iter().copied().filter(|d| !matches!(d, 9 | 0)).collect());
-                ui.horizontal_top(|ui| {
-                    for col in [left, right] {
-                        ui.allocate_ui_with_layout(Vec2::new(w, 10.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-                            ui.set_width(w);
-                            ui.spacing_mut().item_spacing.y = 3.0;
-                            for id in col {
-                                self.rack_device(ui, id);
-                            }
-                        });
-                    }
-                });
+            // like a studio rack: the synth across the top, then the smaller devices side by
+            // side in pairs (half-rack units), so nothing sits in a wide empty plate
+            let avail = ui.available_width();
+            let full = avail.min(2100.0);
+            // the knobs grow with the window, so a big screen gets a big rack, not a small
+            // one floating in empty space
+            // the scale is what fills the window's height, found over a few frames (capped by
+            // the width, so nothing runs off the side)
+            let avail_h = ui.ctx().data(|d| d.get_temp::<f32>(egui::Id::new("rack_avail_h"))).unwrap_or(800.0);
+            let kid = egui::Id::new("rack_k");
+            let kw = (full / 850.0).clamp(1.0, 2.0);
+            let k = ui.ctx().data(|d| d.get_temp::<f32>(kid)).unwrap_or(1.0).clamp(1.0, kw);
+            KNOB_SCALE.with(|c| c.set(k));
+            let pad = ((avail - full) / 2.0).max(0.0);
+            let used = ui
+                .horizontal_top(|ui| {
+                    ui.add_space(pad);
+                    ui.vertical(|ui| {
+                        ui.set_width(full);
+                        self.rack_body(ui, ids, full);
+                    })
+                    .response
+                    .rect
+                    .height()
+                })
+                .inner;
+            KNOB_SCALE.with(|c| c.set(1.0));
+            let ratio = avail_h * 0.97 / used.max(50.0);
+            let nk = (k * ratio.powf(0.6)).clamp(1.0, kw);
+            if (ratio - 1.0).abs() > 0.04 && (nk - k).abs() > 0.01 {
+                ui.ctx().data_mut(|d| d.insert_temp(kid, nk));
+                ui.ctx().request_repaint();
             }
             RACK.with(|r| r.set(false));
             return;
@@ -3777,9 +3863,10 @@ impl App {
             });
             ui.horizontal(|ui| {
                 // step grid for the selected slot
-                let cw = 19.0;
-                let chh = 15.0;
-                let lw = 56.0;
+                let k = knob_k();
+                let lw = 56.0 * k.powf(0.8);
+                let cw = (19.0 * k).min((ui.available_width() - lw - 80.0 * k) / 16.0).max(19.0);
+                let chh = 15.0 * k;
                 let size = Vec2::new(lw + cw * 16.0, chh * DRUM_ROWS as f32);
                 let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
                 let painter = ui.painter_at(rect);
@@ -3789,7 +3876,7 @@ impl App {
                 for r in 0..DRUM_ROWS {
                     let y = rect.top() + r as f32 * chh;
                     let muted = mute & (1 << r) != 0;
-                    painter.text(Pos2::new(rect.left(), y + chh / 2.0), Align2::LEFT_CENTER, DRUM_NAMES[r], FontId::proportional(11.0), if muted { BAD } else { text_dim() });
+                    painter.text(Pos2::new(rect.left(), y + chh / 2.0), Align2::LEFT_CENTER, DRUM_NAMES[r], FontId::proportional(11.0 * k.powf(0.8)), if muted { BAD } else { text_dim() });
                     if muted {
                         painter.line_segment([Pos2::new(rect.left(), y + chh / 2.0), Pos2::new(rect.left() + lw - 6.0, y + chh / 2.0)], Stroke::new(1.0_f32, BAD));
                     }
@@ -7505,6 +7592,9 @@ impl eframe::App for App {
                             _ => {}
                         }
                         self.s.page = pg;
+                        if self.s.play_view == 5 && !matches!(self.s.main.0, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::CHIP_BANK | sounds::FM_BANK) {
+                            self.set_preset(false, self.s.synth_main.unwrap_or((sounds::SYNTH_BANK, 0)));
+                        }
                     }
                 }
                 if let Some(v) = std::env::var("NOODLE_VIEW").ok().and_then(|v| v.parse().ok()) {
@@ -7695,6 +7785,7 @@ impl eframe::App for App {
                         }
                     }
                     let inner = full.shrink2(Vec2::new(14.0, 4.0));
+                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("rack_avail_h"), inner.height()));
                     ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
                         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                             self.modules(ui);
