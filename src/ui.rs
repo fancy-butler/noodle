@@ -213,6 +213,9 @@ pub struct App {
     chain_open: bool,
     fing_auto_key: String,
     dl: crate::packs::Downloads,
+    /// a recorded drum kit being fetched, to switch to when it arrives
+    kit_pending: Option<usize>,
+    egui_ctx: egui::Context,
     dl_seen: std::collections::HashSet<&'static str>,
     /// "Download all": packs waiting their turn (two download at a time)
     dl_queue: std::collections::VecDeque<&'static crate::packs::Pack>,
@@ -907,6 +910,8 @@ impl App {
             chain_open: false,
             fing_auto_key: String::new(),
             dl: Default::default(),
+            kit_pending: None,
+            egui_ctx: cc.egui_ctx.clone(),
             dl_seen: Default::default(),
             dl_queue: Default::default(),
             dl_bulk: Default::default(),

@@ -1,0 +1,425 @@
+// Lo-fi kit (recorded) — built by Noodle (scripts/make_kits.py) from Virtuosity Drums
+// by Versilian Studios & Karoryfer Samples, CC0. The 'lofi' mic position.
+// The same kit through a vintage mic: dusty, narrow, warm.
+
+<control>
+
+<global>
+loop_mode=one_shot
+amp_veltrack=100
+ampeg_release=0.3
+
+<group>
+key=36
+volume=3.6
+
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl1_rr1.flac hivel=31 seq_length=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl1_rr2.flac hivel=31 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl1_rr3.flac hivel=31 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl1_rr4.flac hivel=31 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl2_rr1.flac lovel=32 hivel=63 seq_length=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl2_rr2.flac lovel=32 hivel=63 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl2_rr3.flac lovel=32 hivel=63 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl2_rr4.flac lovel=32 hivel=63 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl3_rr1.flac lovel=64 hivel=95 seq_length=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl3_rr2.flac lovel=64 hivel=95 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl3_rr3.flac lovel=64 hivel=95 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl3_rr4.flac lovel=64 hivel=95 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl4_rr1.flac lovel=96 seq_length=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl4_rr2.flac lovel=96 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl4_rr3.flac lovel=96 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/kick/lofi_kick_snon_vl4_rr4.flac lovel=96 seq_length=4 seq_position=4
+
+<group>
+key=35
+volume=3.6
+
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl1_rr1.flac hivel=31 seq_length=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl1_rr2.flac hivel=31 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl1_rr3.flac hivel=31 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl1_rr4.flac hivel=31 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl2_rr1.flac lovel=32 hivel=63 seq_length=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl2_rr2.flac lovel=32 hivel=63 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl2_rr3.flac lovel=32 hivel=63 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl2_rr4.flac lovel=32 hivel=63 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl3_rr1.flac lovel=64 hivel=95 seq_length=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl3_rr2.flac lovel=64 hivel=95 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl3_rr3.flac lovel=64 hivel=95 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl3_rr4.flac lovel=64 hivel=95 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl4_rr1.flac lovel=96 seq_length=4
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl4_rr2.flac lovel=96 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl4_rr3.flac lovel=96 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/kick/lofi_kick_snoff_vl4_rr4.flac lovel=96 seq_length=4 seq_position=4
+
+<group>
+key=38
+volume=-2.8
+
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl1.flac hivel=3
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl2.flac lovel=4 hivel=7
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl3.flac lovel=8 hivel=10
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl4.flac lovel=11 hivel=14
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl5.flac lovel=15 hivel=17
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl6.flac lovel=18 hivel=21
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl7.flac lovel=22 hivel=24
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl8.flac lovel=25 hivel=27
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl9.flac lovel=28 hivel=31
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl10.flac lovel=32 hivel=34
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl11.flac lovel=35 hivel=38
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl12.flac lovel=39 hivel=41
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl13.flac lovel=42 hivel=45
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl14.flac lovel=46 hivel=48
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl15.flac lovel=49 hivel=52
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl16.flac lovel=53 hivel=55
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl17.flac lovel=56 hivel=59
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl18.flac lovel=60 hivel=63
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl19.flac lovel=64 hivel=66
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl20.flac lovel=67 hivel=70
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl21.flac lovel=71 hivel=73
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl22.flac lovel=74 hivel=77
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl23.flac lovel=78 hivel=80
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl24.flac lovel=81 hivel=84
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl25.flac lovel=85 hivel=87
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl26.flac lovel=88 hivel=91
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl27.flac lovel=92 hivel=95
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl28.flac lovel=96 hivel=98
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl29.flac lovel=99 hivel=102
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl30.flac lovel=103 hivel=105
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl31.flac lovel=106 hivel=109
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl32.flac lovel=110 hivel=112
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl33.flac lovel=113 hivel=116
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl34.flac lovel=117 hivel=119
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl35.flac lovel=120 hivel=123
+<region> sample=../Samples/lofi/snare/lofi_snare_center_vl36.flac lovel=124
+
+<group>
+key=37
+volume=-4.3
+
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl1.flac hivel=7
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl2.flac lovel=8 hivel=15
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl3.flac lovel=16 hivel=23
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl4.flac lovel=24 hivel=31
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl5.flac lovel=32 hivel=39
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl6.flac lovel=40 hivel=47
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl7.flac lovel=48 hivel=55
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl8.flac lovel=56 hivel=63
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl9.flac lovel=64 hivel=71
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl10.flac lovel=72 hivel=79
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl11.flac lovel=80 hivel=87
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl12.flac lovel=88 hivel=95
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl13.flac lovel=96 hivel=103
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl14.flac lovel=104 hivel=111
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl15.flac lovel=112 hivel=119
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl16.flac lovel=120
+
+<group>
+key=39
+volume=-4.3
+
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl1.flac hivel=7
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl2.flac lovel=8 hivel=15
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl3.flac lovel=16 hivel=23
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl4.flac lovel=24 hivel=31
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl5.flac lovel=32 hivel=39
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl6.flac lovel=40 hivel=47
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl7.flac lovel=48 hivel=55
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl8.flac lovel=56 hivel=63
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl9.flac lovel=64 hivel=71
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl10.flac lovel=72 hivel=79
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl11.flac lovel=80 hivel=87
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl12.flac lovel=88 hivel=95
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl13.flac lovel=96 hivel=103
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl14.flac lovel=104 hivel=111
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl15.flac lovel=112 hivel=119
+<region> sample=../Samples/lofi/snare/lofi_snare_crossstick_vl16.flac lovel=120
+
+<group>
+key=40
+volume=-2.8
+
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl1.flac hivel=10
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl2.flac lovel=11 hivel=21
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl3.flac lovel=22 hivel=32
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl4.flac lovel=33 hivel=42
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl5.flac lovel=43 hivel=53
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl6.flac lovel=54 hivel=63
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl7.flac lovel=64 hivel=74
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl8.flac lovel=75 hivel=85
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl9.flac lovel=86 hivel=95
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl10.flac lovel=96 hivel=106
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl11.flac lovel=107 hivel=117
+<region> sample=../Samples/lofi/snare/lofi_snare_rimshot_vl12.flac lovel=118
+
+<group>
+key=42
+volume=-11.2
+group=2
+
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl1_rr1.flac hivel=31 seq_length=4
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl1_rr2.flac hivel=31 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl1_rr3.flac hivel=31 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl1_rr4.flac hivel=31 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl2_rr1.flac lovel=32 hivel=63 seq_length=4
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl2_rr2.flac lovel=32 hivel=63 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl2_rr3.flac lovel=32 hivel=63 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl2_rr4.flac lovel=32 hivel=63 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl3_rr1.flac lovel=64 hivel=95 seq_length=4
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl3_rr2.flac lovel=64 hivel=95 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl3_rr3.flac lovel=64 hivel=95 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl3_rr4.flac lovel=64 hivel=95 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl4_rr1.flac lovel=96 seq_length=4
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl4_rr2.flac lovel=96 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl4_rr3.flac lovel=96 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/hh/lofi_hh_closed_vl4_rr4.flac lovel=96 seq_length=4 seq_position=4
+
+<group>
+key=44
+volume=-11.2
+group=2
+
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl1_rr1.flac hivel=42 seq_length=4
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl1_rr2.flac hivel=42 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl1_rr3.flac hivel=42 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl1_rr4.flac hivel=42 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl2_rr1.flac lovel=43 hivel=85 seq_length=4
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl2_rr2.flac lovel=43 hivel=85 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl2_rr3.flac lovel=43 hivel=85 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl2_rr4.flac lovel=43 hivel=85 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl3_rr1.flac lovel=86 seq_length=4
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl3_rr2.flac lovel=86 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl3_rr3.flac lovel=86 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/hh/lofi_hh_pedal_vl3_rr4.flac lovel=86 seq_length=4 seq_position=4
+
+<group>
+key=46
+volume=-16.6
+group=1
+off_by=2
+
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl1_rr1.flac hivel=31 seq_length=3
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl1_rr2.flac hivel=31 seq_length=3 seq_position=2
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl1_rr3.flac hivel=31 seq_length=3 seq_position=3
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl2_rr1.flac lovel=32 hivel=63 seq_length=3
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl2_rr2.flac lovel=32 hivel=63 seq_length=3 seq_position=2
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl2_rr3.flac lovel=32 hivel=63 seq_length=3 seq_position=3
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl3_rr1.flac lovel=64 hivel=95 seq_length=3
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl3_rr2.flac lovel=64 hivel=95 seq_length=3 seq_position=2
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl3_rr3.flac lovel=64 hivel=95 seq_length=3 seq_position=3
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl4_rr1.flac lovel=96 seq_length=3
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl4_rr2.flac lovel=96 seq_length=3 seq_position=2
+<region> sample=../Samples/lofi/hh/lofi_hh_open_vl4_rr3.flac lovel=96 seq_length=3 seq_position=3
+
+<group>
+key=41
+volume=-0.4
+
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl1.flac hivel=7
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl2.flac lovel=8 hivel=15
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl3.flac lovel=16 hivel=23
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl4.flac lovel=24 hivel=31
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl5.flac lovel=32 hivel=39
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl6.flac lovel=40 hivel=47
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl7.flac lovel=48 hivel=55
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl8.flac lovel=56 hivel=63
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl9.flac lovel=64 hivel=71
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl10.flac lovel=72 hivel=79
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl11.flac lovel=80 hivel=87
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl12.flac lovel=88 hivel=95
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl13.flac lovel=96 hivel=103
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl14.flac lovel=104 hivel=111
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl15.flac lovel=112 hivel=119
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl16.flac lovel=120
+
+<group>
+key=43
+volume=-0.4
+
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl1.flac hivel=10
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl2.flac lovel=11 hivel=21
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl3.flac lovel=22 hivel=32
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl4.flac lovel=33 hivel=42
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl5.flac lovel=43 hivel=53
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl6.flac lovel=54 hivel=63
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl7.flac lovel=64 hivel=74
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl8.flac lovel=75 hivel=85
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl9.flac lovel=86 hivel=95
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl10.flac lovel=96 hivel=106
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl11.flac lovel=107 hivel=117
+<region> sample=../Samples/lofi/ltom/lofi_ltom_offcenter_vl12.flac lovel=118
+
+<group>
+key=45
+volume=-0.4
+
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl1.flac hivel=7
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl2.flac lovel=8 hivel=15
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl3.flac lovel=16 hivel=23
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl4.flac lovel=24 hivel=31
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl5.flac lovel=32 hivel=39
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl6.flac lovel=40 hivel=47
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl7.flac lovel=48 hivel=55
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl8.flac lovel=56 hivel=63
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl9.flac lovel=64 hivel=71
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl10.flac lovel=72 hivel=79
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl11.flac lovel=80 hivel=87
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl12.flac lovel=88 hivel=95
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl13.flac lovel=96 hivel=103
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl14.flac lovel=104 hivel=111
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl15.flac lovel=112 hivel=119
+<region> sample=../Samples/lofi/ltom/lofi_ltom_center_vl16.flac lovel=120
+
+<group>
+key=47
+volume=-3.9
+
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl1.flac hivel=7
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl2.flac lovel=8 hivel=15
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl3.flac lovel=16 hivel=23
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl4.flac lovel=24 hivel=31
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl5.flac lovel=32 hivel=39
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl6.flac lovel=40 hivel=47
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl7.flac lovel=48 hivel=55
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl8.flac lovel=56 hivel=63
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl9.flac lovel=64 hivel=71
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl10.flac lovel=72 hivel=79
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl11.flac lovel=80 hivel=87
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl12.flac lovel=88 hivel=95
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl13.flac lovel=96 hivel=103
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl14.flac lovel=104 hivel=111
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl15.flac lovel=112 hivel=119
+<region> sample=../Samples/lofi/htom/lofi_htom_offcenter_vl16.flac lovel=120
+
+<group>
+key=48
+volume=-3.9
+
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl1.flac hivel=7
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl2.flac lovel=8 hivel=15
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl3.flac lovel=16 hivel=23
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl4.flac lovel=24 hivel=31
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl5.flac lovel=32 hivel=39
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl6.flac lovel=40 hivel=47
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl7.flac lovel=48 hivel=55
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl8.flac lovel=56 hivel=63
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl9.flac lovel=64 hivel=71
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl10.flac lovel=72 hivel=79
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl11.flac lovel=80 hivel=87
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl12.flac lovel=88 hivel=95
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl13.flac lovel=96 hivel=103
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl14.flac lovel=104 hivel=111
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl15.flac lovel=112 hivel=119
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl16.flac lovel=120
+
+<group>
+key=50
+volume=-3.9
+
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl1.flac hivel=7
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl2.flac lovel=8 hivel=15
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl3.flac lovel=16 hivel=23
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl4.flac lovel=24 hivel=31
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl5.flac lovel=32 hivel=39
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl6.flac lovel=40 hivel=47
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl7.flac lovel=48 hivel=55
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl8.flac lovel=56 hivel=63
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl9.flac lovel=64 hivel=71
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl10.flac lovel=72 hivel=79
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl11.flac lovel=80 hivel=87
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl12.flac lovel=88 hivel=95
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl13.flac lovel=96 hivel=103
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl14.flac lovel=104 hivel=111
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl15.flac lovel=112 hivel=119
+<region> sample=../Samples/lofi/htom/lofi_htom_center_vl16.flac lovel=120
+
+<group>
+key=49
+volume=-11.4
+
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl1_rr1.flac hivel=42 seq_length=4
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl1_rr2.flac hivel=42 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl1_rr3.flac hivel=42 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl1_rr4.flac hivel=42 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl2_rr1.flac lovel=43 hivel=85 seq_length=4
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl2_rr2.flac lovel=43 hivel=85 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl2_rr3.flac lovel=43 hivel=85 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl2_rr4.flac lovel=43 hivel=85 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl3_rr1.flac lovel=86 seq_length=4
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl3_rr2.flac lovel=86 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl3_rr3.flac lovel=86 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/crash/lofi_crash_crash_vl3_rr4.flac lovel=86 seq_length=4 seq_position=4
+
+<group>
+key=57
+volume=-11.4
+
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl1_rr1.flac hivel=42 seq_length=4
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl1_rr2.flac hivel=42 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl1_rr3.flac hivel=42 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl1_rr4.flac hivel=42 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl2_rr1.flac lovel=43 hivel=85 seq_length=4
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl2_rr2.flac lovel=43 hivel=85 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl2_rr3.flac lovel=43 hivel=85 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl2_rr4.flac lovel=43 hivel=85 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl3_rr1.flac lovel=86 seq_length=4
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl3_rr2.flac lovel=86 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl3_rr3.flac lovel=86 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/crash/lofi_crash_sizzle_vl3_rr4.flac lovel=86 seq_length=4 seq_position=4
+
+<group>
+key=51
+volume=-11.4
+
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl1_rr1.flac hivel=42 seq_length=4
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl1_rr2.flac hivel=42 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl1_rr3.flac hivel=42 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl1_rr4.flac hivel=42 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl2_rr1.flac lovel=43 hivel=85 seq_length=4
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl2_rr2.flac lovel=43 hivel=85 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl2_rr3.flac lovel=43 hivel=85 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl2_rr4.flac lovel=43 hivel=85 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl3_rr1.flac lovel=86 seq_length=4
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl3_rr2.flac lovel=86 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl3_rr3.flac lovel=86 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/ride/lofi_ride_ride_vl3_rr4.flac lovel=86 seq_length=4 seq_position=4
+
+<group>
+key=53
+volume=-11.4
+
+<region> sample=../Samples/lofi/ride/lofi_ride_bell_vl1_rr1.flac hivel=42 seq_length=3
+<region> sample=../Samples/lofi/ride/lofi_ride_bell_vl1_rr2.flac hivel=42 seq_length=3 seq_position=2
+<region> sample=../Samples/lofi/ride/lofi_ride_bell_vl1_rr3.flac hivel=42 seq_length=3 seq_position=3
+<region> sample=../Samples/lofi/ride/lofi_ride_bell_vl2_rr1.flac lovel=43 hivel=85 seq_length=3
+<region> sample=../Samples/lofi/ride/lofi_ride_bell_vl2_rr2.flac lovel=43 hivel=85 seq_length=3 seq_position=2
+<region> sample=../Samples/lofi/ride/lofi_ride_bell_vl2_rr3.flac lovel=43 hivel=85 seq_length=3 seq_position=3
+<region> sample=../Samples/lofi/ride/lofi_ride_bell_vl3_rr1.flac lovel=86 seq_length=3
+<region> sample=../Samples/lofi/ride/lofi_ride_bell_vl3_rr2.flac lovel=86 seq_length=3 seq_position=2
+<region> sample=../Samples/lofi/ride/lofi_ride_bell_vl3_rr3.flac lovel=86 seq_length=3 seq_position=3
+
+<group>
+key=55
+volume=-11.4
+
+<region> sample=../Samples/lofi/flatride/lofi_flatride_crash_vl1.flac hivel=31
+<region> sample=../Samples/lofi/flatride/lofi_flatride_crash_vl2.flac lovel=32 hivel=63
+<region> sample=../Samples/lofi/flatride/lofi_flatride_crash_vl3.flac lovel=64 hivel=95
+<region> sample=../Samples/lofi/flatride/lofi_flatride_crash_vl4.flac lovel=96
+
+<group>
+key=59
+volume=-11.4
+
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl1_rr1.flac hivel=42 seq_length=4
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl1_rr2.flac hivel=42 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl1_rr3.flac hivel=42 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl1_rr4.flac hivel=42 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl2_rr1.flac lovel=43 hivel=85 seq_length=4
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl2_rr2.flac lovel=43 hivel=85 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl2_rr3.flac lovel=43 hivel=85 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl2_rr4.flac lovel=43 hivel=85 seq_length=4 seq_position=4
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl3_rr1.flac lovel=86 seq_length=4
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl3_rr2.flac lovel=86 seq_length=4 seq_position=2
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl3_rr3.flac lovel=86 seq_length=4 seq_position=3
+<region> sample=../Samples/lofi/flatride/lofi_flatride_ride_vl3_rr4.flac lovel=86 seq_length=4 seq_position=4
+

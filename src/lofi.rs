@@ -232,3 +232,82 @@ mod demo {
         w.finalize().unwrap();
     }
 }
+
+#[cfg(test)]
+mod kits_demo {
+    /// NOODLE_KITS="lofi.sfz;jazz.sfz;balkan.sfz" cargo test --release kits_demo -- --ignored:
+    /// /tmp/kits_demo.wav — the lo-fi kit's boom-bap with chords through the tape, the jazz kit
+    /// dry, then rachenitsa in 7/8 on the Balkan kit
+    #[test]
+    #[ignore]
+    fn kits_demo() {
+        let Ok(paths) = std::env::var("NOODLE_KITS") else { return };
+        let kits: Vec<crate::native::Native> = paths
+            .split(';')
+            .map(|p| crate::native::Native::new(&crate::native::InstDef::Sampler(std::sync::Arc::new(crate::sampler::load(std::path::Path::new(p)).expect(p))), 48000.0))
+            .collect();
+        let sr = 48000.0f32;
+        let notes = [36u8, 38, 39, 42, 46, 45, 50, 49];
+        let mut out: Vec<f32> = Vec::new();
+        let chord = crate::analog::LOFI.iter().find(|p| p.name == "Jazzy chord (min 9)").unwrap();
+        let mut keys = crate::analog::Player::new(*chord, sr);
+        let mut tape = super::Tape::new(sr);
+        let k = super::cozy(0.6);
+        let find = |n: &str| crate::drums::PATTERNS.iter().find(|x| x.0 == n).map(|x| (x.1, x.2 as usize)).unwrap();
+        let rach = crate::drums::BALKAN.iter().find(|x| x.0.starts_with("Rachenitsa")).map(|x| (x.1, x.2 as usize)).unwrap();
+        let parts: [(usize, ([u16; 8], usize), f32, bool, bool); 3] = [(0, find("Boom bap (lazy)"), 78.0, true, true), (1, find("Lo-fi chill"), 88.0, false, false), (2, rach, 300.0, false, false)];
+        let mut kits = kits;
+        for (ki, (rows, steps), bpm, tape_on, chords) in parts {
+            let step = (sr * 60.0 / bpm / 4.0) as usize;
+            let swing = if chords { step / 6 } else { 0 };
+            let prog = [57u8, 50, 55, 48];
+            for bar in 0..4 {
+                for st in 0..steps {
+                    if chords && st == 0 {
+                        if bar > 0 {
+                            keys.note_off(prog[bar - 1]);
+                        }
+                        keys.note_on(prog[bar], 76);
+                    }
+                    for (r, bits) in rows.iter().enumerate() {
+                        if bits & (1 << st) != 0 {
+                            kits[ki].midi(0x90, notes[r] as i32, if r == 3 { 70 + (st % 4) as i32 * 8 } else if st == 0 { 118 } else { 100 });
+                            if r == 0 {
+                                tape.duck = 1.0;
+                            }
+                        }
+                    }
+                    let n = if st % 2 == 0 { step + swing } else { step - swing };
+                    let (mut dl, mut dr, mut ml, mut mr) = (vec![0.0f32; n], vec![0.0f32; n], vec![0.0f32; n], vec![0.0f32; n]);
+                    kits[ki].render(&mut dl, &mut dr);
+                    if chords {
+                        keys.render(&mut ml, &mut mr);
+                    }
+                    let g = kits[ki].loudness_trim();
+                    for i in 0..n {
+                        let d = [dl[i] * g, dr[i] * g];
+                        let m = [ml[i] * 0.6, mr[i] * 0.6];
+                        let y = if tape_on {
+                            let pg = tape.pump_gain(&k);
+                            tape.process([m[0] * pg + d[0], m[1] * pg + d[1]], &k)
+                        } else {
+                            [m[0] + d[0], m[1] + d[1]]
+                        };
+                        out.push(y[0] * 1.4);
+                        out.push(y[1] * 1.4);
+                    }
+                }
+            }
+            if chords {
+                keys.note_off(prog[3]);
+            }
+            out.extend(std::iter::repeat_n(0.0, 48000));
+        }
+        let spec = hound::WavSpec { channels: 2, sample_rate: 48000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut w = hound::WavWriter::create("/tmp/kits_demo.wav", spec).unwrap();
+        for s in out {
+            w.write_sample((s.clamp(-1.0, 1.0) * 32767.0) as i16).unwrap();
+        }
+        w.finalize().unwrap();
+    }
+}

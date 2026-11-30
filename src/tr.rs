@@ -473,3 +473,30 @@ mod balkan_demo {
         w.finalize().unwrap();
     }
 }
+
+#[cfg(test)]
+mod kit_level {
+    /// NOODLE_KIT=path/to/kit.sfz cargo test --release kit_level -- --ignored --nocapture:
+    /// a recorded kit's level per row, against the chip 80s kit (both through their engine trim)
+    #[test]
+    #[ignore]
+    fn kit_level() {
+        let Ok(path) = std::env::var("NOODLE_KIT") else { return };
+        let inst = std::sync::Arc::new(crate::sampler::load(std::path::Path::new(&path)).expect("kit"));
+        let def = crate::native::InstDef::Sampler(inst);
+        for note in [36u8, 38, 39, 42, 46, 45, 50, 49] {
+            let mut out = String::new();
+            for which in 0..2 {
+                let mut n = if which == 0 { crate::native::Native::new(&crate::native::InstDef::ChipDrums(5), 48000.0) } else { crate::native::Native::new(&def, 48000.0) };
+                n.midi(0x90, note as i32, 100);
+                let (mut l, mut r) = (vec![0.0f32; 24000], vec![0.0f32; 24000]);
+                n.render(&mut l, &mut r);
+                let g = n.loudness_trim();
+                let e: f32 = l.iter().zip(&r).map(|(a, b)| (a * g).powi(2) + (b * g).powi(2)).sum::<f32>() / 48000.0;
+                let pk = l.iter().chain(r.iter()).fold(0.0f32, |a, &b| a.max((b * g).abs()));
+                out += &format!(" | {} {:.1} dB pk {:.2}", if which == 0 { "chip80s" } else { "kit" }, 10.0 * e.log10(), pk);
+            }
+            println!("note {note}:{out}");
+        }
+    }
+}

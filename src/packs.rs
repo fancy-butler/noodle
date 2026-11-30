@@ -18,6 +18,9 @@ pub enum Src {
     Sf2(&'static str, &'static str, &'static str),
     /// built by Noodle from separate recordings (see pipe_pack.rs)
     Highland,
+    /// Noodle's own .sfz (bundled in the app) playing samples from a GitHub repo: saved at that
+    /// path in the repo's folder, so its sample paths resolve there (owner, repo, branch, path, text)
+    Kit(&'static str, &'static str, &'static str, &'static str, &'static str),
 }
 
 #[derive(Clone, Copy)]
@@ -27,6 +30,14 @@ pub struct Pack {
     pub src: Src,
     pub credit: &'static str,
 }
+
+const VDRUMS: (&str, &str, &str) = ("sfzinstruments", "virtuosity_drums", "master");
+/// The recorded drum kits (the drum machine offers them in its kit menu).
+pub const KITS: &[Pack] = &[
+    Pack { name: "Jazz kit (recorded)", group: "Drum kits", src: Src::Kit(VDRUMS.0, VDRUMS.1, VDRUMS.2, "Programs/Noodle jazz kit.sfz", include_str!("../sounds/kits/jazz.sfz")), credit: "Virtuosity Drums · Versilian Studios & Karoryfer Samples · CC0" },
+    Pack { name: "Lo-fi kit (recorded)", group: "Drum kits", src: Src::Kit(VDRUMS.0, VDRUMS.1, VDRUMS.2, "Programs/Noodle lo-fi kit.sfz", include_str!("../sounds/kits/lofi.sfz")), credit: "Virtuosity Drums (vintage mic) · Versilian Studios & Karoryfer Samples · CC0" },
+    Pack { name: "Balkan kit (recorded)", group: "Drum kits", src: Src::Kit(VCSL.0, VCSL.1, VCSL.2, "Membranophones/Noodle Balkan kit.sfz", include_str!("../sounds/kits/balkan.sfz")), credit: "VCSL · Versilian Studios · CC0" },
+];
 
 const VSCO: (&str, &str, &str) = ("sgossner", "VSCO-2-CE", "SFZ");
 const VCSL: (&str, &str, &str) = ("sgossner", "VCSL", "sfz");
@@ -182,7 +193,7 @@ pub fn installed_path(p: &Pack) -> PathBuf {
     match p.src {
         // one component at a time, so on Windows it's all backslashes — the same path (and so the
         // same sound id) as the folder scan gives; "a/b" joined whole kept forward slashes
-        Src::Sfz(owner, repo, _, path) => path.split('/').fold(root().join(format!("{owner}-{repo}")), |p, s| p.join(s)),
+        Src::Sfz(owner, repo, _, path) | Src::Kit(owner, repo, _, path, _) => path.split('/').fold(root().join(format!("{owner}-{repo}")), |p, s| p.join(s)),
         Src::Sf2(_, file, _) => crate::sounds::user_dir().join("soundfonts").join(file),
         Src::Highland => crate::pipe_pack::sfz_path(),
     }
@@ -466,7 +477,12 @@ impl Downloads {
                 std::fs::rename(&tmp, &dest).map_err(|e| e.to_string())?;
                 Ok(dest)
             }
-            Src::Sfz(owner, repo, branch, sfz) => {
+            Src::Sfz(..) | Src::Kit(..) => {
+                let (owner, repo, branch, sfz, bundled) = match p.src {
+                    Src::Kit(o, r, b, s, t) => (o, r, b, s, Some(t)),
+                    Src::Sfz(o, r, b, s) => (o, r, b, s, None),
+                    _ => unreachable!(),
+                };
                 let base = root().join(format!("{owner}-{repo}"));
                 // the .sfz and anything it #includes
                 let mut texts: Vec<(String, Vec<u8>)> = Vec::new();
@@ -477,7 +493,11 @@ impl Downloads {
                     if texts.iter().any(|t| t.0 == f) || texts.len() > 64 {
                         continue;
                     }
-                    let b = fetch(&raw_url(owner, repo, branch, &f))?;
+                    // a kit's own .sfz comes with Noodle; everything else from the repo
+                    let b = match bundled {
+                        Some(t) if f == sfz => t.as_bytes().to_vec(),
+                        _ => fetch(&raw_url(owner, repo, branch, &f))?,
+                    };
                     let (inc, smp) = sfz_refs_in(&String::from_utf8_lossy(&b), &mut dp);
                     // includes are relative to the top .sfz's folder (SFZ spec)
                     let dir = parent(sfz).to_string();
@@ -562,6 +582,24 @@ pub fn remove(p: &Pack) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kits_resolve_to_their_samples() {
+        // each kit's sample paths, from where its .sfz sits in the repo, land on real repo paths
+        for k in KITS {
+            let Src::Kit(_, _, _, sfz, text) = k.src else { panic!("{} isn't a kit", k.name) };
+            let mut dp = String::new();
+            let (inc, smp) = sfz_refs_in(text, &mut dp);
+            assert!(inc.is_empty(), "{}: includes", k.name);
+            assert!(smp.len() > 30, "{}: {} samples", k.name, smp.len());
+            for s in smp {
+                let p = normalize(&format!("{}/{s}", parent(sfz)));
+                assert!(!p.contains(".."), "{}: {p}", k.name);
+                assert!(p.starts_with("Samples/") || p.starts_with("Membranophones/Struck Membranophones/") || p.starts_with("Idiophones/Struck Idiophones/"), "{}: {p}", k.name);
+                assert!(p.ends_with(".flac") || p.ends_with(".wav"), "{}: {p}", k.name);
+            }
+        }
+    }
 
     #[test]
     fn refs_and_paths() {

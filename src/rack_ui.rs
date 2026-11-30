@@ -614,10 +614,38 @@ impl App {
         }
     }
 
+    /// The drum machine's kit: None = the SoundFont's, 0.. chip kits, 100.. synth drum machines,
+    /// 200.. recorded kits (loaded in the background; one not downloaded yet is fetched first).
     pub(super) fn set_drum_kit_chip(&mut self, k: Option<usize>) {
+        if let Some(k) = k.filter(|k| *k >= 200) {
+            let Some(pk) = crate::packs::KITS.get(k - 200) else { return };
+            if !crate::packs::installed(pk) {
+                // get it, then switch to it when it's here (see drum_card)
+                self.kit_pending = Some(k);
+                self.dl.start(*pk, self.egui_ctx.clone());
+                return;
+            }
+            self.s.drum_chip = Some(k);
+            let (path, tx) = (crate::packs::installed_path(pk), self.tx.clone());
+            std::thread::spawn(move || {
+                if let Ok(i) = crate::sampler::load(&path) {
+                    let _ = tx.send(Cmd::DrumInst(Some(Arc::new(crate::native::InstDef::Sampler(Arc::new(i))))));
+                }
+            });
+            return;
+        }
         self.s.drum_chip = k;
         let inst = k.map(|k| Arc::new(if k >= 100 { crate::native::InstDef::TrDrums(k - 100) } else { crate::native::InstDef::ChipDrums(k) }));
         let _ = self.tx.send(Cmd::DrumInst(inst));
+    }
+
+    /// What the rows play in this kit, where it isn't kick, snare …
+    fn kit_rows(&self) -> Option<[&'static str; DRUM_ROWS]> {
+        match self.s.drum_chip {
+            Some(102) | Some(202) => crate::tr::row_names(2),
+            Some(200) | Some(201) => Some(["Kick", "Snare", "Rim click", "Hat", "Open hat", "Lo tom", "Hi tom", "Crash"]),
+            _ => None,
+        }
     }
 
     /// Every drum slot as it stands: (rows, steps, accents).
@@ -642,6 +670,17 @@ impl App {
     }
 
     pub(super) fn drum_card(&mut self, ui: &mut egui::Ui) {
+        // a recorded kit that was downloading: switch to it once it's here
+        if let Some(k) = self.kit_pending {
+            match crate::packs::KITS.get(k - 200).map(|p| (crate::packs::installed(p), self.dl.status(p.name))) {
+                Some((true, _)) => {
+                    self.kit_pending = None;
+                    self.set_drum_kit_chip(Some(k));
+                }
+                Some((_, Some(crate::packs::Status::Failed(_)))) | None => self.kit_pending = None,
+                _ => ui.ctx().request_repaint_after(std::time::Duration::from_millis(300)),
+            }
+        }
         let st = self.drum_state();
         self.drum_hist.track(&st);
         let p = self.p.clone();
@@ -703,6 +742,7 @@ impl App {
                 }
                 let kit = p.drum_kit.load(Relaxed);
                 let kname = match self.s.drum_chip {
+                    Some(k) if k >= 200 => crate::packs::KITS.get(k - 200).map(|p| p.name).unwrap_or("Kit").to_string(),
                     Some(k) if k >= 100 => format!("{}", crate::tr::MODELS[(k - 100).min(crate::tr::MODELS.len() - 1)]),
                     Some(k) => format!("👾 {}", crate::chip::DRUM_KITS[k.min(crate::chip::DRUM_KITS.len() - 1)]),
                     None => KITS.iter().find(|k| k.1 == kit).map(|k| k.0).unwrap_or("Kit").to_string(),
@@ -713,6 +753,16 @@ impl App {
                         if ui.selectable_label(self.s.drum_chip.is_none() && kit == *prog, *n).clicked() {
                             p.drum_kit.store(*prog, Relaxed);
                             chip_pick = Some(None);
+                        }
+                    }
+                    ui.separator();
+                    ui.label(RichText::new("Recorded kits (free, downloaded once)").size(11.0).color(text_dim()));
+                    for (i, pk) in crate::packs::KITS.iter().enumerate() {
+                        let have = crate::packs::installed(pk);
+                        let busy = matches!(self.dl.status(pk.name), Some(crate::packs::Status::Working(..)));
+                        let label = if have { pk.name.to_string() } else if busy { format!("⏳ {} …", pk.name) } else { format!("⬇ {}", pk.name) };
+                        if ui.selectable_label(self.s.drum_chip == Some(200 + i), label).on_hover_text(pk.credit).clicked() {
+                            chip_pick = Some(Some(200 + i));
                         }
                     }
                     ui.separator();
@@ -854,7 +904,7 @@ impl App {
                 let rect = Rect::from_min_size(full.min + Vec2::new(0.0, led_h), Vec2::new(size.x, chh * nrows as f32 + 3.0));
                 let accents = p.drum_accent[sel].load(Relaxed);
                 // a kit whose rows aren't kick, snare …: its own names
-                let row_names = self.s.drum_chip.filter(|k| *k >= 100).and_then(|k| crate::tr::row_names(k - 100));
+                let row_names = self.kit_rows();
                 let step = if playing && cur == sel { p.drum_step.load(Relaxed) } else { 255 };
                 let len = p.drum_bank_len[sel].load(Relaxed) as usize;
                 let mute = p.drum_mute.load(Relaxed);
@@ -984,8 +1034,8 @@ impl App {
             });
             // the synth drum machines: tune and decay for each drum, like the knobs above each
             // instrument on the real boxes
-            if self.s.drum_chip.is_some_and(|k| k >= 100) {
-                let short: [&str; DRUM_ROWS] = self.s.drum_chip.and_then(|k| crate::tr::row_names(k - 100)).unwrap_or(["Kick", "Snare", "Clap", "Hat", "Open hat", "Lo tom", "Hi tom", "Crash"]);
+            if self.s.drum_chip.is_some_and(|k| (100..200).contains(&k)) {
+                let short: [&str; DRUM_ROWS] = self.kit_rows().unwrap_or(["Kick", "Snare", "Clap", "Hat", "Open hat", "Lo tom", "Hi tom", "Crash"]);
                 let col = Color32::from_rgb(0xf0, 0x8c, 0x22);
                 for (name, which) in [("TUNE", 0), ("DECAY", 1)] {
                     ui.horizontal(|ui| {

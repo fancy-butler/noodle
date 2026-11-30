@@ -37,7 +37,13 @@ impl App {
         }
         self.s.drum_sel = 0;
         p.drum_cur.store(0, Relaxed);
-        self.set_drum_kit_chip(Some(103));
+        // the recorded lo-fi kit; the first time, the dusty synth kit plays while it downloads
+        if crate::packs::KITS.get(1).is_some_and(crate::packs::installed) {
+            self.set_drum_kit_chip(Some(201));
+        } else {
+            self.set_drum_kit_chip(Some(103));
+            self.set_drum_kit_chip(Some(201));
+        }
         self.set_preset(false, (sounds::LOFI_BANK, 0));
         p.reverb.set(0.3);
         self.s.tape_on = true;
@@ -60,7 +66,7 @@ impl App {
                 }
                 if ui
                     .add(egui::Button::new(RichText::new("☕ Cozy groove").strong().size(14.0).color(Color32::from_rgb(0x2a, 0x1e, 0x14))).fill(Color32::from_rgb(0xf2, 0xd6, 0xa8)).corner_radius(8.0).min_size(Vec2::new(0.0, 28.0)))
-                    .on_hover_text("Set up a lo-fi groove: a lazy boom-bap on the dusty kit at 78, swung, a dusty e-piano, the tape on — and the drums rolling")
+                    .on_hover_text("Set up a lo-fi groove: a lazy boom-bap on the recorded lo-fi kit at 78, swung, a dusty e-piano, the tape on — and the drums rolling. The first time, the kit downloads (about 130 MB) while a synth kit fills in.")
                     .clicked()
                 {
                     self.cozy_groove();

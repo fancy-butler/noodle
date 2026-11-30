@@ -1,0 +1,118 @@
+// Balkan kit (recorded) — built by Noodle (scripts/make_kits.py) from VCSL by Versilian
+// Studios, CC0: a concert bass drum for the tapan, darbuka, frame drums, finger cymbals and
+// tambourine. Each drum levelled by measured loudness.
+
+<control>
+
+<global>
+loop_mode=one_shot
+amp_veltrack=100
+ampeg_release=0.4
+
+// tapan dum (bass drum)
+<group>
+key=36
+volume=5.9
+<region> sample=Struck Membranophones/Bass Drum 2/bassdrum_hit_pp1.wav lovel=1 hivel=40 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Bass Drum 2/bassdrum_hit_pp2.wav lovel=1 hivel=40 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Bass Drum 2/bassdrum_hit_mp1.wav lovel=41 hivel=70 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Bass Drum 2/bassdrum_hit_mp2.wav lovel=41 hivel=70 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Bass Drum 2/bassdrum_hit_mf1.wav lovel=71 hivel=100 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Bass Drum 2/bassdrum_hit_mf2.wav lovel=71 hivel=100 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Bass Drum 2/bassdrum_hit_f.wav lovel=101 hivel=118
+<region> sample=Struck Membranophones/Bass Drum 2/bassdrum_hit_ff.wav lovel=119 hivel=127
+
+// switch (small frame drum, muted)
+<group>
+key=38
+volume=17.9
+<region> sample=Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav lovel=1 hivel=80 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr2_Sum.wav lovel=1 hivel=80 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Frame Drum/HDrumS_HitMuted_v3_rr1_Sum.wav lovel=81 hivel=127 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Frame Drum/HDrumS_HitMuted_v3_rr2_Sum.wav lovel=81 hivel=127 seq_length=2 seq_position=2
+
+// tek (darbuka rim)
+<group>
+key=39
+volume=6.8
+<region> sample=Struck Membranophones/Darbuka/Darbuka_2_hit_vl1_rr1.wav lovel=1 hivel=80 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Darbuka/Darbuka_2_hit_vl1_rr2.wav lovel=1 hivel=80 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Darbuka/Darbuka_2_hit_vl2_rr1.wav lovel=81 hivel=127 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Darbuka/Darbuka_2_hit_vl2_rr2.wav lovel=81 hivel=127 seq_length=2 seq_position=2
+
+// ka (darbuka slap)
+<group>
+key=42
+volume=9.6
+<region> sample=Struck Membranophones/Darbuka/Darbuka_3_hit_vl1_rr1.wav lovel=1 hivel=80 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Darbuka/Darbuka_3_hit_vl1_rr2.wav lovel=1 hivel=80 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Darbuka/Darbuka_3_hit_vl2_rr1.wav lovel=81 hivel=127 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Darbuka/Darbuka_3_hit_vl2_rr2.wav lovel=81 hivel=127 seq_length=2 seq_position=2
+
+// zils (finger cymbals)
+<group>
+key=46
+volume=24.0
+<region> sample=../Idiophones/Struck Idiophones/Finger Cymbals/Fing_Cymb.wav lovel=1 hivel=127
+
+// doum (darbuka centre)
+<group>
+key=45
+volume=-3.6
+<region> sample=Struck Membranophones/Darbuka/Darbuka_1_hit_vl1_rr1.wav lovel=1 hivel=80 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Darbuka/Darbuka_1_hit_vl1_rr2.wav lovel=1 hivel=80 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Darbuka/Darbuka_1_hit_vl2_rr1.wav lovel=81 hivel=127 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Darbuka/Darbuka_1_hit_vl2_rr2.wav lovel=81 hivel=127 seq_length=2 seq_position=2
+
+// def (small frame drum)
+<group>
+key=50
+volume=17.1
+<region> sample=Struck Membranophones/Frame Drum/HDrumS_Hit_v2_rr1_Sum.wav lovel=1 hivel=80 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Frame Drum/HDrumS_Hit_v2_rr2_Sum.wav lovel=1 hivel=80 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr1_Sum.wav lovel=81 hivel=127 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr2_Sum.wav lovel=81 hivel=127 seq_length=2 seq_position=2
+
+// tambourine
+<group>
+key=49
+volume=17.0
+<region> sample=../Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v1_rr1_Mid.wav lovel=1 hivel=80
+<region> sample=../Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v2_rr1_Mid.wav lovel=81 hivel=127
+
+// large frame drum
+<group>
+key=41
+volume=10.6
+<region> sample=Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav lovel=1 hivel=80 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr2_Sum.wav lovel=1 hivel=80 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav lovel=81 hivel=127 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr2_Sum.wav lovel=81 hivel=127 seq_length=2 seq_position=2
+
+// large frame drum, muted
+<group>
+key=43
+volume=11.6
+<region> sample=Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav lovel=1 hivel=80 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr2_Sum.wav lovel=1 hivel=80 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Frame Drum/HDrumL_HitMuted_v3_rr1_Sum.wav lovel=81 hivel=127 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Frame Drum/HDrumL_HitMuted_v3_rr2_Sum.wav lovel=81 hivel=127 seq_length=2 seq_position=2
+
+// darbuka slap 2
+<group>
+key=47
+volume=8.9
+<region> sample=Struck Membranophones/Darbuka/Darbuka_4_hit_vl1_rr1.wav lovel=1 hivel=80 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Darbuka/Darbuka_4_hit_vl1_rr2.wav lovel=1 hivel=80 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Darbuka/Darbuka_4_hit_vl2_rr1.wav lovel=81 hivel=127 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Darbuka/Darbuka_4_hit_vl2_rr2.wav lovel=81 hivel=127 seq_length=2 seq_position=2
+
+// darbuka slap 3
+<group>
+key=48
+volume=15.0
+<region> sample=Struck Membranophones/Darbuka/Darbuka_5_hit_vl1_rr1.wav lovel=1 hivel=80 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Darbuka/Darbuka_5_hit_vl1_rr2.wav lovel=1 hivel=80 seq_length=2 seq_position=2
+<region> sample=Struck Membranophones/Darbuka/Darbuka_5_hit_vl2_rr1.wav lovel=81 hivel=127 seq_length=2 seq_position=1
+<region> sample=Struck Membranophones/Darbuka/Darbuka_5_hit_vl2_rr2.wav lovel=81 hivel=127 seq_length=2 seq_position=2
+
