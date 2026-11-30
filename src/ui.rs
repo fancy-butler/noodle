@@ -1123,6 +1123,13 @@ impl App {
                 let inst = Some(Arc::new(crate::native::InstDef::Analog(pt)));
                 let _ = self.tx.send(Cmd::Program { layer, bank: 0, prog: 0, inst });
             }
+            sounds::FM_BANK => {
+                let all = crate::fm::patches();
+                if let Some(pt) = all.get(bp.1 as usize).or(all.first()) {
+                    let inst = Some(Arc::new(crate::native::InstDef::Fm(pt.patch, pt.gain)));
+                    let _ = self.tx.send(Cmd::Program { layer, bank: 0, prog: 0, inst });
+                }
+            }
             sounds::SAMPLE_BANK => {
                 if let Some(i) = self.inst_cache.get(&bp.1) {
                     let _ = self.tx.send(Cmd::Program { layer, bank: 0, prog: 0, inst: Some(i.clone()) });

@@ -34,8 +34,9 @@ Noodle is a lightweight Linux, Windows and macOS instrument with a soft spot for
 
 | | |
 |---|---|
-| **Synth view** | Arpeggiator, 8-row drum machine (16 or 12 steps, swing, pattern slots A–H, fills, an arrangement chain; presets from synthpop to bulgar), reverb, chorus, ping-pong delay, resonant filter, drive. |
+| **Synth view** | A rack: devices stacked between rails, brushed faceplates, LED-ringed knobs, an LCD for the patch; fold any device to 1U. Arpeggiator, 8-row drum machine (16 or 12 steps, swing, pattern slots A–H, fills, an arrangement chain; presets from synthpop to bulgar), reverb, chorus, ping-pong delay, resonant filter, drive. |
 | **🌆 Synthwave, Italo, Eurodance** | Supersaw, Juno-style chorused pads, Jupiter brass, gliding leads, hoovers, Moroder sequences, and an 80s kit with a gated-reverb snare. |
+| **🎹 FM (DX7)** | A six-operator, 32-algorithm FM engine (a port of Mutable Instruments Plaits' DX7 engine). Eight of Noodle's own patches (E.piano, bass, bells, brass, marimba, organ, clav, glass pad), and any DX7 bank (.syx, 32 voices) you put in the DX7 folder plays as it did on the DX7. |
 | **👾 Chiptune** | NES, Game Boy, C64 SID, Sega Genesis, Master System, Amiga and SNES voices with their real voice counts (hold a chord and it arpeggiates at frame rate). |
 | **Looper** | Record, close (snaps to bars), overdub; each layer keeps its own sound. |
 | **Layer / Split**, **Scales** (66, searchable, with Walk it and Snap), **Metronome**, **any keyboard size** 25–88, **MiniLab 3** mapped 1:1. |
@@ -86,8 +87,8 @@ cargo build --release
 
 ## Roadmap
 
-- A DX7 engine (msfa, Apache 2.0) that plays original DX7 patches; "inspired by" Moog/Juno/Jupiter presets for the analog engine
-- Export an arrangement or your playing to WAV and MIDI
+- Patch cables on the back of the rack (Tab to flip it round): the arpeggiator into the drums, an LFO into the filter
+- Export your own playing (the looper) to WAV and MIDI
 - Arrange: richer harmony, drones and regulator chords under the pipes, more bands
 - Uilleann: bellows and bag noise, drone strike-in, regulators on MiniLab pads, EWI breath → bag
 - Ornaments: kvetsh and tshok; timing checked against recorded players

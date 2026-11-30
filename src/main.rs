@@ -21,6 +21,7 @@ mod game;
 mod drone_rec;
 mod engine;
 mod export;
+mod fm;
 mod ornament;
 mod fingering;
 mod midi;
@@ -198,6 +199,9 @@ fn level_survey(args: &[String]) -> Result<(), String> {
     }
     for pt in analog::BANKS.iter().flat_map(|b| b.iter()).take(8) {
         measure(&mut eng, &format!("synthwave {}", pt.name), Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(native::InstDef::Analog(*pt))) }, &[60], &mut reference);
+    }
+    for pt in fm::own_patches() {
+        measure(&mut eng, &pt.name, Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(native::InstDef::Fm(pt.patch, pt.gain))) }, &[60], &mut reference);
     }
     for f in args.iter().skip(1) {
         let inst = sampler::load(std::path::Path::new(f))?;

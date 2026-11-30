@@ -816,6 +816,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
+name = "dx7"
+version = "0.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14f7ebb0106e3658a43f8639598f97cbec51071b643acc729b478fe080b65d19"
+
+[[package]]
 name = "ecolor"
 version = "0.33.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1891,12 +1897,13 @@ checksum = "2bf50223579dc7cdcfb3bfcacf7069ff68243f8c363f62ffa99cf000a6b9c451"
 
 [[package]]
 name = "noodle"
-version = "0.54.0"
+version = "0.55.0"
 dependencies = [
  "claxon",
  "cpal",
  "crossbeam-channel",
  "dirs",
+ "dx7",
  "eframe",
  "flate2",
  "hound",

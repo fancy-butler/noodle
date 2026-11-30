@@ -18,8 +18,9 @@ pub const CHIP_BANK: i32 = 2000;
 pub const SYNTH_BANK: i32 = 3000;
 pub const EURO_BANK: i32 = 3001;
 pub const ITALO_BANK: i32 = 3002;
+pub const FM_BANK: i32 = 4000;
 
-pub const GM_FAMILIES: [&str; 21] = [
+pub const GM_FAMILIES: [&str; 22] = [
     "Piano",
     "Chromatic perc.",
     "Organ",
@@ -41,6 +42,7 @@ pub const GM_FAMILIES: [&str; 21] = [
     "Synthwave",
     "Eurodance",
     "Italo disco",
+    "FM (DX7)",
 ];
 
 pub fn family(p: &PresetInfo) -> usize {
@@ -50,6 +52,7 @@ pub fn family(p: &PresetInfo) -> usize {
         SYNTH_BANK => 18,
         EURO_BANK => 19,
         ITALO_BANK => 20,
+        FM_BANK => 21,
         _ => (p.prog / 8).clamp(0, 15) as usize,
     }
 }
@@ -110,6 +113,9 @@ pub fn native_presets(extra: &[PathBuf]) -> (Vec<PresetInfo>, Vec<(i32, PathBuf)
         for (i, p) in bank.iter().enumerate() {
             v.push(PresetInfo { bank: SYNTH_BANK + b as i32, prog: i as i32, name: p.name.to_string() });
         }
+    }
+    for (i, p) in crate::fm::patches().iter().enumerate() {
+        v.push(PresetInfo { bank: FM_BANK, prog: i as i32, name: p.name.clone() });
     }
     (v, paths)
 }

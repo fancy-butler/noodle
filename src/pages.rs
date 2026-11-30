@@ -138,6 +138,17 @@ impl App {
             }
             ui.label(RichText::new("The 128 standard sounds; recorded instruments below work with any bank. Drop an .sf2 or .sfz on the window to add your own.").size(11.5).color(text_dim()));
         });
+        ui.horizontal_wrapped(|ui| {
+            let n = crate::fm::patches().len() - crate::fm::own_patches().len();
+            ui.label(RichText::new("DX7 patches").color(text_dim()));
+            ui.label(if n == 0 { "Noodle's own 8 FM sounds (Sounds › FM (DX7)). Put DX7 bank files (.syx, 32 voices) in the DX7 folder and restart Noodle to play them.".to_string() } else { format!("{n} from your DX7 banks, plus Noodle's own 8, under Sounds › FM (DX7)") });
+            if ui.button("📂 DX7 folder").clicked() {
+                let d = crate::fm::bank_dirs()[0].clone();
+                let _ = std::fs::create_dir_all(&d);
+                let opener = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
+                let _ = std::process::Command::new(opener).arg(d).spawn();
+            }
+        });
     }
 
     fn audio_midi_setup(&mut self, ui: &mut egui::Ui) {
