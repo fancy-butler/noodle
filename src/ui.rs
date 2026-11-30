@@ -425,6 +425,48 @@ fn arc_points(c: Pos2, r: f32, a0: f32, a1: f32) -> Vec<Pos2> {
 }
 
 /// A synth-style knob. Drag up/down (or scroll) to change, double-click to reset.
+thread_local! {
+    /// The Synth view draws its panels as a rack of hardware (set while its panels are drawn).
+    static RACK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+fn rack() -> bool {
+    RACK.with(|r| r.get())
+}
+
+/// A rack device's colour, by its name: the strip across its top and its power LED.
+fn rack_colour(title: &str) -> Color32 {
+    match title {
+        "SOUND" => LIVE,
+        "DRUMS" => Color32::from_rgb(0xff, 0x4d, 0x5e),
+        "ARPEGGIATOR" => ARP,
+        "LOOPER" => LOOPC,
+        _ => YOURS,
+    }
+}
+
+/// A screw head in a rack ear.
+fn rack_screw(p: &egui::Painter, c: Pos2) {
+    p.circle_filled(c, 5.0, Color32::from_gray(150));
+    p.circle_stroke(c, 5.0, Stroke::new(1.0_f32, Color32::from_gray(70)));
+    p.line_segment([c + Vec2::new(-3.0, 1.5), c + Vec2::new(3.0, -1.5)], Stroke::new(1.6_f32, Color32::from_gray(60)));
+}
+
+/// An LCD readout, the way a hardware synth shows its patch name.
+fn lcd(ui: &mut egui::Ui, text: &str, w: f32) {
+    let (r, _) = ui.allocate_exact_size(Vec2::new(w, 24.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(r, 3.0, Color32::from_rgb(0x0c, 0x1a, 0x10));
+    p.rect_stroke(r, 3.0, Stroke::new(1.0_f32, Color32::from_gray(20)), egui::StrokeKind::Inside);
+    // faint scanlines
+    let mut y = r.top() + 2.0;
+    while y < r.bottom() {
+        p.line_segment([Pos2::new(r.left() + 2.0, y), Pos2::new(r.right() - 2.0, y)], Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(80, 255, 120, 8)));
+        y += 3.0;
+    }
+    let t: String = text.to_uppercase().chars().take((w / 8.5) as usize).collect();
+    p.text(Pos2::new(r.left() + 7.0, r.center().y), Align2::LEFT_CENTER, t, FontId::monospace(13.0), Color32::from_rgb(0x6c, 0xff, 0x8c));
+}
+
 fn knob(ui: &mut egui::Ui, label: &str, v: &mut f32, default: f32, col: Color32, fmt: impl Fn(f32) -> String) -> bool {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(54.0, 64.0), Sense::click_and_drag());
     let mut changed = false;
@@ -456,6 +498,31 @@ fn knob(ui: &mut egui::Ui, label: &str, v: &mut f32, default: f32, col: Color32,
     let r = 17.0;
     let a0 = std::f32::consts::PI * 0.75;
     let a1 = std::f32::consts::PI * 2.25;
+    if rack() {
+        // hardware: tick marks, a black ribbed cap with a white line, an LED ring
+        for i in 0..=10 {
+            let a = a0 + (a1 - a0) * i as f32 / 10.0;
+            let d = Vec2::new(a.cos(), a.sin());
+            p.line_segment([c + d * (r + 1.0), c + d * (r + 4.0)], Stroke::new(1.0_f32, Color32::from_gray(120)));
+        }
+        let lit = (*v * 10.0).round() as i32;
+        for i in 0..=10 {
+            let a = a0 + (a1 - a0) * i as f32 / 10.0;
+            let d = Vec2::new(a.cos(), a.sin());
+            p.circle_filled(c + d * (r - 1.0), 1.6, if i <= lit && *v > 0.003 { col } else { Color32::from_gray(45) });
+        }
+        p.circle_filled(c + Vec2::new(0.0, 1.5), r - 4.5, Color32::from_gray(8));
+        p.circle_filled(c, r - 5.0, Color32::from_gray(28));
+        p.circle_stroke(c, r - 5.0, Stroke::new(1.0_f32, Color32::from_gray(70)));
+        p.circle_filled(c, r - 9.0, Color32::from_gray(36));
+        let av = a0 + (a1 - a0) * *v;
+        let d = Vec2::new(av.cos(), av.sin());
+        p.line_segment([c + d * 3.0, c + d * (r - 6.0)], Stroke::new(2.2_f32, Color32::WHITE));
+        let txt = if resp.hovered() || resp.dragged() { fmt(*v) } else { label.to_uppercase() };
+        p.text(Pos2::new(c.x, rect.bottom() - 7.0), Align2::CENTER_CENTER, txt, FontId::proportional(10.0), if resp.hovered() { Color32::WHITE } else { Color32::from_gray(190) });
+        resp.on_hover_text(format!("{label}: {}\nDrag up/down · Shift = fine · double-click resets", fmt(*v)));
+        return changed;
+    }
     p.circle_filled(c, r - 4.0, card_hi());
     p.add(egui::Shape::line(arc_points(c, r, a0, a1), Stroke::new(3.5_f32, gray(55))));
     let av = a0 + (a1 - a0) * *v;
@@ -544,6 +611,9 @@ fn card<R>(ui: &mut egui::Ui, title: &str, width: f32, add: impl FnOnce(&mut egu
 }
 
 fn card_h<R>(ui: &mut egui::Ui, title: &str, width: f32, height: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    if rack() {
+        return rack_unit(ui, title, height, add);
+    }
     egui::Frame::new()
         .fill(card_bg())
         .corner_radius(10.0)
@@ -559,6 +629,81 @@ fn card_h<R>(ui: &mut egui::Ui, title: &str, width: f32, height: f32, add: impl 
             .inner
         })
         .inner
+}
+
+/// A device in the rack: the full width, a brushed faceplate, rack ears with screws, a colour
+/// strip and the device's name stencilled on, a power LED.
+fn rack_unit<R>(ui: &mut egui::Ui, title: &str, height: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let ear = 22.0;
+    let w = ui.available_width();
+    let top = ui.cursor().min;
+    let col = rack_colour(title);
+    let _ = height;
+    // folded down to a 1U strip (click the name): just the plate and its name
+    let fid = egui::Id::new(("rack_fold", title));
+    let folded = ui.ctx().data(|d| d.get_temp::<bool>(fid)).unwrap_or(false);
+    // the plate goes down first, the controls on top of it
+    let plate_idx = ui.painter().add(egui::Shape::Noop);
+    let mut out: Option<R> = None;
+    let mut add = Some(add);
+    let r = egui::Frame::new()
+        .inner_margin(egui::Margin { left: (ear + 12.0) as i8, right: (ear + 12.0) as i8, top: if folded { 14 } else { 22 }, bottom: if folded { 0 } else { 8 } })
+        .show(ui, |ui| {
+            ui.set_width(w - 2.0 * (ear + 12.0));
+            ui.visuals_mut().override_text_color = Some(Color32::from_gray(215));
+            if !folded {
+                out = add.take().map(|f| f(ui));
+            } else {
+                ui.add_space(14.0);
+            }
+        });
+    let rect = Rect::from_min_size(top, Vec2::new(w, r.response.rect.height()));
+    let mut shapes: Vec<egui::Shape> = Vec::new();
+    // faceplate: dark brushed metal (fine horizontal grain), bevelled edges
+    shapes.push(egui::Shape::rect_filled(rect, 2.0, Color32::from_rgb(0x2a, 0x2d, 0x31)));
+    let mut y = rect.top() + 1.0;
+    let mut k = 0u32;
+    while y < rect.bottom() {
+        k = k.wrapping_mul(1103515245).wrapping_add(12345);
+        let a = 4 + (k >> 16) % 7;
+        shapes.push(egui::Shape::line_segment([Pos2::new(rect.left() + ear, y), Pos2::new(rect.right() - ear, y)], Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, a as u8))));
+        y += 2.0;
+    }
+    shapes.push(egui::Shape::line_segment([rect.left_top(), rect.right_top()], Stroke::new(1.0_f32, Color32::from_gray(95))));
+    shapes.push(egui::Shape::line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(2.0_f32, Color32::from_gray(10))));
+    // rack ears with two screws each
+    for x in [rect.left(), rect.right() - ear] {
+        let e = Rect::from_min_size(Pos2::new(x, rect.top()), Vec2::new(ear, rect.height()));
+        shapes.push(egui::Shape::rect_filled(e, 1.0, Color32::from_rgb(0x3a, 0x3e, 0x44)));
+        shapes.push(egui::Shape::line_segment([Pos2::new(if x == rect.left() { e.right() } else { e.left() }, e.top()), Pos2::new(if x == rect.left() { e.right() } else { e.left() }, e.bottom())], Stroke::new(1.0_f32, Color32::from_gray(18))));
+    }
+    // colour strip and name, LED
+    let strip = Rect::from_min_size(Pos2::new(rect.left() + ear, rect.top()), Vec2::new(rect.width() - 2.0 * ear, 4.0));
+    shapes.push(egui::Shape::rect_filled(strip, 0.0, col));
+    ui.painter().set(plate_idx, egui::Shape::Vec(shapes));
+    let p = ui.painter();
+    for x in [rect.left() + ear / 2.0, rect.right() - ear / 2.0] {
+        rack_screw(p, Pos2::new(x, rect.top() + 12.0));
+        rack_screw(p, Pos2::new(x, rect.bottom() - 12.0));
+    }
+    let led = Pos2::new(rect.left() + ear + 14.0, rect.top() + 14.0);
+    p.circle_filled(led, 6.0, col.gamma_multiply(0.25));
+    p.circle_filled(led, 3.5, col);
+    p.text(Pos2::new(led.x + 12.0, led.y), Align2::LEFT_CENTER, format!("{} {title}", if folded { "▸" } else { "▾" }), FontId::monospace(13.0), Color32::from_gray(230));
+    p.text(Pos2::new(rect.right() - ear - 12.0, led.y), Align2::RIGHT_CENTER, "NOODLE", FontId::monospace(10.0), Color32::from_gray(120));
+    let hit = Rect::from_min_size(Pos2::new(led.x - 8.0, rect.top() + 4.0), Vec2::new(180.0, 20.0));
+    if ui.interact(hit, fid.with("hit"), Sense::click()).on_hover_text(if folded { "Unfold" } else { "Fold down to a 1U strip" }).clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(fid, !folded));
+    }
+    match out {
+        Some(o) => o,
+        // folded: the device's own controls weren't drawn this frame, so its return value is
+        // made by drawing them out of sight (nothing in Noodle reads it from a rack unit)
+        None => {
+            let mut hidden = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(Pos2::new(-10000.0, -10000.0), Vec2::new(10.0, 10.0))).invisible());
+            (add.take().unwrap())(&mut hidden)
+        }
+    }
 }
 
 fn big_toggle(ui: &mut egui::Ui, on: bool, label: &str, col: Color32, size: Vec2) -> egui::Response {
@@ -2387,6 +2532,22 @@ impl App {
                 ids.push(id);
             }
         }
+        if synth {
+            // the Synth view: a rack, one device above the other
+            RACK.with(|r| r.set(true));
+            ui.spacing_mut().item_spacing.y = 3.0;
+            for id in ids {
+                match id {
+                    0 => self.fx_card(ui),
+                    1 => self.wind_card(ui),
+                    2 => self.loop_card(ui),
+                    3 => self.drum_card(ui),
+                    _ => self.arp_card(ui),
+                }
+            }
+            RACK.with(|r| r.set(false));
+            return;
+        }
         let gap = ui.spacing().item_spacing.x;
         let avail = ui.available_width();
         let mut rows: Vec<Vec<u8>> = vec![Vec::new()];
@@ -2425,7 +2586,12 @@ impl App {
 
     fn fx_card(&mut self, ui: &mut egui::Ui) {
         let p = self.p.clone();
+        let patch = self.preset_name(self.s.main);
         card(ui, "SOUND", 262.0, |ui| {
+            if rack() {
+                lcd(ui, &patch, 260.0);
+                ui.add_space(4.0);
+            }
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let mut v = p.reverb.get();
@@ -7317,7 +7483,8 @@ impl eframe::App for App {
                 .frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 10, right: 10, top: 4, bottom: 8 }))
                 .show(ctx, |ui| self.piano(ui));
         }
-        if page == 0 && !self.s.hide_modules && !self.oc_mode && !self.uil_mode {
+        let synth_rack = page == 0 && self.s.play_view == 5 && !self.oc_mode && !self.uil_mode && !self.acc_mode;
+        if page == 0 && !self.s.hide_modules && !self.oc_mode && !self.uil_mode && !synth_rack {
             // the panels in a rail down the left: they tile into as many columns as the rail is
             // wide, scroll when they don't fit, and the staff keeps its full height
             // room left for the staff: the window less the fingering pane and ~480 px of music
@@ -7363,6 +7530,29 @@ impl eframe::App for App {
                     let rect = ui.available_rect_before_wrap();
                     ui.allocate_rect(rect, Sense::hover());
                     self.uil_screen(ui, rect);
+                    return;
+                }
+                if synth_rack {
+                    // the Synth view is a rack: devices stacked between rails, the way the gear
+                    // would sit in a studio
+                    let full = ui.available_rect_before_wrap();
+                    let p = ui.painter();
+                    p.rect_filled(full, 0.0, Color32::from_rgb(0x10, 0x11, 0x13));
+                    for x in [full.left(), full.right() - 10.0] {
+                        let rail = Rect::from_min_size(Pos2::new(x, full.top()), Vec2::new(10.0, full.height()));
+                        p.rect_filled(rail, 0.0, Color32::from_gray(52));
+                        let mut y = full.top() + 8.0;
+                        while y < full.bottom() {
+                            p.rect_filled(Rect::from_center_size(Pos2::new(rail.center().x, y), Vec2::new(4.0, 6.0)), 1.0, Color32::from_gray(14));
+                            y += 16.0;
+                        }
+                    }
+                    let inner = full.shrink2(Vec2::new(14.0, 4.0));
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+                        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                            self.modules(ui);
+                        });
+                    });
                     return;
                 }
                 self.view_bar(ui);
