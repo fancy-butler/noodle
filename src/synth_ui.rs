@@ -79,20 +79,72 @@ fn seg<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, opts: &[(T, &str)]) 
 
 const WAVES: [(Wave, &str); 6] = [(Wave::Saw, "SAW"), (Wave::Square, "SQR"), (Wave::Pwm, "PWM"), (Wave::Tri, "TRI"), (Wave::Super, "SUPER"), (Wave::Off, "OFF")];
 
+/// The synth families, in the order the picker shows them.
+const SYNTH_FAMILIES: [(i32, &str); 5] = [(sounds::SYNTH_BANK, "SYNTHWAVE"), (sounds::EURO_BANK, "EURODANCE"), (sounds::ITALO_BANK, "ITALO DISCO"), (sounds::CHIP_BANK, "CHIPTUNE"), (sounds::FM_BANK, "FM (DX7)")];
+
 impl App {
+    /// Pick the synth's sound right on the device: ◀ the patch's name ▶, or click the name for
+    /// every synth sound by family.
+    fn synth_picker(&mut self, ui: &mut egui::Ui, name: &str) {
+        let list: Vec<(i32, i32, String)> = SYNTH_FAMILIES
+            .iter()
+            .flat_map(|(b, _)| self.presets.iter().filter(move |p| p.bank == *b).map(|p| (p.bank, p.prog, p.name.clone())))
+            .collect();
+        let cur = list.iter().position(|x| (x.0, x.1) == self.s.main);
+        let mut pick: Option<(i32, i32)> = None;
+        ui.horizontal(|ui| {
+            if ui.button("◀").on_hover_text("Previous synth sound").clicked() && !list.is_empty() {
+                let i = cur.map(|c| (c + list.len() - 1) % list.len()).unwrap_or(0);
+                pick = Some((list[i].0, list[i].1));
+            }
+            let r = {
+                let before = ui.cursor().min;
+                lcd(ui, name, 260.0);
+                Rect::from_min_size(before, Vec2::new(260.0, 24.0))
+            };
+            let resp = ui.interact(r, ui.id().with("synth_lcd"), Sense::click()).on_hover_text("Choose a synth sound");
+            let popup = ui.id().with("synth_list");
+            if resp.clicked() {
+                ui.memory_mut(|m| m.toggle_popup(popup));
+            }
+            egui::popup_below_widget(ui, popup, &resp, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+                ui.set_min_width(300.0);
+                egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+                    for (b, fam) in SYNTH_FAMILIES {
+                        ui.label(RichText::new(fam).monospace().size(11.0).color(text_dim()));
+                        for x in list.iter().filter(|x| x.0 == b) {
+                            if ui.selectable_label((x.0, x.1) == self.s.main, &x.2).clicked() {
+                                pick = Some((x.0, x.1));
+                                ui.memory_mut(|m| m.close_popup(popup));
+                            }
+                        }
+                        ui.add_space(4.0);
+                    }
+                });
+            });
+            if ui.button("▶").on_hover_text("Next synth sound").clicked() && !list.is_empty() {
+                let i = cur.map(|c| (c + 1) % list.len()).unwrap_or(0);
+                pick = Some((list[i].0, list[i].1));
+            }
+        });
+        if let Some(bp) = pick {
+            self.set_preset(false, bp);
+            self.s.synth_main = Some(bp);
+        }
+    }
+
     /// The synth that's playing, as a rack device you can tweak: shown first in the Synth view.
     pub(super) fn synth_device(&mut self, ui: &mut egui::Ui) {
         match self.s.main.0 {
             sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK => self.analog_device(ui),
             sounds::FM_BANK => self.fm_device(ui),
-            _ => {
-                card(ui, "SYNTH", 300.0, |ui| {
-                    lcd(ui, "NO SYNTH LOADED", 260.0);
+            b => {
+                let name = self.preset_name(self.s.main);
+                let chip = b == sounds::CHIP_BANK;
+                card(ui, if chip { "CHIP" } else { "SYNTH" }, 300.0, |ui| {
+                    self.synth_picker(ui, if chip { &name } else { "NO SYNTH LOADED" });
                     ui.add_space(6.0);
-                    ui.label("The sound playing isn't one of Noodle's synths. Pick a Synthwave, Eurodance, Italo, chiptune or FM sound to see its controls here.");
-                    if ui.button("Load a synth").clicked() {
-                        self.set_preset(false, (sounds::SYNTH_BANK, 0));
-                    }
+                    ui.label(if chip { "A game console's sound chip, with its real voice count: hold a chord and it arpeggiates the way the console had to." } else { "The sound playing isn't one of Noodle's synths: pick one above (click the name for the list)." });
                 });
             }
         }
@@ -122,7 +174,7 @@ impl App {
         let mut ch = false;
         card(ui, "ANALOG SYNTH", 300.0, |ui| {
             ui.horizontal(|ui| {
-                lcd(ui, pt.name, 260.0);
+                self.synth_picker(ui, pt.name);
                 if ui.button("↺ Reset").on_hover_text("Back to the patch as it came").clicked() {
                     pt = orig;
                     ch = true;
@@ -235,7 +287,7 @@ impl App {
         let mut ch = false;
         card(ui, "FM SYNTH", 300.0, |ui| {
             ui.horizontal(|ui| {
-                lcd(ui, &cur.name, 260.0);
+                self.synth_picker(ui, &cur.name.clone());
                 if ui.button("↺ Reset").clicked() {
                     cur = orig.clone();
                     ch = true;

@@ -451,7 +451,7 @@ fn rack_plate(title: &str) -> (Color32, Color32) {
     match title {
         "ANALOG SYNTH" => (Color32::from_rgb(0xc9, 0xcd, 0xd3), Color32::from_rgb(0x1d, 0x20, 0x26)),
         "FM SYNTH" => (Color32::from_rgb(0x1f, 0x58, 0x62), Color32::from_rgb(0xe6, 0xf2, 0xf2)),
-        "SOUND" => (Color32::from_rgb(0xd8, 0x6b, 0x2e), Color32::from_rgb(0x22, 0x14, 0x0c)),
+        "SOUND" | "EFFECTS" => (Color32::from_rgb(0xd8, 0x6b, 0x2e), Color32::from_rgb(0x22, 0x14, 0x0c)),
         "DRUMS" => (Color32::from_rgb(0xe2, 0xda, 0xb6), Color32::from_rgb(0x2a, 0x26, 0x18)),
         "ARPEGGIATOR" => (Color32::from_rgb(0x2b, 0x3a, 0x33), Color32::from_rgb(0xd8, 0xe8, 0xdd)),
         "LOOPER" => (Color32::from_rgb(0x35, 0x2b, 0x4a), Color32::from_rgb(0xe4, 0xdc, 0xf2)),
@@ -462,7 +462,7 @@ fn rack_plate(title: &str) -> (Color32, Color32) {
 /// A rack device's colour, by its name: the strip across its top and its power LED.
 fn rack_colour(title: &str) -> Color32 {
     match title {
-        "SOUND" => LIVE,
+        "SOUND" | "EFFECTS" => LIVE,
         "DRUMS" => Color32::from_rgb(0xff, 0x4d, 0x5e),
         "ARPEGGIATOR" => ARP,
         "LOOPER" => LOOPC,
@@ -2667,7 +2667,7 @@ impl App {
     fn fx_card(&mut self, ui: &mut egui::Ui) {
         let p = self.p.clone();
         let patch = self.preset_name(self.s.main);
-        card(ui, "SOUND", 262.0, |ui| {
+        card(ui, if rack() { "EFFECTS" } else { "SOUND" }, 262.0, |ui| {
             let _ = &patch;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
