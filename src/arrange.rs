@@ -96,7 +96,7 @@ pub fn arrange(song_in: &Song, style: ArrStyle, seed: u32) -> Arrangement {
         // everyone playing the tune at once plays the same version of it (a variation per time
         // round, shared): players each taking their own variation at once was a mess
         let _ = salt;
-        let v = if p == 0 { m.clone() } else { vary(&m, &sc, beat, seed.wrapping_add(p as u32 * 131)) };
+        let v = if p == 0 { m.clone() } else { vary(&m, &sc, beat, song.compound.unwrap_or(false), seed.wrapping_add(p as u32 * 131)) };
         v.into_iter().map(|n| (n.0 + p as f64 * dur, n.1 + p as f64 * dur, n.2, n.3)).collect()
     };
     let total = dur * 2.0;
@@ -434,18 +434,36 @@ fn scale_of(m: &[N]) -> Vec<u8> {
     for n in m {
         w[(n.2 % 12) as usize] += (n.1 - n.0).max(0.01);
     }
+    // the tune's own mode: start from the major-scale set it fits best, then let a note it
+    // really leans on replace its semitone neighbour that it uses less (a klezmer freygish's
+    // E♭ and F♯, a raised leading note that's there on every cadence); a passing accidental,
+    // used less than the note it stands for, stays out
     const MAJ: [usize; 7] = [0, 2, 4, 5, 7, 9, 11];
-    let best = (0..12).max_by(|a, b| {
-        let sa: f64 = MAJ.iter().map(|i| w[(a + i) % 12]).sum();
-        let sb: f64 = MAJ.iter().map(|i| w[(b + i) % 12]).sum();
-        sa.partial_cmp(&sb).unwrap()
-    });
-    let r = best.unwrap_or(0);
-    let mut used = [false; 12];
-    for i in MAJ {
-        used[(r + i) % 12] = true;
+    let r = (0..12)
+        .max_by(|a, b| {
+            let sa: f64 = MAJ.iter().map(|i| w[(a + i) % 12]).sum();
+            let sb: f64 = MAJ.iter().map(|i| w[(b + i) % 12]).sum();
+            sa.partial_cmp(&sb).unwrap()
+        })
+        .unwrap_or(0);
+    let mut set: Vec<usize> = MAJ.iter().map(|i| (r + i) % 12).collect();
+    let mut out_of: Vec<usize> = (0..12).filter(|i| w[*i] > 0.0 && !set.contains(i)).collect();
+    out_of.sort_by(|a, b| w[*b].partial_cmp(&w[*a]).unwrap());
+    for u in out_of {
+        let nb: Vec<usize> = set.iter().copied().filter(|c| (*c + 1) % 12 == u || (u + 1) % 12 == *c).collect();
+        if let Some(c) = nb.into_iter().min_by(|a, b| w[*a].partial_cmp(&w[*b]).unwrap()) {
+            if w[u] > w[c] {
+                set.retain(|x| *x != c);
+                set.push(u);
+            }
+        }
     }
-    (12u8..120).filter(|k| used[(*k % 12) as usize]).collect()
+    let used = set;
+    let mut on = [false; 12];
+    for pc in used {
+        on[pc] = true;
+    }
+    (12u8..120).filter(|k| on[(*k % 12) as usize]).collect()
 }
 
 fn step(sc: &[u8], k: u8, by: i32) -> u8 {
@@ -551,13 +569,44 @@ mod tests {
     }
 
     #[test]
+    fn variations_stay_on_the_beat() {
+        // a jig: crotchet-quaver and dotted crotchets, quaver 0.2 s
+        let q = 0.2;
+        let mut m: Vec<N> = Vec::new();
+        let mut t = 0.0;
+        for (i, len) in [2, 1, 3, 2, 1, 3, 1, 1, 1, 3, 2, 1, 2, 1, 3, 3].iter().cycle().take(64).enumerate() {
+            let d = *len as f64 * q;
+            m.push((t, t + d, 62 + (i % 7) as u8 * 2, 90));
+            t += d;
+        }
+        let sc = scale_of(&m);
+        for seed in 0..20 {
+            for n in vary(&m, &sc, 3.0 * q, true, seed) {
+                let x = n.0 / q;
+                assert!((x - x.round()).abs() < 1e-6, "seed {seed}: a note at {:.3} s is off the quaver grid", n.0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_freygish_tune_keeps_its_own_scale() {
+        // D freygish: D E♭ F♯ G A B♭ C, plenty of E♭ and F♯, one passing E
+        let keys = [62u8, 63, 66, 67, 69, 67, 66, 63, 62, 63, 66, 69, 70, 69, 67, 66, 63, 62, 64, 62, 72, 70, 69, 66, 63, 62];
+        let m: Vec<N> = keys.iter().enumerate().map(|(i, k)| (i as f64 * 0.25, i as f64 * 0.25 + 0.25, *k, 90)).collect();
+        let mut pcs: Vec<u8> = scale_of(&m).iter().map(|k| k % 12).take(7).collect();
+        pcs.sort();
+        assert_eq!(pcs, vec![0, 2, 3, 6, 7, 9, 10]);
+    }
+
+    #[test]
     fn harmony_stays_in_the_scale_and_consonant() {
         // E minor with a raised D♯ leading note now and then: quavers at 0.25 s, beat 0.5
         let keys = [64u8, 66, 67, 69, 71, 69, 67, 66, 64, 63, 64, 66, 67, 71, 69, 67, 66, 63, 64, 64];
         let m: Vec<N> = keys.iter().enumerate().map(|(i, k)| (i as f64 * 0.25, i as f64 * 0.25 + 0.25, *k, 90)).collect();
         let sc = scale_of(&m);
-        // G major / E minor collection: no D♯, no C♯
-        assert!(!sc.iter().any(|k| k % 12 == 3 || k % 12 == 1), "{:?}", sc.iter().map(|k| k % 12).collect::<Vec<_>>());
+        // E minor's notes; the D♯ the tune uses (and no D) belongs, a C♯ it never plays doesn't
+        let pcs: Vec<u8> = sc.iter().map(|k| k % 12).take(7).collect();
+        assert!(!pcs.contains(&1) && pcs.len() == 7, "{pcs:?}");
         let h = harmony(&m, &sc, -1, 0.5);
         for x in &h {
             assert!(sc.contains(&x.2));
@@ -573,7 +622,9 @@ mod tests {
 /// A variation: the tune as a player might take it the next time round — a held note broken
 /// into a neighbour-note turn, a leap filled with a passing note, a repeated note changed to
 /// its upper neighbour. About one place in four; the shape and the landing notes stay.
-fn vary(m: &[N], sc: &[u8], beat: f64, seed: u32) -> Vec<N> {
+fn vary(m: &[N], sc: &[u8], beat: f64, compound: bool, seed: u32) -> Vec<N> {
+    // the quaver: every changed note stays on it, so a variation never plays off the beat
+    let q = if compound { beat / 3.0 } else { beat / 2.0 };
     let mut out = Vec::with_capacity(m.len() + 8);
     let mut h = seed.wrapping_mul(2654435761);
     let mut rnd = || {
@@ -592,19 +643,35 @@ fn vary(m: &[N], sc: &[u8], beat: f64, seed: u32) -> Vec<N> {
             out.push(n);
             continue;
         }
-        if d >= beat * 0.6 && r < 22 {
-            // a held note: note, upper neighbour, note
-            let a = d / 3.0;
-            out.push((n.0, n.0 + a, n.2, n.3));
-            out.push((n.0 + a, n.0 + 2.0 * a, step(sc, n.2, 1), (n.3 as f32 * 0.9) as u8));
-            out.push((n.0 + 2.0 * a, n.1, n.2, n.3));
+        let units = (d / q).round() as i32;
+        let whole = units >= 2 && (d - units as f64 * q).abs() < q * 0.2;
+        if whole && r < 22 {
+            // a held note broken into quavers: note, upper neighbour (, note) — on the beat's grid
+            let up = step(sc, n.2, 1);
+            let v2 = (n.3 as f32 * 0.9) as u8;
+            match units {
+                2 => {
+                    out.push((n.0, n.0 + q, n.2, n.3));
+                    out.push((n.0 + q, n.1, up, v2));
+                }
+                3 => {
+                    out.push((n.0, n.0 + q, n.2, n.3));
+                    out.push((n.0 + q, n.0 + 2.0 * q, up, v2));
+                    out.push((n.0 + 2.0 * q, n.1, n.2, n.3));
+                }
+                _ => {
+                    out.push((n.0, n.1 - 2.0 * q, n.2, n.3));
+                    out.push((n.1 - 2.0 * q, n.1 - q, up, v2));
+                    out.push((n.1 - q, n.1, n.2, n.3));
+                }
+            }
             continue;
         }
         if let Some(nx) = next {
             let leap = nx.2 as i32 - n.2 as i32;
-            if leap.abs() >= 4 && d >= beat * 0.3 && r < 30 {
-                // fill the leap: the second half of this note becomes a passing note
-                let mid = n.0 + d * 0.5;
+            if leap.abs() >= 4 && whole && r < 30 {
+                // fill the leap: the last quaver of this note becomes a passing note
+                let mid = n.1 - q;
                 out.push((n.0, mid, n.2, n.3));
                 out.push((mid, n.1, step(sc, nx.2, if leap > 0 { -1 } else { 1 }), (n.3 as f32 * 0.9) as u8));
                 continue;
