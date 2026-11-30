@@ -46,6 +46,8 @@ impl App {
         }
         self.set_preset(false, (sounds::LOFI_BANK, 0));
         p.reverb.set(0.3);
+        // lo-fi drums sit behind the keys
+        p.drum_vol.set(0.55);
         self.s.tape_on = true;
         self.s.tape_cozy = 0.6;
         let k = crate::lofi::cozy(0.6);

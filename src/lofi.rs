@@ -17,7 +17,7 @@ pub struct Knobs {
 /// The one-knob version: how much of everything for a given amount of cozy.
 pub fn cozy(c: f32) -> Knobs {
     let c = c.clamp(0.0, 1.0);
-    Knobs { wow: c * 0.7, noise: c * 0.55, crunch: (c - 0.3).max(0.0) * 0.8, warmth: c * 0.85, pump: c * 0.6 }
+    Knobs { wow: c * 0.7, noise: c * 0.55, crunch: (c - 0.3).max(0.0) * 0.8, warmth: (c * 1.3).min(1.0), pump: c * 0.6 }
 }
 
 const BUF: usize = 4096;
@@ -39,11 +39,13 @@ pub struct Tape {
     crackle: f32,
     /// the pump: jumps to 1 on a kick, falls away
     pub duck: f32,
+    /// the drums' own low-pass
+    dlp: [[f32; 2]; 2],
 }
 
 impl Tape {
     pub fn new(sr: f32) -> Self {
-        Tape { sr, buf: [vec![0.0; BUF], vec![0.0; BUF]], pos: 0, wow_ph: 0.0, flut_ph: 0.0, drift: 0.0, drift_to: 0.0, lp: [0.0; 2], lp2: [0.0; 2], hold: [0.0; 2], hold_n: 0.0, seed: 0x9e37_79b9, hiss_lp: 0.0, crackle: 0.0, duck: 0.0 }
+        Tape { sr, buf: [vec![0.0; BUF], vec![0.0; BUF]], pos: 0, wow_ph: 0.0, flut_ph: 0.0, drift: 0.0, drift_to: 0.0, lp: [0.0; 2], lp2: [0.0; 2], hold: [0.0; 2], hold_n: 0.0, seed: 0x9e37_79b9, hiss_lp: 0.0, crackle: 0.0, duck: 0.0, dlp: [[0.0; 2]; 2] }
     }
 
     fn rnd(&mut self) -> f32 {
@@ -58,6 +60,27 @@ impl Tape {
         let g = 1.0 - k.pump * 0.55 * self.duck;
         self.duck *= (-1.0 / (0.16 * self.sr)).exp();
         g
+    }
+
+    /// The drums before they join the mix: lo-fi drums sit back, dull and round, not crisp in
+    /// front — so with warmth up their top end comes off (to ~3.5 kHz) and their hits are rounded.
+    pub fn drums(&mut self, x: [f32; 2], k: &Knobs) -> [f32; 2] {
+        if k.warmth <= 0.001 {
+            return x;
+        }
+        let fc = 12000.0 * (3500.0f32 / 12000.0).powf(k.warmth);
+        let a = 1.0 - (-std::f32::consts::TAU * fc / self.sr).exp();
+        let drive = 1.0 + 3.0 * k.warmth;
+        let mut y = [0.0f32; 2];
+        for c in 0..2 {
+            let f = &mut self.dlp[c];
+            f[0] += (x[c] - f[0]) * a;
+            f[1] += (f[0] - f[1]) * a;
+            // a soft knee on the hits: quiet stays as is, the loudest transients come down
+            y[c] = (f[1] * drive).tanh() / drive;
+            y[c] = y[c] * (1.0 + k.warmth * 0.6);
+        }
+        y
     }
 
     /// One stereo sample through the tape.
@@ -289,6 +312,7 @@ mod kits_demo {
                         let m = [ml[i] * 0.6, mr[i] * 0.6];
                         let y = if tape_on {
                             let pg = tape.pump_gain(&k);
+                            let d = tape.drums([d[0] * 0.69, d[1] * 0.69], &k);
                             tape.process([m[0] * pg + d[0], m[1] * pg + d[1]], &k)
                         } else {
                             [m[0] + d[0], m[1] + d[1]]

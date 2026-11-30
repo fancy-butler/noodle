@@ -3053,7 +3053,8 @@ impl Engine {
                 };
                 // the music (pumped by the kick when the tape's on), then the drums, then the tape
                 let pg = if tape_on { self.tape.pump_gain(&tk) } else { 1.0 };
-                let mut m = [(x[0] + rl * dmix) * pg + self.xl[i], (x[1] + rr * dmix) * pg + self.xr[i]];
+                let d = if tape_on { self.tape.drums([self.xl[i], self.xr[i]], &tk) } else { [self.xl[i], self.xr[i]] };
+                let mut m = [(x[0] + rl * dmix) * pg + d[0], (x[1] + rr * dmix) * pg + d[1]];
                 if tape_on {
                     m = self.tape.process(m, &tk);
                 }
