@@ -700,6 +700,19 @@ fn rack_unit<R>(ui: &mut egui::Ui, title: &str, height: f32, add: impl FnOnce(&m
         .show(ui, |ui| {
             ui.set_width(w - 2.0 * (ear + 12.0));
             ui.visuals_mut().override_text_color = Some(ink);
+            if ink.r() < 128 {
+                // a light faceplate: its plain buttons and lists a shade darker than the plate,
+                // so the dark lettering stays readable on them
+                let v = ui.visuals_mut();
+                let tone = |f: f32| Color32::from_rgb((plate.r() as f32 * f) as u8, (plate.g() as f32 * f) as u8, (plate.b() as f32 * f) as u8);
+                v.widgets.inactive.weak_bg_fill = tone(0.86);
+                v.widgets.inactive.bg_fill = tone(0.86);
+                v.widgets.hovered.weak_bg_fill = tone(0.78);
+                v.widgets.hovered.bg_fill = tone(0.78);
+                v.widgets.active.weak_bg_fill = tone(0.7);
+                v.widgets.active.bg_fill = tone(0.7);
+                v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, tone(0.6));
+            }
             let prev = rack_ink();
             RACK_INK.with(|r| r.set(ink));
             if !folded {
@@ -2699,7 +2712,28 @@ impl App {
             }
             return;
         }
-        for (i, pair) in ids.chunks(2).enumerate() {
+        // devices go in pairs; one that didn't fit in half the width last time it was tried
+        // gets the full width (and the next one with it) until the window is wide enough
+        let need = |ui: &egui::Ui, id: u8| ui.ctx().data(|d| d.get_temp::<f32>(egui::Id::new(("rack_need", id)))).unwrap_or(0.0);
+        let mut rows: Vec<Vec<u8>> = Vec::new();
+        let mut i = 0;
+        while i < ids.len() {
+            let a = ids[i];
+            let b = ids.get(i + 1).copied();
+            if need(ui, a) > half + 1.0 || b.is_some_and(|b| need(ui, b) > half + 1.0) {
+                rows.push(vec![a]);
+                i += 1;
+            } else {
+                rows.push(ids[i..(i + 2).min(ids.len())].to_vec());
+                i += 2;
+            }
+        }
+        for (i, pair) in rows.iter().enumerate() {
+            if pair.len() == 1 && need(ui, pair[0]) > half + 1.0 {
+                self.rack_device(ui, pair[0]);
+                ui.add_space(3.0);
+                continue;
+            }
             // both halves of a row as tall as the taller one (its height from the last frame)
             let hid = egui::Id::new(("rack_row_h", i));
             let row_h = ui.ctx().data(|d| d.get_temp::<f32>(hid)).unwrap_or(0.0);
@@ -2712,6 +2746,14 @@ impl App {
                         RACK_MIN_H.with(|h| h.set(row_h));
                         self.rack_device(ui, *id);
                         RACK_MIN_H.with(|h| h.set(0.0));
+                        let w = ui.min_rect().width();
+                        let nid = egui::Id::new(("rack_need", *id));
+                        if ui.ctx().data(|d| d.get_temp::<f32>(nid)) != Some(w) {
+                            ui.ctx().data_mut(|d| d.insert_temp(nid, w));
+                            if w > half + 1.0 {
+                                ui.ctx().request_repaint();
+                            }
+                        }
                         nat = nat.max(RACK_NAT_H.with(|h| h.get()));
                     });
                 }
@@ -3734,7 +3776,7 @@ impl App {
         card(ui, "DRUMS", 560.0, |ui| {
             let sel = self.s.drum_sel.min(DRUM_SLOTS - 1);
             let playing = p.drums_on.load(Relaxed);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if big_toggle(ui, playing, if playing { "■ STOP" } else { "▶ PLAY" }, GOOD, Vec2::new(78.0, 26.0)).on_hover_text("Space").clicked() {
                     p.drums_on.store(!playing, Relaxed);
                 }
@@ -3812,7 +3854,7 @@ impl App {
             let cur = p.drum_cur.load(Relaxed) as usize;
             let queued = p.drum_queue.load(Relaxed) as usize;
             let chain_on = p.chain_on.load(Relaxed);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 for i in 0..DRUM_SLOTS {
                     let letter = ((b'A' + i as u8) as char).to_string();
                     let empty = (0..DRUM_ROWS).all(|r| p.drum_bank[i][r].load(Relaxed) == 0);
