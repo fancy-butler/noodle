@@ -1212,6 +1212,11 @@ fn arrange_demo(out: &str, abc_path: &str, style: &str) {
         let lead: Vec<f64> = a.notes.iter().filter(|n| n.ch == 0).map(|n| n.start).collect();
         let offs: Vec<String> = a.notes.iter().filter(|n| n.ch == 2).map(|h| lead.iter().map(|t| h.start - t).min_by(|x, y| x.abs().partial_cmp(&y.abs()).unwrap()).unwrap_or(9.0)).map(|d| format!("{:.0}", d * 1000.0)).collect();
         eprintln!("harp vs tune (ms): {}", offs.join(" "));
+        let mut on: Vec<f64> = a.notes.iter().filter(|n| n.ch == 0).map(|n| n.start).collect();
+        on.sort_by(|x, y| x.partial_cmp(y).unwrap());
+        let mut gaps: Vec<(f64, f64)> = on.windows(2).map(|w| (w[1] - w[0], w[0])).collect();
+        gaps.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap());
+        eprintln!("longest gaps between tune notes (s @ time): {:?}", &gaps[..4.min(gaps.len())]);
     }
     for c in 0..4u8 {
         if let Some(n) = a.notes.iter().filter(|n| n.ch == c).min_by(|x, y| x.start.partial_cmp(&y.start).unwrap()) {

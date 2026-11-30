@@ -677,10 +677,15 @@ pub fn load(path: &Path) -> Result<Instrument, String> {
         && !n.contains("ens")
         && !n.contains("section");
     // loudness: median RMS of the regions' loudest second, times their gain
+    // matched at a typical playing velocity: an instrument recorded in soft, medium and loud layers
+    // was matched on all of them together, the loud one pulling it down, so it played quiet
+    let at = |r: &&Region| r.lovel <= 96 && r.hivel >= 96;
+    let layered = inst.regions.iter().filter(|r| r.trigger == Trig::Attack).any(|r| at(&r) && (r.lovel > 0 || r.hivel < 127));
     let mut levels: Vec<f32> = inst
         .regions
         .iter()
         .filter(|r| r.trigger == Trig::Attack)
+        .filter(|r| !layered || at(r))
         .map(|r| {
             let d = &r.sample.l;
             let win = (r.sample.rate as usize).min(d.len()).max(1);

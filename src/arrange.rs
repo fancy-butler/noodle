@@ -50,12 +50,36 @@ pub struct Arrangement {
     pub marks: Vec<(u8, Vec<(f64, f64, u8, ornament::Mark)>)>,
 }
 
-pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> Arrangement {
-    let mel_ch = if song.channels & 1 != 0 { 0 } else { song.channels.trailing_zeros() as u8 };
+pub fn arrange(song_in: &Song, style: ArrStyle, seed: u32) -> Arrangement {
+    let mel_ch = if song_in.channels & 1 != 0 { 0 } else { song_in.channels.trailing_zeros() as u8 };
+    let q = 60.0 / song_in.qpm.max(20.0) as f64;
+    let beat = if song_in.compound.unwrap_or(false) { 1.5 * q } else { q };
+    // Going round again must be seamless: the second time starts exactly where the first time's
+    // last bar ends (a pickup slots into the end of the last bar), not after the file's own
+    // length, which can carry a trailing rest or a ring-out — that was the pause between the two.
+    let song = &{
+        let m0 = ornament::melody(song_in, mel_ch);
+        let t0 = m0.first().map(|n| n.0).unwrap_or(0.0);
+        let end = m0.iter().map(|n| n.1).fold(0.0, f64::max);
+        let mut gaps: Vec<f64> = song_in.bars.windows(2).map(|w| w[1] - w[0]).filter(|d| *d > 0.05).collect();
+        gaps.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let bar = gaps.get(gaps.len() / 2).copied().unwrap_or(beat * if song_in.compound.unwrap_or(false) { 2.0 } else { 4.0 });
+        let span = end - t0;
+        let len = if bar > 0.05 { ((span / bar) - 0.05).ceil().max(1.0) * bar } else { span };
+        let mut s = song_in.clone();
+        for n in s.notes.iter_mut() {
+            n.start = (n.start - t0).max(0.0);
+            n.end = (n.end - t0).max(0.0);
+        }
+        for e in s.evs.iter_mut() {
+            e.t = (e.t - t0).max(0.0);
+        }
+        s.bars = s.bars.iter().map(|b| b - t0).filter(|b| *b > -1e-6).collect();
+        s.dur = len;
+        s
+    };
     let m: Vec<N> = ornament::melody(song, mel_ch);
-    let q = 60.0 / song.qpm.max(20.0) as f64;
-    let beat = if song.compound.unwrap_or(false) { 1.5 * q } else { q };
-    let dur = song.dur.max(m.last().map(|n| n.1).unwrap_or(0.0));
+    let dur = song.dur;
     let sc = scale_of(&m);
     let lo = m.iter().map(|n| n.2).min().unwrap_or(62);
     // tonic for drones: the tune's last note's pitch class, put at the drone's register
