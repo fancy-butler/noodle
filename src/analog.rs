@@ -109,7 +109,7 @@ const POWER: &[i8] = &[0, 7, 12];
 const MAJ: &[i8] = &[0, 4, 7];
 
 /// 90s Eurodance
-pub const EURO: [Patch; 16] = [
+pub const EURO: [Patch; 20] = [
     Patch { w1: Wave::Super, w2: Wave::Saw, semi2: 12.0, mix2: 0.3, spread: 0.55, cutoff: 4500.0, res: 0.1, env_amt: 0.6, f_adsr: (0.002, 0.4, 0.8, 0.3), a_adsr: (0.002, 0.3, 0.9, 0.3), glide: 0.03, chorus: 0.7, echo: (0.33, 0.3, 0.18), level: 0.28, ..base("Euro supersaw lead") },
     Patch { w1: Wave::Pwm, w2: Wave::Saw, semi2: -12.0, det2: 18.0, mix2: 0.8, sub: 0.3, cutoff: 1800.0, res: 0.2, env_amt: 1.0, f_adsr: (0.05, 0.6, 0.7, 0.4), a_adsr: (0.01, 0.3, 0.9, 0.4), lfo: (4.5, 0.25, 0.45, 0.0, 0.0), pitch_env: (-7.0, 0.18), glide: 0.08, chorus: 1.0, level: 0.1, ..base("Hoover") },
     Patch { w1: Wave::Saw, w2: Wave::Square, det2: 8.0, mix2: 0.5, cutoff: 900.0, res: 0.35, env_amt: 3.0, f_adsr: (0.001, 0.2, 0.1, 0.15), a_adsr: (0.001, 0.25, 0.3, 0.2), chord: MIN7, chorus: 0.5, echo: (0.25, 0.25, 0.15), level: 0.1, ..base("Rave stab (minor 7th)") },
@@ -127,6 +127,11 @@ pub const EURO: [Patch; 16] = [
     Patch { w1: Wave::Pwm, w2: Wave::Tri, semi2: 12.0, mix2: 0.4, cutoff: 1500.0, res: 0.3, env_amt: 0.4, f_adsr: (0.3, 0.8, 0.8, 1.0), a_adsr: (0.25, 0.6, 0.9, 1.0), lfo: (5.0, 0.04, 0.35, 0.0, 0.5), chorus: 1.0, level: 0.1, ..base("Euro choir pad") },
     Patch { w1: Wave::Square, sub: 0.9, cutoff: 220.0, res: 0.3, env_amt: 2.0, keytrack: 0.3, f_adsr: (0.001, 0.12, 0.2, 0.08), a_adsr: (0.001, 0.2, 0.7, 0.08), level: 0.3, ..base("Euro sub bass") },
     Patch { w1: Wave::Saw, w2: Wave::Square, mix2: 0.3, cutoff: 3000.0, res: 0.3, env_amt: 1.0, f_adsr: (0.001, 0.2, 0.0, 0.2), a_adsr: (0.001, 0.25, 0.0, 0.3), pitch_env: (24.0, 0.12), echo: (0.25, 0.35, 0.25), level: 0.75, ..base("Laser zap") },
+    // late-90s / early-2000s trance-pop (Noodle's own patches, after the style)
+    Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 16.0, mix2: 1.0, cutoff: 900.0, res: 0.3, env_amt: 2.6, f_adsr: (0.001, 0.12, 0.15, 0.08), a_adsr: (0.001, 0.16, 0.25, 0.1), chorus: 0.6, echo: (0.1875, 0.35, 0.28), level: 0.4, ..base("Trance pluck (gated)") },
+    Patch { w1: Wave::Super, w2: Wave::Saw, semi2: 12.0, mix2: 0.35, spread: 0.6, cutoff: 5000.0, res: 0.1, env_amt: 0.5, f_adsr: (0.002, 0.3, 0.8, 0.3), a_adsr: (0.002, 0.2, 0.9, 0.3), chorus: 0.8, echo: (0.375, 0.35, 0.22), level: 0.17, ..base("Hands-up supersaw") },
+    Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 8.0, mix2: 0.7, cutoff: 350.0, res: 0.35, env_amt: 2.4, keytrack: 0.3, f_adsr: (0.001, 0.1, 0.1, 0.06), a_adsr: (0.001, 0.14, 0.4, 0.06), level: 0.3, ..base("Offbeat trance bass") },
+    Patch { w1: Wave::Super, w2: Wave::Tri, semi2: 12.0, mix2: 0.3, spread: 0.4, cutoff: 2400.0, res: 0.2, env_amt: 0.3, f_adsr: (0.5, 1.0, 0.8, 1.5), a_adsr: (0.6, 1.0, 0.9, 2.0), lfo: (0.3, 0.0, 0.0, 0.4, 0.0), chorus: 1.0, echo: (0.375, 0.4, 0.2), level: 0.24, ..base("Shimmer pad") },
 ];
 
 /// Italo disco
