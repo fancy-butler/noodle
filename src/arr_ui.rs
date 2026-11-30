@@ -24,6 +24,15 @@ pub(super) struct ArrState {
     pub play_when_ready: bool,
     /// one time through the tune, in the arrangement's time (the staff's cursor goes round)
     pub pass: f64,
+    /// the sounds in the engine (kept for exporting)
+    pub insts: Vec<(u8, Option<Arc<crate::native::InstDef>>)>,
+}
+
+/// An export running in the background: what, where, how far (per mille), and how it ended.
+pub(super) struct ExportJob {
+    pub path: std::path::PathBuf,
+    pub progress: Arc<std::sync::atomic::AtomicU32>,
+    pub done: Arc<Mutex<Option<Result<(), String>>>>,
 }
 
 impl App {
@@ -59,6 +68,7 @@ impl App {
                 let tip: Vec<String> = a.parts.iter().map(|p| format!("{} — {}{}", p.role, p.pack, if Self::part_ready(p) { "" } else { " (downloading)" })).collect();
                 ui.label(RichText::new(format!("{} parts", a.parts.len())).color(text_dim()).size(11.5)).on_hover_text(tip.join("\n"));
             }
+            self.export_ui(ui);
         }
         if let Some(p) = pick {
             match p {
@@ -140,6 +150,76 @@ impl App {
         });
     }
 
+    /// Save the arrangement: a WAV to listen to anywhere, a MIDI file for a DAW or notation.
+    fn export_ui(&mut self, ui: &mut egui::Ui) {
+        // a finished export: say where it went
+        if let Some(j) = &self.export {
+            let fin = j.done.lock().ok().and_then(|mut d| d.take());
+            if let Some(r) = fin {
+                self.export_msg = Some(match r {
+                    Ok(()) => format!("✓ Saved {}", j.path.display()),
+                    Err(e) => format!("✕ Couldn't save: {e}"),
+                });
+                self.export = None;
+            }
+        }
+        if let Some(j) = &self.export {
+            let pm = j.progress.load(std::sync::atomic::Ordering::Relaxed);
+            ui.label(RichText::new(format!("Saving WAV… {}%", pm / 10)).color(LIVE));
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+            return;
+        }
+        let ready = self.arr_loaded;
+        if ui.add_enabled(ready, egui::Button::new("⤓ WAV")).on_hover_text("Save the arrangement as a WAV (24-bit, 48 kHz), as you hear it, into Music › Noodle").clicked() {
+            self.start_wav_export(ui.ctx().clone());
+        }
+        if ui.add_enabled(ready, egui::Button::new("⤓ MIDI")).on_hover_text("Save the arrangement as a MIDI file — a track per player, with feel and ornaments — into Music › Noodle").clicked() {
+            self.save_midi();
+        }
+        if let Some(m) = &self.export_msg {
+            let ok = m.starts_with('✓');
+            let r = ui.add(egui::Label::new(RichText::new(m).size(11.5).color(if ok { GOOD } else { BAD })).sense(Sense::click()));
+            if ok && r.on_hover_text("Click to open the folder").clicked() {
+                let opener = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
+                let _ = std::process::Command::new(opener).arg(crate::export::out_dir()).spawn();
+            }
+        }
+    }
+
+    fn start_wav_export(&mut self, ctx: egui::Context) {
+        let Some(a) = &self.arr else { return };
+        let mut st = self.s.clone();
+        st.pull_from(&self.p);
+        let mut vols = [1.0f32; 16];
+        for (i, v) in vols.iter_mut().enumerate() {
+            *v = self.p.part_vol[i].get();
+        }
+        let path = crate::export::file_for(&a.song.name, "wav");
+        let progress = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let done = Arc::new(Mutex::new(None));
+        let (song, insts, sf) = (a.song.clone(), a.insts.clone(), self.sf_current.clone());
+        let (pp, dd, out) = (progress.clone(), done.clone(), path.clone());
+        std::thread::spawn(move || {
+            let r = crate::export::render_wav(song, insts, vols, st, sf, &out, pp);
+            if let Ok(mut d) = dd.lock() {
+                *d = Some(r);
+            }
+            ctx.request_repaint();
+        });
+        self.export_msg = None;
+        self.export = Some(ExportJob { path, progress, done });
+    }
+
+    fn save_midi(&mut self) {
+        let Some(a) = &self.arr else { return };
+        let path = crate::export::file_for(&a.song.name, "mid");
+        let parts: Vec<(u8, String, u8)> = a.parts.iter().map(|p| (p.ch, p.role.to_string(), crate::export::gm_program(p.pack))).collect();
+        self.export_msg = Some(match crate::export::write_midi(&a.song, &parts, &path) {
+            Ok(()) => format!("✓ Saved {}", path.display()),
+            Err(e) => format!("✕ Couldn't save: {e}"),
+        });
+    }
+
     fn part_ready(p: &Part) -> bool {
         crate::packs::PACKS.iter().find(|x| x.name == p.pack).map(crate::packs::installed).unwrap_or(true)
     }
@@ -161,7 +241,7 @@ impl App {
         }
         self.clear_parts();
         let pass = base.dur;
-        self.arr = Some(ArrState { style, seed, base, song: Arc::new(song), parts, staves, marks, loading: None, play_when_ready: true, pass });
+        self.arr = Some(ArrState { style, seed, base, song: Arc::new(song), parts, staves, marks, loading: None, play_when_ready: true, pass, insts: Vec::new() });
     }
 
     /// The same band on the tune as it is now (another take, or the tune moved key).
@@ -180,7 +260,8 @@ impl App {
         let pass = base.dur;
         let same_parts = a.parts.iter().map(|p| (p.ch, p.pack)).eq(parts.iter().map(|p| (p.ch, p.pack)));
         let ready = a.loading.is_none() && same_parts && self.arr_loaded;
-        self.arr = Some(ArrState { style, seed, base, song: Arc::new(song.clone()), parts, staves, marks, loading: None, play_when_ready: play || playing, pass });
+        let old_insts = if ready { a.insts.clone() } else { Vec::new() };
+        self.arr = Some(ArrState { style, seed, base, song: Arc::new(song.clone()), parts, staves, marks, loading: None, play_when_ready: play || playing, pass, insts: old_insts });
         if ready {
             // sounds already in: just the new notes, from where it was
             let _ = self.tx.send(Cmd::LoadSong(Some(Arc::new(song))));
@@ -242,9 +323,10 @@ impl App {
         let a = self.arr.as_mut().unwrap();
         if let Some(rx) = &a.loading {
             if let Ok(insts) = rx.try_recv() {
-                for (ch, inst) in insts {
+                for (ch, inst) in insts.iter().cloned() {
                     let _ = self.tx.send(Cmd::SongPart { ch, inst });
                 }
+                a.insts = insts;
                 let _ = self.tx.send(Cmd::LoadSong(Some(a.song.clone())));
                 if a.play_when_ready {
                     let _ = self.tx.send(Cmd::SongPlay(true));

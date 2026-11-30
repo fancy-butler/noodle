@@ -291,6 +291,9 @@ pub struct App {
     arr: Option<arr_ui::ArrState>,
     /// its sounds are in the engine
     arr_loaded: bool,
+    /// a WAV being saved, and the last export's result
+    export: Option<arr_ui::ExportJob>,
+    export_msg: Option<String>,
     /// what Uilleann mode replaced: (drone mode, pipe, keyboard octave, fingering chart, scale key)
     uil_prev: Option<(u8, usize, i32, usize, usize)>,
     /// the regulator key held with the mouse on the Uilleann page
@@ -722,6 +725,8 @@ impl App {
             uil_mode: false,
             arr: None,
             arr_loaded: false,
+            export: None,
+            export_msg: None,
             uil_prev: None,
             uil_reg_mouse: None,
             oc_tr_seen: 0,

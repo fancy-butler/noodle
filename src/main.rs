@@ -20,6 +20,7 @@ mod drums;
 mod game;
 mod drone_rec;
 mod engine;
+mod export;
 mod ornament;
 mod fingering;
 mod midi;
