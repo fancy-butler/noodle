@@ -116,6 +116,11 @@ pub struct Settings {
     /// the XY pad: shown, key, scale, lowest octave, how many octaves across, hold
     pub show_xy: bool,
     pub show_tracker: bool,
+    /// the lo-fi tape: shown, on, the cozy knob, and wow, noise, crunch, warmth, pump
+    pub show_tape: bool,
+    pub tape_on: bool,
+    pub tape_cozy: f32,
+    pub tape_knobs: [f32; 5],
     /// the tracker's song
     pub tracker: crate::tracker::Song,
     pub xy_key: u8,
@@ -345,6 +350,10 @@ impl Default for Settings {
             show_arp: true,
             show_xy: true,
             show_tracker: true,
+            show_tape: true,
+            tape_on: false,
+            tape_cozy: 0.6,
+            tape_knobs: [0.42, 0.33, 0.24, 0.51, 0.36],
             tracker: crate::tracker::demo(),
             xy_key: 9,
             xy_scale: 0,
@@ -533,6 +542,10 @@ impl Settings {
         for r in 0..DRUM_ROWS {
             crate::tr::set(&crate::tr::TUNE[r], self.drum_tune[r]);
             crate::tr::set(&crate::tr::DECAY[r], self.drum_decay[r]);
+        }
+        p.tape_on.store(self.tape_on, Relaxed);
+        for (i, v) in self.tape_knobs.iter().enumerate() {
+            p.tape[i].set(*v);
         }
         p.drum_cur.store(self.drum_sel.min(7) as u8, Relaxed);
         for (i, c) in self.drum_chain.iter().take(crate::engine::CHAIN_MAX).enumerate() {

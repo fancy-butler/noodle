@@ -44,6 +44,7 @@ mod theory;
 mod tr;
 mod tracker;
 mod history;
+mod lofi;
 mod ui;
 mod update;
 
@@ -200,7 +201,7 @@ fn level_survey(args: &[String]) -> Result<(), String> {
     for pt in chip::PATCHES.iter().take(6) {
         measure(&mut eng, &format!("chip {}", pt.name), Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(native::InstDef::Chip(*pt))) }, &[60], &mut reference);
     }
-    for pt in analog::BALKAN.iter() {
+    for pt in analog::LOFI.iter() {
         measure(&mut eng, &format!("synthwave {}", pt.name), Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(native::InstDef::Analog(*pt))) }, &[60], &mut reference);
     }
     for pt in fm::own_patches() {

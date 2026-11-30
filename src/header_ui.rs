@@ -63,7 +63,7 @@ impl App {
             }
         }));
         if pick != cur {
-            let is_synth = |b: i32| matches!(b, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::CHIP_BANK | sounds::FM_BANK);
+            let is_synth = |b: i32| matches!(b, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::LOFI_BANK | sounds::CHIP_BANK | sounds::FM_BANK);
             if pick == 5 {
                 // into the Synth view: your synth sound (a Synthwave one the first time); the
                 // instrument you had is kept for when you go back
@@ -345,6 +345,7 @@ impl App {
             ui.checkbox(&mut self.s.show_arp, "Arpeggiator");
             ui.checkbox(&mut self.s.show_xy, "XY pad");
             ui.checkbox(&mut self.s.show_tracker, "Tracker");
+            ui.checkbox(&mut self.s.show_tape, "Lo-fi tape");
             if ui.checkbox(&mut self.s.show_drone, "Drone · bagpipes · shruti · harmonium").changed() && !self.s.show_drone {
                 // nothing keeps sounding from a hidden panel
                 self.s.drone_mode = 0;

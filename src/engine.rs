@@ -167,6 +167,9 @@ pub struct Params {
     pub trk_pos: AtomicU32,
     pub trk_playing: AtomicBool,
     pub trk_vol: AF32,
+    /// the lo-fi tape on the whole mix: on, and wow, noise, crunch, warmth, pump
+    pub tape_on: AtomicBool,
+    pub tape: [AF32; 5],
     /// slot playing now (engine writes while playing; UI sets it when stopped)
     pub drum_cur: AtomicU8,
     /// slot to switch to at the next bar (255 = none)
@@ -316,6 +319,8 @@ impl Params {
             trk_pos: AtomicU32::new(0),
             trk_playing: AtomicBool::new(false),
             trk_vol: AF32::new(0.8),
+            tape_on: AtomicBool::new(false),
+            tape: std::array::from_fn(|_| AF32::new(0.0)),
             drum_cur: AtomicU8::new(0),
             drum_queue: AtomicU8::new(255),
             drum_fill: AtomicBool::new(false),
@@ -687,6 +692,7 @@ pub struct Engine {
     chain_b: u32,
     drum_inst: Option<Arc<crate::native::InstDef>>,
     trk: crate::tracker::Seq,
+    tape: crate::lofi::Tape,
     // looper
     lp_evs: Vec<LoopEv>,
     lp_sorted: usize,
@@ -845,6 +851,7 @@ impl Engine {
             chain_b: 0,
             drum_inst: None,
             trk: crate::tracker::Seq::new(sr),
+            tape: crate::lofi::Tape::new(sr),
             lp_evs: Vec::with_capacity(LOOP_CAP),
             lp_sorted: 0,
             lp_state: lstate::EMPTY,
@@ -902,6 +909,7 @@ impl Engine {
         }
         self.sr = sr;
         self.trk.set_sr(sr);
+        self.tape = crate::lofi::Tape::new(sr);
         let dlen = (sr as usize) * 4;
         self.dl = vec![0.0; dlen];
         self.dr = vec![0.0; dlen];
@@ -2358,6 +2366,10 @@ impl Engine {
                     continue;
                 }
                 if mute & (1 << row) == 0 && bit(rows[row], step) {
+                    if row == 0 {
+                        // the kick: the tape's pump ducks the music
+                        self.tape.duck = 1.0;
+                    }
                     let v = if acc { 127 } else if accents != 0 { DRUM_VEL[row] * 85 / 100 } else { DRUM_VEL[row] };
                     self.msg(DRUM_CH, 0x90, DRUM_NOTES[row] as i32, v);
                 }
@@ -2966,6 +2978,8 @@ impl Engine {
             let dg = 1.0 + drive * 12.0;
             let dcomp = 1.0 / (1.0 + drive * 2.5);
             let master = self.p.master.get();
+            let tape_on = self.p.tape_on.load(Relaxed);
+            let tk = crate::lofi::Knobs { wow: self.p.tape[0].get(), noise: self.p.tape[1].get(), crunch: self.p.tape[2].get(), warmth: self.p.tape[3].get(), pump: self.p.tape[4].get() };
             // filter
             let mut target = self.p.cutoff.get().clamp(0.0, 1.0);
             if wind {
@@ -3037,8 +3051,14 @@ impl Engine {
                     *h = [v, h[0], y, h[2]];
                     y
                 };
-                let pre_l = hpf(0, (x[0] + rl * dmix + self.xl[i]) * master * 1.6);
-                let pre_r = hpf(1, (x[1] + rr * dmix + self.xr[i]) * master * 1.6);
+                // the music (pumped by the kick when the tape's on), then the drums, then the tape
+                let pg = if tape_on { self.tape.pump_gain(&tk) } else { 1.0 };
+                let mut m = [(x[0] + rl * dmix) * pg + self.xl[i], (x[1] + rr * dmix) * pg + self.xr[i]];
+                if tape_on {
+                    m = self.tape.process(m, &tk);
+                }
+                let pre_l = hpf(0, m[0] * master * 1.6);
+                let pre_r = hpf(1, m[1] * master * 1.6);
                 let a = pre_l.abs().max(pre_r.abs());
                 blk_peak = blk_peak.max(a);
                 // look-ahead limiter: store this sample and the gain it will need, output the one

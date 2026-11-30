@@ -80,7 +80,7 @@ fn seg<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, opts: &[(T, &str)]) 
 const WAVES: [(Wave, &str); 6] = [(Wave::Saw, "SAW"), (Wave::Square, "SQR"), (Wave::Pwm, "PWM"), (Wave::Tri, "TRI"), (Wave::Super, "SUPER"), (Wave::Off, "OFF")];
 
 /// The synth families, in the order the picker shows them.
-const SYNTH_FAMILIES: [(i32, &str, usize); 7] = [(sounds::SYNTH_BANK, "SYNTHWAVE", 18), (sounds::EURO_BANK, "EURODANCE", 19), (sounds::HOUSE_BANK, "90s HOUSE", 22), (sounds::ITALO_BANK, "ITALO DISCO", 20), (sounds::CHIP_BANK, "CHIPTUNE", 17), (sounds::FM_BANK, "FM (DX7)", 21), (sounds::BALKAN_BANK, "BALKAN", 23)];
+const SYNTH_FAMILIES: [(i32, &str, usize); 8] = [(sounds::SYNTH_BANK, "SYNTHWAVE", 18), (sounds::EURO_BANK, "EURODANCE", 19), (sounds::HOUSE_BANK, "90s HOUSE", 22), (sounds::ITALO_BANK, "ITALO DISCO", 20), (sounds::CHIP_BANK, "CHIPTUNE", 17), (sounds::FM_BANK, "FM (DX7)", 21), (sounds::BALKAN_BANK, "BALKAN", 23), (sounds::LOFI_BANK, "LO-FI", 24)];
 
 impl App {
     /// Pick the synth's sound right on the device: ◀ the patch's name ▶, or click the name for
@@ -137,7 +137,7 @@ impl App {
     /// The synth that's playing, as a rack device you can tweak: shown first in the Synth view.
     pub(super) fn synth_device(&mut self, ui: &mut egui::Ui) {
         match self.s.main.0 {
-            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK => self.analog_device(ui),
+            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::LOFI_BANK => self.analog_device(ui),
             sounds::FM_BANK => self.fm_device(ui),
             b => {
                 let name = self.preset_name(self.s.main);
@@ -154,7 +154,7 @@ impl App {
     /// The analog synth's patch for the main sound, as it stands (edits kept while it's loaded).
     fn analog_patch(&self) -> Option<Patch> {
         let (b, p) = self.s.main;
-        if !(sounds::SYNTH_BANK..=sounds::BALKAN_BANK).contains(&b) {
+        if !(sounds::SYNTH_BANK..=sounds::LOFI_BANK).contains(&b) {
             return None;
         }
         if let Some((src, pt)) = &self.synth_edit {
@@ -522,7 +522,7 @@ impl App {
         let l = &LESSONS[i];
         let pt = (l.patch)();
         // the lesson plays on the analog synth, as the main sound
-        if !(sounds::SYNTH_BANK..=sounds::BALKAN_BANK).contains(&self.s.main.0) {
+        if !(sounds::SYNTH_BANK..=sounds::LOFI_BANK).contains(&self.s.main.0) {
             self.set_preset(false, (sounds::SYNTH_BANK, 0));
         }
         self.synth_edit = Some((self.s.main, pt));

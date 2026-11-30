@@ -40,6 +40,11 @@ pub const PATTERNS: &[(&str, [u16; DRUM_ROWS], u8)] = &[
     ("UK garage (2-step)", pat(["x.....x...x.....", "....x.......x...", "", "x.x.x.x.x.x.x.x.", "..x.......x.....", "", "", ""]), 16),
     ("Acid / Chicago", pat(["x...x...x...x...", "....x.......x...", "....x.......x..x", "xxxxxxxxxxxxxxxx", "..x...x...x...x.", "", "", ""]), 16),
     ("Big-room build", pat(["x...x...x...x...", "x.x.x.x.x.x.x.x.", "xxxxxxxxxxxxxxxx", "", "", "", "", ""]), 16),
+    // lo-fi: lazy, behind the beat (put some swing on)
+    ("Boom bap (lazy)", pat(["x......x..x.....", "....x.......x...", "", "x.x.x.x.x.x.x.x.", "", "", "", ""]), 16),
+    ("Lo-fi chill", pat(["x......x.x......", "....x.......x...", "", "x.xxx.x.x.xxx.x.", "", "", "", ""]), 16),
+    ("Drunk swing", pat(["x.....x...x..x..", "....x.......x..x", "", "x.x.x.x.x.x.x.x.", "", "", "", ""]), 16),
+    ("Rainy day (half-time)", pat(["x.........x.....", "........x.......", "", "x.x.x.x.x.x.x.x.", "..............x.", "", "", ""]), 16),
     ("Rock", pat(["x.......x.x.....", "....x.......x...", "", "x.x.x.x.x.x.x.x.", "", "", "", "x..............."]), 16),
     ("Disco", pat(["x...x...x...x...", "....x.......x...", "", "x.x.x.x.x.x.x.x.", "..x...x...x...x.", "", "", ""]), 16),
     ("Hip-hop", pat(["x......x..x.....", "....x.......x...", "", "x.x.x.x.x.x.x.x.", "", "", "", ""]), 16),

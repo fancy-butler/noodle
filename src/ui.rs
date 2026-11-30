@@ -34,6 +34,8 @@ mod synth_ui;
 mod xy_ui;
 #[path = "tracker_ui.rs"]
 mod tracker_ui;
+#[path = "lofi_ui.rs"]
+mod lofi_ui;
 #[path = "game_ui.rs"]
 mod game_ui;
 #[path = "header_ui.rs"]
@@ -502,6 +504,7 @@ fn rack_plate(title: &str) -> (Color32, Color32) {
         "LOOPER" => (Color32::from_rgb(0x35, 0x2b, 0x4a), Color32::from_rgb(0xe4, 0xdc, 0xf2)),
         "XY PAD" => (Color32::from_rgb(0x1a, 0x1c, 0x2e), Color32::from_rgb(0xd8, 0xe6, 0xff)),
         "TRACKER" => (Color32::from_rgb(0x20, 0x26, 0x2c), Color32::from_rgb(0xd6, 0xe4, 0xd8)),
+        "LO-FI TAPE" => (Color32::from_rgb(0x4a, 0x3a, 0x30), Color32::from_rgb(0xf0, 0xe4, 0xc8)),
         _ => (Color32::from_rgb(0x2a, 0x2d, 0x31), Color32::from_gray(215)),
     }
 }
@@ -515,6 +518,7 @@ fn rack_colour(title: &str) -> Color32 {
         "LOOPER" => LOOPC,
         "XY PAD" => Color32::from_rgb(0xff, 0x3e, 0xa5),
         "TRACKER" => Color32::from_rgb(0x6c, 0xff, 0x8c),
+        "LO-FI TAPE" => Color32::from_rgb(0xe8, 0xa8, 0x5a),
         _ => YOURS,
     }
 }
@@ -1109,7 +1113,7 @@ impl App {
                 let inst = Some(Arc::new(crate::native::InstDef::Chip(pt)));
                 let _ = self.tx.send(Cmd::Program { layer, bank: 0, prog: 0, inst });
             }
-            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK => {
+            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::LOFI_BANK => {
                 let bank = crate::analog::BANKS[(bp.0 - sounds::SYNTH_BANK) as usize];
                 let pt = bank[(bp.1 as usize).min(bank.len() - 1)];
                 let inst = Some(Arc::new(crate::native::InstDef::Analog(pt)));
@@ -1962,7 +1966,7 @@ impl eframe::App for App {
                             _ => {}
                         }
                         self.s.page = pg;
-                        if self.s.play_view == 5 && !matches!(self.s.main.0, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::CHIP_BANK | sounds::FM_BANK) {
+                        if self.s.play_view == 5 && !matches!(self.s.main.0, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::LOFI_BANK | sounds::CHIP_BANK | sounds::FM_BANK) {
                             self.set_preset(false, self.s.synth_main.unwrap_or((sounds::SYNTH_BANK, 0)));
                         }
                     }

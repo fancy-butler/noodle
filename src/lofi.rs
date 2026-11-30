@@ -1,0 +1,234 @@
+// Noodle — the lo-fi tape: what a worn cassette and an old turntable do to a mix. Wow and flutter
+// (the pitch drifting as the tape stretches), crackle and hiss, crunch (fewer bits, a lower sample
+// rate), warmth (the top end rolled off, a little saturation), and a pump that ducks the music
+// on each kick. It runs on the whole mix, drums included, the way a tape would.
+// Copyright (C) 2026 Fancy Butler. GPL-3.0-or-later.
+
+/// The knobs, each 0..1.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Knobs {
+    pub wow: f32,
+    pub noise: f32,
+    pub crunch: f32,
+    pub warmth: f32,
+    pub pump: f32,
+}
+
+/// The one-knob version: how much of everything for a given amount of cozy.
+pub fn cozy(c: f32) -> Knobs {
+    let c = c.clamp(0.0, 1.0);
+    Knobs { wow: c * 0.7, noise: c * 0.55, crunch: (c - 0.3).max(0.0) * 0.8, warmth: c * 0.85, pump: c * 0.6 }
+}
+
+const BUF: usize = 4096;
+
+pub struct Tape {
+    sr: f32,
+    buf: [Vec<f32>; 2],
+    pos: usize,
+    wow_ph: f32,
+    flut_ph: f32,
+    drift: f32,
+    drift_to: f32,
+    lp: [f32; 2],
+    lp2: [f32; 2],
+    hold: [f32; 2],
+    hold_n: f32,
+    seed: u32,
+    hiss_lp: f32,
+    crackle: f32,
+    /// the pump: jumps to 1 on a kick, falls away
+    pub duck: f32,
+}
+
+impl Tape {
+    pub fn new(sr: f32) -> Self {
+        Tape { sr, buf: [vec![0.0; BUF], vec![0.0; BUF]], pos: 0, wow_ph: 0.0, flut_ph: 0.0, drift: 0.0, drift_to: 0.0, lp: [0.0; 2], lp2: [0.0; 2], hold: [0.0; 2], hold_n: 0.0, seed: 0x9e37_79b9, hiss_lp: 0.0, crackle: 0.0, duck: 0.0 }
+    }
+
+    fn rnd(&mut self) -> f32 {
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 17;
+        self.seed ^= self.seed << 5;
+        self.seed as f32 / u32::MAX as f32
+    }
+
+    /// How much the music (not the drums) is turned down by the pump right now.
+    pub fn pump_gain(&mut self, k: &Knobs) -> f32 {
+        let g = 1.0 - k.pump * 0.55 * self.duck;
+        self.duck *= (-1.0 / (0.16 * self.sr)).exp();
+        g
+    }
+
+    /// One stereo sample through the tape.
+    pub fn process(&mut self, x: [f32; 2], k: &Knobs) -> [f32; 2] {
+        let sr = self.sr;
+        let tau = std::f32::consts::TAU;
+        // wow (slow, ~0.6 Hz) and flutter (fast, ~7 Hz), plus a slow random drift: read the
+        // delay line at a wobbling distance behind the write head
+        self.wow_ph = (self.wow_ph + 0.6 / sr).fract();
+        self.flut_ph = (self.flut_ph + 7.1 / sr).fract();
+        if self.rnd() < 2.0 / sr {
+            self.drift_to = self.rnd() * 2.0 - 1.0;
+        }
+        self.drift += (self.drift_to - self.drift) * (1.0 / sr);
+        let ms = 6.0 + k.wow * (2.6 * (self.wow_ph * tau).sin() + 0.25 * (self.flut_ph * tau).sin() + 1.2 * self.drift);
+        let d = (ms * 0.001 * sr).clamp(1.0, (BUF - 2) as f32);
+        for c in 0..2 {
+            self.buf[c][self.pos] = x[c];
+        }
+        let rp = (self.pos as f32 - d).rem_euclid(BUF as f32);
+        let i0 = rp as usize;
+        let fr = rp - i0 as f32;
+        let i1 = (i0 + 1) % BUF;
+        let mut y = [0.0f32; 2];
+        for c in 0..2 {
+            let a = self.buf[c][i0];
+            let b = self.buf[c][i1];
+            // with no wow, the dry signal (no needless delay smear)
+            y[c] = if k.wow > 0.001 { a + (b - a) * fr } else { x[c] };
+        }
+        self.pos = (self.pos + 1) % BUF;
+
+        // crunch: hold each sample a while (a lower sample rate) and round off the bits
+        if k.crunch > 0.001 {
+            let every = 1.0 + k.crunch * 5.0;
+            self.hold_n += 1.0;
+            if self.hold_n >= every {
+                self.hold_n -= every;
+                let bits = 16.0 - k.crunch * 9.0;
+                let q = 2f32.powf(bits - 1.0);
+                for c in 0..2 {
+                    self.hold[c] = (y[c] * q).round() / q;
+                }
+            }
+            for c in 0..2 {
+                y[c] = y[c] + (self.hold[c] - y[c]) * (k.crunch * 1.4).min(1.0);
+            }
+        }
+
+        // warmth: roll the top off (20 kHz down to ~2.2 kHz) and lean into the tape a little
+        if k.warmth > 0.001 {
+            let fc = 20000.0 * (2200.0f32 / 20000.0).powf(k.warmth);
+            let a = 1.0 - (-tau * fc / sr).exp();
+            for c in 0..2 {
+                self.lp[c] += (y[c] - self.lp[c]) * a;
+                self.lp2[c] += (self.lp[c] - self.lp2[c]) * a;
+                let drive = 1.0 + k.warmth * 0.8;
+                y[c] = (self.lp2[c] * drive).tanh() / drive.tanh();
+            }
+        }
+
+        // the record: a bed of hiss and the odd crackle
+        if k.noise > 0.001 {
+            let n = self.rnd() * 2.0 - 1.0;
+            self.hiss_lp += (n - self.hiss_lp) * 0.35;
+            let hiss = (n - self.hiss_lp) * 0.003 * k.noise;
+            if self.rnd() < (2.0 + 14.0 * k.noise) / sr {
+                self.crackle = (0.3 + self.rnd() * 0.7) * if self.rnd() < 0.5 { -1.0 } else { 1.0 };
+            }
+            let cr = self.crackle * 0.05 * k.noise;
+            self.crackle *= 0.6;
+            for c in 0..2 {
+                y[c] += hiss + cr * if c == 0 { 1.0 } else { 0.85 };
+            }
+        }
+        y
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_tape_stays_sane() {
+        let mut t = Tape::new(48000.0);
+        let k = cozy(1.0);
+        let mut peak = 0.0f32;
+        let mut energy = 0.0f32;
+        for i in 0..96000 {
+            let s = (i as f32 * 440.0 / 48000.0 * std::f32::consts::TAU).sin() * 0.5;
+            let y = t.process([s, s], &k);
+            assert!(y[0].is_finite() && y[1].is_finite());
+            peak = peak.max(y[0].abs());
+            if i > 48000 {
+                energy += y[0] * y[0];
+            }
+        }
+        // a 440 Hz tone comes through, not louder than it went in, not lost
+        assert!(peak < 0.8, "peak {peak}");
+        assert!(energy / 48000.0 > 0.05, "energy {}", energy / 48000.0);
+        // all knobs at zero: the signal untouched
+        let mut t = Tape::new(48000.0);
+        let y = t.process([0.3, -0.2], &Knobs::default());
+        assert_eq!(y, [0.3, -0.2]);
+    }
+}
+
+#[cfg(test)]
+mod demo {
+    /// `cargo test --release lofi_demo -- --ignored` writes /tmp/lofi_demo.wav: a lazy boom-bap
+    /// on the dusty kit with jazzy min-9 chords, dry for four bars, then through the tape
+    #[test]
+    #[ignore]
+    fn lofi_demo() {
+        let sr = 48000.0f32;
+        let six = (sr * 60.0 / 78.0 / 4.0) as usize; // a 16th at 78
+        let swing = (six as f32 * 0.5 / 3.0) as usize; // swung 16ths
+        let (_, rows, _) = crate::drums::PATTERNS.iter().find(|x| x.0 == "Boom bap (lazy)").unwrap();
+        let notes = [36u8, 38, 39, 42, 46, 45, 50, 49];
+        let mut kit = crate::tr::Player::new(3, sr);
+        let chord = crate::analog::LOFI.iter().find(|p| p.name == "Jazzy chord (min 9)").unwrap();
+        let mut keys = crate::analog::Player::new(*chord, sr);
+        let mut tape = super::Tape::new(sr);
+        let k = super::cozy(0.7);
+        let prog = [57u8, 50, 55, 48]; // Am9, Dm9, G (min9 voicing), Cm9 — lazy changes
+        let mut out = Vec::new();
+        for pass in 0..2 {
+            for bar in 0..4 {
+                for st in 0..16usize {
+                    if st == 0 {
+                        if bar > 0 {
+                            keys.note_off(prog[bar - 1]);
+                        } else if pass > 0 {
+                            keys.note_off(prog[3]);
+                        }
+                        keys.note_on(prog[bar], 80);
+                    }
+                    for (r, bits) in rows.iter().enumerate() {
+                        if bits & (1 << st) != 0 {
+                            kit.note_on(notes[r], if r == 3 { 60 + (st % 4) as u8 * 6 } else { 100 });
+                            if r == 0 {
+                                tape.duck = 1.0;
+                            }
+                        }
+                    }
+                    let n = if st % 2 == 0 { six + swing } else { six - swing };
+                    let (mut dl, mut dr) = (vec![0.0f32; n], vec![0.0f32; n]);
+                    let (mut ml, mut mr) = (vec![0.0f32; n], vec![0.0f32; n]);
+                    kit.render(&mut dl, &mut dr);
+                    keys.render(&mut ml, &mut mr);
+                    for i in 0..n {
+                        let (d0, d1) = (dl[i] * 0.6, dr[i] * 0.6);
+                        let (m0, m1) = (ml[i] * 0.6, mr[i] * 0.6);
+                        let y = if pass == 1 {
+                            let g = tape.pump_gain(&k);
+                            tape.process([m0 * g + d0, m1 * g + d1], &k)
+                        } else {
+                            [m0 + d0, m1 + d1]
+                        };
+                        out.push(y[0] * 3.0);
+                        out.push(y[1] * 3.0);
+                    }
+                }
+            }
+        }
+        let spec = hound::WavSpec { channels: 2, sample_rate: sr as u32, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut w = hound::WavWriter::create("/tmp/lofi_demo.wav", spec).unwrap();
+        for s in out {
+            w.write_sample((s.clamp(-1.0, 1.0) * 32767.0) as i16).unwrap();
+        }
+        w.finalize().unwrap();
+    }
+}

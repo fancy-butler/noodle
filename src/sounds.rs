@@ -20,9 +20,10 @@ pub const EURO_BANK: i32 = 3001;
 pub const ITALO_BANK: i32 = 3002;
 pub const HOUSE_BANK: i32 = 3003;
 pub const BALKAN_BANK: i32 = 3004;
+pub const LOFI_BANK: i32 = 3005;
 pub const FM_BANK: i32 = 4000;
 
-pub const GM_FAMILIES: [&str; 24] = [
+pub const GM_FAMILIES: [&str; 25] = [
     "Piano",
     "Chromatic perc.",
     "Organ",
@@ -47,6 +48,7 @@ pub const GM_FAMILIES: [&str; 24] = [
     "FM (DX7)",
     "90s house",
     "Balkan",
+    "Lo-fi",
 ];
 
 pub fn family(p: &PresetInfo) -> usize {
@@ -58,6 +60,7 @@ pub fn family(p: &PresetInfo) -> usize {
         ITALO_BANK => 20,
         HOUSE_BANK => 22,
         BALKAN_BANK => 23,
+        LOFI_BANK => 24,
         FM_BANK => 21,
         _ => (p.prog / 8).clamp(0, 15) as usize,
     }

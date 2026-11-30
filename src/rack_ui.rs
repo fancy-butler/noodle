@@ -46,6 +46,7 @@ impl App {
             3 => self.drum_card(ui),
             6 => self.xy_card(ui),
             7 => self.tracker_card(ui),
+            8 => self.tape_card(ui),
             _ => self.arp_card(ui),
         }
     }
@@ -134,7 +135,7 @@ impl App {
         // trad up front: drums and the arpeggiator live on the Synth view, drones on the Keyboard one
         let synth = self.s.play_view == 5;
         // on the Synth view the XY pad pairs with the effects, drums with the arpeggiator
-        for (on, id) in [(self.s.show_xy && synth, 6u8), (self.s.show_drums && synth, 3), (self.s.show_arp && synth, 4), (self.s.show_tracker && synth, 7), (self.s.show_loop, 2), (self.s.show_drone && !synth, 5)] {
+        for (on, id) in [(self.s.show_tape && synth, 8u8), (self.s.show_xy && synth, 6), (self.s.show_drums && synth, 3), (self.s.show_arp && synth, 4), (self.s.show_tracker && synth, 7), (self.s.show_loop, 2), (self.s.show_drone && !synth, 5)] {
             if on {
                 ids.push(id);
             }

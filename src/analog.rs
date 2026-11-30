@@ -110,6 +110,7 @@ const MAJ: &[i8] = &[0, 4, 7];
 const MIN: &[i8] = &[0, 3, 7];
 const MIN9: &[i8] = &[0, 3, 7, 10, 14];
 const MAJ7: &[i8] = &[0, 4, 7, 11];
+const MAJ9: &[i8] = &[0, 4, 7, 11, 14];
 
 /// 90s Eurodance
 pub const EURO: [Patch; 20] = [
@@ -179,7 +180,21 @@ pub const BALKAN: [Patch; 8] = [
     Patch { w1: Wave::Square, w2: Wave::Tri, semi2: 12.0, mix2: 0.25, noise: 0.04, cutoff: 2600.0, res: 0.15, env_amt: 0.6, keytrack: 0.6, f_adsr: (0.02, 0.3, 0.8, 0.1), a_adsr: (0.025, 0.15, 0.95, 0.1), lfo: (6.2, 0.14, 0.0, 0.0, 0.2), mono: true, glide: 0.04, level: 0.075, ..base("Balkan clarinet") },
 ];
 
-pub const BANKS: [&[Patch]; 5] = [&PATCHES, &EURO, &ITALO, &HOUSE, &BALKAN];
+/// Lo-fi: soft, dusty, a bit out of focus (they sound their best through the lo-fi tape)
+pub const LOFI: [Patch; 10] = [
+    Patch { w1: Wave::Tri, w2: Wave::Square, semi2: 12.0, mix2: 0.12, cutoff: 1700.0, res: 0.1, env_amt: 1.3, keytrack: 0.5, f_adsr: (0.001, 0.7, 0.3, 0.5), a_adsr: (0.002, 1.4, 0.35, 0.5), vel_filter: 0.6, lfo: (4.2, 0.03, 0.0, 0.0, 0.0), chorus: 0.7, level: 0.252, ..base("Dusty e-piano") },
+    Patch { w1: Wave::Tri, w2: Wave::Tri, semi2: 19.0, mix2: 0.14, cutoff: 2600.0, res: 0.05, env_amt: 1.0, keytrack: 0.5, f_adsr: (0.001, 0.4, 0.4, 0.4), a_adsr: (0.002, 1.8, 0.25, 0.6), vel_filter: 0.5, chorus: 0.5, level: 0.23, ..base("Mellow keys (tine)") },
+    Patch { w1: Wave::Tri, cutoff: 1100.0, res: 0.05, env_amt: 1.6, keytrack: 0.6, f_adsr: (0.001, 0.5, 0.15, 0.4), a_adsr: (0.004, 1.2, 0.0, 0.6), vel_filter: 0.8, level: 0.29, ..base("Felt piano") },
+    Patch { w1: Wave::Tri, w2: Wave::Saw, det2: 6.0, mix2: 0.25, cutoff: 1200.0, res: 0.1, env_amt: 0.8, f_adsr: (0.01, 0.6, 0.5, 0.5), a_adsr: (0.01, 0.8, 0.5, 0.6), chord: MIN9, chorus: 0.8, level: 0.08, ..base("Jazzy chord (min 9)") },
+    Patch { w1: Wave::Tri, w2: Wave::Saw, det2: 6.0, mix2: 0.25, cutoff: 1300.0, res: 0.1, env_amt: 0.8, f_adsr: (0.01, 0.6, 0.5, 0.5), a_adsr: (0.01, 0.8, 0.5, 0.6), chord: MAJ9, chorus: 0.8, level: 0.085, ..base("Jazzy chord (maj 9)") },
+    Patch { w1: Wave::Tri, sub: 0.7, cutoff: 520.0, res: 0.1, env_amt: 0.6, keytrack: 0.3, f_adsr: (0.005, 0.3, 0.6, 0.2), a_adsr: (0.008, 0.4, 0.85, 0.15), mono: true, glide: 0.05, level: 0.11, ..base("Warm sub bass") },
+    Patch { w1: Wave::Pwm, w2: Wave::Saw, det2: 9.0, mix2: 0.4, cutoff: 850.0, res: 0.1, env_amt: 0.3, f_adsr: (1.2, 1.0, 0.8, 1.5), a_adsr: (1.0, 1.0, 0.9, 2.0), lfo: (0.15, 0.02, 0.3, 0.4, 0.0), chorus: 1.0, echo: (0.5, 0.3, 0.2), level: 0.122, ..base("Sleepy pad") },
+    Patch { w1: Wave::Saw, cutoff: 800.0, res: 0.2, env_amt: 2.2, keytrack: 0.5, f_adsr: (0.001, 0.12, 0.0, 0.1), a_adsr: (0.001, 0.22, 0.0, 0.15), vel_filter: 0.6, chorus: 0.4, level: 1.31, ..base("Muted guitar pluck") },
+    Patch { w1: Wave::Tri, noise: 0.12, cutoff: 2400.0, res: 0.1, env_amt: 0.3, a_adsr: (0.06, 0.2, 0.9, 0.3), lfo: (4.6, 0.12, 0.0, 0.0, 0.4), mono: true, glide: 0.04, echo: (0.375, 0.3, 0.2), level: 0.115, ..base("Tape flute") },
+    Patch { w1: Wave::Tri, w2: Wave::Square, semi2: 24.0, mix2: 0.18, cutoff: 4000.0, res: 0.05, env_amt: 0.5, f_adsr: (0.001, 0.4, 0.2, 0.6), a_adsr: (0.001, 1.1, 0.0, 0.8), echo: (0.33, 0.35, 0.25), level: 0.3, ..base("Music box") },
+];
+
+pub const BANKS: [&[Patch]; 6] = [&PATCHES, &EURO, &ITALO, &HOUSE, &BALKAN, &LOFI];
 
 #[derive(Clone, Copy, Default)]
 struct Adsr {

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 /// The rows of the drum machine: Kick, Snare, Clap, Hat, Open hat, Low tom, Hi tom, Crash.
 pub const ROWS: usize = 8;
-pub const MODELS: [&str; 3] = ["808 (Noodle synth)", "909 (Noodle synth)", "Tapan & tarabuka (Noodle synth)"];
+pub const MODELS: [&str; 4] = ["808 (Noodle synth)", "909 (Noodle synth)", "Tapan & tarabuka (Noodle synth)", "Dusty (Noodle synth)"];
 
 /// What each row plays in a kit, where it isn't the usual kick, snare …
 pub fn row_names(model: usize) -> Option<[&'static str; ROWS]> {
@@ -58,6 +58,8 @@ struct Voice {
     ph: [f32; 6],
     tone_ph: f32,
     tone_ph2: f32,
+    /// the dusty kit's soft low-pass
+    dust: [f32; 2],
     // filter states
     hp: f32,
     hp_x: f32,
@@ -221,11 +223,25 @@ impl Player {
                     }
                     }
                 };
+                // the dusty kit: the same drums, softened, as if sampled off an old record
+                let s = if self.model == 3 {
+                    let a = 1.0 - (-std::f32::consts::TAU * 3200.0 / sr).exp();
+                    v.dust[0] += (s - v.dust[0]) * a;
+                    v.dust[1] += (v.dust[0] - v.dust[1]) * a;
+                    (v.dust[1] * 1.4).tanh()
+                } else {
+                    s
+                };
                 // each drum levelled against the other kits (measured, see the level test)
                 const ROW_GAIN: [f32; ROWS] = [0.305, 0.86, 1.86, 0.67, 0.47, 0.42, 0.42, 0.48];
                 // the tapan kit's own balance, measured the same way
                 const TAPAN_GAIN: [f32; ROWS] = [1.12, 1.9, 0.56, 1.6, 0.6, 1.0, 1.0, 1.3];
-                let s = s * v.amp * gain * ROW_GAIN[r] * if self.model == 2 { TAPAN_GAIN[r] } else { 1.0 };
+                const DUSTY_GAIN: [f32; ROWS] = [1.0, 1.3, 1.0, 1.7, 1.6, 1.0, 1.0, 3.0];
+                let s = s * v.amp * gain * ROW_GAIN[r] * match self.model {
+                    2 => TAPAN_GAIN[r],
+                    3 => DUSTY_GAIN[r],
+                    _ => 1.0,
+                };
                 let p = PAN[r];
                 out_l[i] += s * (1.0 - p.max(0.0));
                 out_r[i] += s * (1.0 + p.min(0.0));
@@ -365,7 +381,7 @@ mod level {
             c.note_on(note, 110);
             let a = rms(&mut |l, r| c.render(l, r));
             let mut out = format!("note {note}: chip80s {:.1} dB pk {:.2}", a.0, a.1);
-            for m in 0..3 {
+            for m in 0..4 {
                 let mut t = super::Player::new(m, 48000.0);
                 t.note_on(note, 110);
                 let b = rms(&mut |l, r| t.render(l, r));
