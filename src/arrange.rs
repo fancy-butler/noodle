@@ -96,7 +96,26 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> Arrangement {
             let pipes = [pass(0, 0), pass(1, 0)].concat();
             let second = [soft(harmony(&window(pass(0, 0), half(0), dur), &sc, -1, beat), 0.85), window(pass(1, 0), dur, total)].concat();
             let harp_from = (dur / 4.0 / bar).round() * bar;
-            let hp: Vec<N> = harp(&[pass(0, 0), pass(1, 0)].concat(), &sc, beat, bar, compound).into_iter().filter(|n| n.0 >= harp_from - 1e-6).collect();
+            // the harp's chords on the tune's own bar lines, both times round (a grid counted from
+            // zero drifted off the beat the second time when the tune isn't a whole number of bars)
+            let span = if compound { beat } else { bar / 2.0 };
+            let mut grid: Vec<f64> = Vec::new();
+            for p in 0..2 {
+                let off = p as f64 * dur;
+                let mut bl: Vec<f64> = song.bars.iter().copied().filter(|b| *b < dur - 1e-3).collect();
+                if bl.is_empty() || bl[0] > 1e-3 {
+                    bl.insert(0, 0.0);
+                }
+                for (i, b) in bl.iter().enumerate() {
+                    let next = bl.get(i + 1).copied().unwrap_or(dur);
+                    let mut t = *b;
+                    while t < next - 1e-3 {
+                        grid.push(off + t);
+                        t += span;
+                    }
+                }
+            }
+            let hp: Vec<N> = harp(&[pass(0, 0), pass(1, 0)].concat(), &sc, beat, &grid, compound).into_iter().filter(|n| n.0 >= harp_from - 1e-6).collect();
             chans.push((0, pipes, Some(Style::Irish), 62));
             let fiddle = style == ArrStyle::PipesFiddleHarp;
             chans.push((1, second, Some(Style::Irish), 62));
@@ -312,19 +331,21 @@ fn triads(sc: &[u8]) -> Vec<(u8, [u8; 3])> {
 /// tune leans on most there (long notes and notes on the beat count more), the home chord
 /// winning ties and the chord staying put unless another fits clearly better. Played as a
 /// harper would: the bass note on the beat, the chord after it.
-fn harp(m: &[N], sc: &[u8], beat: f64, bar: f64, compound: bool) -> Vec<N> {
+fn harp(m: &[N], sc: &[u8], beat: f64, grid: &[f64], compound: bool) -> Vec<N> {
     let tri = triads(sc);
     if tri.is_empty() || m.is_empty() {
         return Vec::new();
     }
     let home = m.last().map(|n| n.2 % 12).unwrap_or(tri[0].0);
-    let span = if compound { beat } else { bar / 2.0 };
     let end = m.iter().map(|n| n.1).fold(0.0, f64::max);
     let mut out = Vec::new();
     let mut prev: Option<u8> = None;
-    let mut t = 0.0;
-    while t < end - 1e-6 {
-        let w_end = t + span;
+    for (gi, &t) in grid.iter().enumerate() {
+        if t >= end - 1e-6 {
+            break;
+        }
+        let w_end = grid.get(gi + 1).copied().unwrap_or(end).min(end).max(t + 0.05);
+        let span = w_end - t;
         let score = |c: &[u8; 3], root: u8| -> f64 {
             let mut s = 0.0;
             for n in m.iter().filter(|n| n.1 > t + 1e-6 && n.0 < w_end - 1e-6) {
@@ -353,23 +374,27 @@ fn harp(m: &[N], sc: &[u8], beat: f64, bar: f64, compound: bool) -> Vec<N> {
             let bass = 43 + ((root as i32 - 43).rem_euclid(12)) as u8;
             let mut ch: Vec<u8> = c.iter().map(|pc| 55 + ((*pc as i32 - 55).rem_euclid(12)) as u8).collect();
             ch.sort();
-            let (bv, cv) = (78u8, 58u8);
+            let (bv, cv) = (46u8, 34u8);
             if compound {
                 // jig: bass on the beat, the chord on the third quaver
                 let q = beat / 3.0;
-                out.push((t, t + q * 2.0, bass, bv));
-                for k in &ch {
-                    out.push((t + q * 2.0, t + q * 3.0, *k, cv));
+                // a short window (a pickup) gets just the bass
+                out.push((t, t + (q * 2.0).min(span), bass, bv));
+                if span > q * 2.5 {
+                    for k in &ch {
+                        out.push((t + q * 2.0, t + q * 3.0, *k, cv));
+                    }
                 }
             } else {
                 // reel/hornpipe: bass on the beat, the chord on the next beat
-                out.push((t, t + beat, bass, bv));
-                for k in &ch {
-                    out.push((t + beat, (t + 2.0 * beat).min(w_end), *k, cv));
+                out.push((t, t + beat.min(span), bass, bv));
+                if span > beat * 1.5 {
+                    for k in &ch {
+                        out.push((t + beat, (t + 2.0 * beat).min(w_end), *k, cv));
+                    }
                 }
             }
         }
-        t = w_end;
     }
     out
 }
@@ -454,7 +479,9 @@ mod tests {
         let q = 0.25;
         let mut notes = Vec::new();
         let mut evs = Vec::new();
-        for i in 0..64 {
+        // 63 quavers: the tune stops a quaver short of a whole number of bars, so the second time
+        // round starts off the first time's grid (the harp used to drift there)
+        for i in 0..63 {
             let t = i as f64 * q;
             let k = pat[i % 16];
             notes.push(SongNote { start: t, end: t + q, key: k, vel: 90, ch: 0 });
@@ -462,12 +489,12 @@ mod tests {
             evs.push(SongEv { t: t + q, ch: 0, st: 0x80, d1: k, d2: 0 });
         }
         let bars: Vec<f64> = (0..9).map(|b| b as f64 * 2.0).collect();
-        let song = Song { name: "r".into(), notes, evs, dur: 16.0, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm: 120.0, bars, compound: Some(false), rhythm: "reel".into() };
+        let song = Song { name: "r".into(), notes, evs, dur: 15.75, channels: 1, programs: [-1; 16], notes_per_ch: [0; 16], own_sound: false, qpm: 120.0, bars, compound: Some(false), rhythm: "reel".into() };
         let a = arrange(&song, ArrStyle::IrishTrio, 5);
         let lead: Vec<f64> = a.song.notes.iter().filter(|n| n.ch == 0).map(|n| n.start).collect();
         // every harp bass note lands with a tune note
         let mut checked = 0;
-        for h in a.song.notes.iter().filter(|n| n.ch == 2 && n.vel == 78) {
+        for h in a.song.notes.iter().filter(|n| n.ch == 2 && n.vel == 46) {
             let near = lead.iter().map(|t| (t - h.start).abs()).fold(f64::MAX, f64::min);
             assert!(near < 0.012, "harp at {:.3} is {:.3} s off the tune", h.start, near);
             checked += 1;
@@ -487,9 +514,10 @@ mod tests {
             }
         }
         let sc = scale_of(&m);
-        let h = harp(&m, &sc, 0.5, 2.0, false);
+        let grid: Vec<f64> = (0..8).map(|i| i as f64 * 1.0).collect();
+        let h = harp(&m, &sc, 0.5, &grid, false);
         // the bass notes, one per half bar
-        let basses: Vec<u8> = h.iter().filter(|n| n.3 == 78).map(|n| n.2 % 12).collect();
+        let basses: Vec<u8> = h.iter().filter(|n| n.3 == 46).map(|n| n.2 % 12).collect();
         assert_eq!(basses, vec![2, 2, 7, 7, 9, 9, 2, 2], "{basses:?}");
         // chords sit under the tune and are full triads
         assert!(h.iter().all(|n| n.2 < 62 + 12));

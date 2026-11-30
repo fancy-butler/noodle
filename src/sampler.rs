@@ -818,6 +818,11 @@ pub fn fix_octaves(inst: &mut Instrument) -> usize {
         if r.trigger != Trig::Attack || r.keytrack < 50.0 || r.written {
             continue;
         }
+        // only held, steady tones: a plucked or struck note dying away (a harp's low strings)
+        // fools the pitch finder into an octave that isn't there
+        if !tune_too && r.loop_mode != LoopMode::Continuous && r.loop_mode != LoopMode::Sustain {
+            continue;
+        }
         // measure at five points; act only when most of them agree
         let d = &r.sample.l;
         let mut m: Vec<f32> = [0.3f32, 0.4, 0.5, 0.6, 0.7]

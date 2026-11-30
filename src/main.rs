@@ -1189,7 +1189,12 @@ fn arrange_demo(out: &str, abc_path: &str, style: &str) {
         _ => arrange::ArrStyle::IrishTrio,
     };
     let arr = arrange::arrange(&song, st, 5);
-    let (a, parts) = (arr.song, arr.parts);
+    let (mut a, parts) = (arr.song, arr.parts);
+    // NOODLE_ARR_SOLO=2: just that part (to listen to one player)
+    if let Some(c) = std::env::var("NOODLE_ARR_SOLO").ok().and_then(|v| v.parse::<u8>().ok()) {
+        a.notes.retain(|n| n.ch == c);
+        a.evs.retain(|e| e.ch == c);
+    }
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     for pt in &parts {
         let pk = packs::PACKS.iter().find(|x| x.name == pt.pack);
@@ -1203,6 +1208,16 @@ fn arrange_demo(out: &str, abc_path: &str, style: &str) {
         tx.send(Cmd::SongPart { ch: pt.ch, inst: inst.map(|i| Arc::new(native::InstDef::Sampler(Arc::new(i)))) }).unwrap();
     }
     eprintln!("{}: {:.1} s, {} notes", a.name, a.dur, a.notes.len());
+    if std::env::var("NOODLE_ARR_SYNC").is_ok() {
+        let lead: Vec<f64> = a.notes.iter().filter(|n| n.ch == 0).map(|n| n.start).collect();
+        let offs: Vec<String> = a.notes.iter().filter(|n| n.ch == 2).map(|h| lead.iter().map(|t| h.start - t).min_by(|x, y| x.abs().partial_cmp(&y.abs()).unwrap()).unwrap_or(9.0)).map(|d| format!("{:.0}", d * 1000.0)).collect();
+        eprintln!("harp vs tune (ms): {}", offs.join(" "));
+    }
+    for c in 0..4u8 {
+        if let Some(n) = a.notes.iter().filter(|n| n.ch == c).min_by(|x, y| x.start.partial_cmp(&y.start).unwrap()) {
+            eprintln!("first note ch{c}: {:.3} s key {}", n.start, n.key);
+        }
+    }
     let dur = a.dur;
     tx.send(Cmd::LoadSong(Some(Arc::new(a)))).unwrap();
     tx.send(Cmd::SongPlay(true)).unwrap();
