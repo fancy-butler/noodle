@@ -23,7 +23,7 @@ pub enum ArrStyle {
 }
 
 pub const STYLES: [(ArrStyle, &str, &str); 5] = [
-    (ArrStyle::IrishTrio, "Irish trio", "Uilleann pipes with drones, low D whistle and a harp: the pipes start alone, the harp comes in with chords, the whistle harmonises then joins the tune"),
+    (ArrStyle::IrishTrio, "Irish trio", "Uilleann pipes with drones, a D whistle and a harp: the pipes start alone, the harp comes in with chords, the whistle joins the tune at the B part"),
     (ArrStyle::PipesFiddleHarp, "Pipes, fiddle and harp", "Uilleann pipes with drones, a fiddle (VSCO solo violin) and a harp"),
     (ArrStyle::UilleannSolo, "Uilleann pipes solo", "The pipes alone with drones: ornamented, every repeat varied"),
     (ArrStyle::ScottishPipes, "Scottish smallpipes", "Smallpipes with their drones and a whistle, Highland gracings"),
@@ -94,7 +94,12 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> Arrangement {
             // first A part, chords under everything else. The second melody instrument: a
             // harmony in the B part the first time, then the tune with the pipes.
             let pipes = [pass(0, 0), pass(1, 0)].concat();
-            let second = [soft(harmony(&window(pass(0, 0), half(0), dur), &sc, -1, beat), 0.85), window(pass(1, 0), dur, total)].concat();
+            // the second melody instrument joins the tune at the first B part and stays with it:
+            // the way a session trio plays, in unison (a whistle an octave up). The parallel
+            // harmony under the tune didn't sit well.
+            let fiddle = style == ArrStyle::PipesFiddleHarp;
+            let join = [window(pass(0, 0), half(0), dur), window(pass(1, 0), dur, total)].concat();
+            let second = if fiddle { join } else { oct(join, 12) };
             let harp_from = (dur / 4.0 / bar).round() * bar;
             // the harp's chords on the tune's own bar lines, both times round (a grid counted from
             // zero drifted off the beat the second time when the tune isn't a whole number of bars)
@@ -117,16 +122,14 @@ pub fn arrange(song: &Song, style: ArrStyle, seed: u32) -> Arrangement {
             }
             let hp: Vec<N> = harp(&[pass(0, 0), pass(1, 0)].concat(), &sc, beat, &grid, compound).into_iter().filter(|n| n.0 >= harp_from - 1e-6).collect();
             chans.push((0, pipes, Some(Style::Irish), 62));
-            let fiddle = style == ArrStyle::PipesFiddleHarp;
-            chans.push((1, second, Some(Style::Irish), 62));
-            plain_until.push((1, dur));
+            chans.push((1, soft(second, 0.9), Some(Style::Irish), if fiddle { 62 } else { 74 }));
             chans.push((2, hp, None, 0));
             chans.push((3, vec![(0.0, total + 1.0, drone_key(62), 70)], None, 0));
             parts.push(Part { ch: 0, role: "Uilleann chanter", pack: "Uilleann chanter (recorded)" });
             if fiddle {
                 parts.push(Part { ch: 1, role: "Fiddle", pack: "Solo violin" });
             } else {
-                parts.push(Part { ch: 1, role: "Low D whistle", pack: "Low D whistle (recorded)" });
+                parts.push(Part { ch: 1, role: "Whistle", pack: "Whistle in D (recorded)" });
             }
             parts.push(Part { ch: 2, role: "Harp", pack: "Folk harp" });
             parts.push(Part { ch: 3, role: "Drones", pack: "Uilleann drones (recorded)" });
