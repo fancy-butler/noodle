@@ -80,7 +80,7 @@ fn seg<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, opts: &[(T, &str)]) 
 const WAVES: [(Wave, &str); 6] = [(Wave::Saw, "SAW"), (Wave::Square, "SQR"), (Wave::Pwm, "PWM"), (Wave::Tri, "TRI"), (Wave::Super, "SUPER"), (Wave::Off, "OFF")];
 
 /// The synth families, in the order the picker shows them.
-const SYNTH_FAMILIES: [(i32, &str); 5] = [(sounds::SYNTH_BANK, "SYNTHWAVE"), (sounds::EURO_BANK, "EURODANCE"), (sounds::ITALO_BANK, "ITALO DISCO"), (sounds::CHIP_BANK, "CHIPTUNE"), (sounds::FM_BANK, "FM (DX7)")];
+const SYNTH_FAMILIES: [(i32, &str, usize); 6] = [(sounds::SYNTH_BANK, "SYNTHWAVE", 18), (sounds::EURO_BANK, "EURODANCE", 19), (sounds::HOUSE_BANK, "90s HOUSE", 22), (sounds::ITALO_BANK, "ITALO DISCO", 20), (sounds::CHIP_BANK, "CHIPTUNE", 17), (sounds::FM_BANK, "FM (DX7)", 21)];
 
 impl App {
     /// Pick the synth's sound right on the device: ◀ the patch's name ▶, or click the name for
@@ -88,7 +88,7 @@ impl App {
     fn synth_picker(&mut self, ui: &mut egui::Ui, name: &str) {
         let list: Vec<(i32, i32, String)> = SYNTH_FAMILIES
             .iter()
-            .flat_map(|(b, _)| self.presets.iter().filter(move |p| p.bank == *b).map(|p| (p.bank, p.prog, p.name.clone())))
+            .flat_map(|(b, _, _)| self.presets.iter().filter(move |p| p.bank == *b).map(|p| (p.bank, p.prog, p.name.clone())))
             .collect();
         let cur = list.iter().position(|x| (x.0, x.1) == self.s.main);
         let mut pick: Option<(i32, i32)> = None;
@@ -110,10 +110,14 @@ impl App {
             egui::popup_below_widget(ui, popup, &resp, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
                 ui.set_min_width(300.0);
                 egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
-                    for (b, fam) in SYNTH_FAMILIES {
-                        ui.label(RichText::new(fam).monospace().size(11.0).color(text_dim()));
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    for (b, fam, f) in SYNTH_FAMILIES {
+                        // each family in its own colours, the way the sound browser shows them
+                        let style = App::family_style(f).unwrap_or((Color32::from_gray(40), Color32::from_gray(70), Color32::WHITE));
+                        ui.add_space(6.0);
+                        ui.label(RichText::new(fam).monospace().strong().size(12.0).color(style.1.lerp_to_gamma(Color32::WHITE, 0.25)));
                         for x in list.iter().filter(|x| x.0 == b) {
-                            if ui.selectable_label((x.0, x.1) == self.s.main, &x.2).clicked() {
+                            if App::styled_row(ui, &x.2, (x.0, x.1) == self.s.main, style) {
                                 pick = Some((x.0, x.1));
                                 ui.memory_mut(|m| m.close_popup(popup));
                             }
@@ -136,7 +140,7 @@ impl App {
     /// The synth that's playing, as a rack device you can tweak: shown first in the Synth view.
     pub(super) fn synth_device(&mut self, ui: &mut egui::Ui) {
         match self.s.main.0 {
-            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK => self.analog_device(ui),
+            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK => self.analog_device(ui),
             sounds::FM_BANK => self.fm_device(ui),
             b => {
                 let name = self.preset_name(self.s.main);
@@ -153,7 +157,7 @@ impl App {
     /// The analog synth's patch for the main sound, as it stands (edits kept while it's loaded).
     fn analog_patch(&self) -> Option<Patch> {
         let (b, p) = self.s.main;
-        if !(sounds::SYNTH_BANK..=sounds::ITALO_BANK).contains(&b) {
+        if !(sounds::SYNTH_BANK..=sounds::HOUSE_BANK).contains(&b) {
             return None;
         }
         if let Some((src, pt)) = &self.synth_edit {
@@ -521,7 +525,7 @@ impl App {
         let l = &LESSONS[i];
         let pt = (l.patch)();
         // the lesson plays on the analog synth, as the main sound
-        if !(sounds::SYNTH_BANK..=sounds::ITALO_BANK).contains(&self.s.main.0) {
+        if !(sounds::SYNTH_BANK..=sounds::HOUSE_BANK).contains(&self.s.main.0) {
             self.set_preset(false, (sounds::SYNTH_BANK, 0));
         }
         self.synth_edit = Some((self.s.main, pt));

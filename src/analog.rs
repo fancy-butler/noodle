@@ -107,6 +107,9 @@ pub const PATCHES: [Patch; 12] = [
 const MIN7: &[i8] = &[0, 3, 7, 10];
 const POWER: &[i8] = &[0, 7, 12];
 const MAJ: &[i8] = &[0, 4, 7];
+const MIN: &[i8] = &[0, 3, 7];
+const MIN9: &[i8] = &[0, 3, 7, 10, 14];
+const MAJ7: &[i8] = &[0, 4, 7, 11];
 
 /// 90s Eurodance
 pub const EURO: [Patch; 20] = [
@@ -146,7 +149,25 @@ pub const ITALO: [Patch; 8] = [
     Patch { w1: Wave::Tri, w2: Wave::Square, semi2: 12.0, mix2: 0.15, cutoff: 3500.0, res: 0.1, env_amt: 0.5, f_adsr: (0.005, 0.5, 0.6, 0.4), a_adsr: (0.01, 0.3, 0.85, 0.4), lfo: (6.0, 0.22, 0.0, 0.0, 0.25), glide: 0.06, mono: true, echo: (0.33, 0.4, 0.3), level: 0.25, ..base("Glass whistle lead") },
 ];
 
-pub const BANKS: [&[Patch]; 3] = [&PATCHES, &EURO, &ITALO];
+/// 90s house and club (Noodle's own patches, after the style)
+pub const HOUSE: [Patch; 14] = [
+    Patch { w1: Wave::Saw, cutoff: 420.0, res: 0.82, env_amt: 3.4, keytrack: 0.4, f_adsr: (0.001, 0.18, 0.05, 0.08), a_adsr: (0.001, 0.2, 0.6, 0.05), vel_filter: 0.9, glide: 0.07, mono: true, level: 0.25, ..base("Acid bass (squelch)") },
+    Patch { w1: Wave::Square, cutoff: 520.0, res: 0.88, env_amt: 3.0, keytrack: 0.4, f_adsr: (0.001, 0.14, 0.1, 0.06), a_adsr: (0.001, 0.18, 0.6, 0.05), vel_filter: 0.9, glide: 0.06, mono: true, echo: (0.1875, 0.3, 0.2), level: 0.17, ..base("Acid line (square)") },
+    Patch { w1: Wave::Square, w2: Wave::Saw, semi2: 12.0, mix2: 0.35, sub: 0.6, cutoff: 900.0, res: 0.15, env_amt: 2.4, keytrack: 0.3, f_adsr: (0.001, 0.12, 0.1, 0.06), a_adsr: (0.001, 0.22, 0.2, 0.08), level: 0.3, ..base("Organ bass (house)") },
+    Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 24.0, mix2: 1.0, sub: 0.4, cutoff: 600.0, res: 0.2, env_amt: 0.8, keytrack: 0.3, f_adsr: (0.01, 0.4, 0.8, 0.2), a_adsr: (0.005, 0.2, 0.9, 0.15), lfo: (0.3, 0.0, 0.0, 0.3, 0.0), mono: true, level: 0.12, ..base("Reese bass") },
+    Patch { w1: Wave::Saw, sub: 0.6, cutoff: 380.0, res: 0.3, env_amt: 2.6, keytrack: 0.3, f_adsr: (0.001, 0.16, 0.15, 0.08), a_adsr: (0.001, 0.3, 0.3, 0.08), vel_filter: 0.6, level: 0.34, ..base("Plucked house bass") },
+    Patch { w1: Wave::Saw, w2: Wave::Square, det2: 6.0, mix2: 0.5, cutoff: 1100.0, res: 0.2, env_amt: 2.0, f_adsr: (0.002, 0.3, 0.3, 0.3), a_adsr: (0.002, 0.4, 0.4, 0.35), chord: MIN9, chorus: 0.8, echo: (0.375, 0.3, 0.2), level: 0.1, ..base("Deep house chord (min 9)") },
+    Patch { w1: Wave::Tri, w2: Wave::Saw, semi2: 12.0, mix2: 0.4, cutoff: 2600.0, res: 0.15, env_amt: 1.4, f_adsr: (0.001, 0.2, 0.25, 0.15), a_adsr: (0.001, 0.35, 0.3, 0.2), chord: MAJ7, chorus: 0.4, echo: (0.25, 0.25, 0.15), level: 0.175, ..base("Piano-house stab (maj 7)") },
+    Patch { w1: Wave::Square, w2: Wave::Tri, semi2: 19.0, mix2: 0.45, cutoff: 3200.0, res: 0.1, env_amt: 0.5, f_adsr: (0.001, 0.1, 0.8, 0.05), a_adsr: (0.001, 0.05, 1.0, 0.06), lfo: (6.5, 0.05, 0.0, 0.0, 0.2), chorus: 0.7, level: 0.08, ..base("Garage organ") },
+    Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 9.0, mix2: 0.9, cutoff: 800.0, res: 0.45, env_amt: 0.5, f_adsr: (0.01, 0.4, 0.8, 0.3), a_adsr: (0.005, 0.3, 0.9, 0.3), lfo: (0.12, 0.0, 0.0, 1.6, 0.0), chord: MIN7, chorus: 0.7, level: 0.065, ..base("Filter-house chord") },
+    Patch { w1: Wave::Pwm, w2: Wave::Saw, det2: 6.0, mix2: 0.5, cutoff: 1800.0, res: 0.1, env_amt: 0.4, f_adsr: (0.8, 1.0, 0.8, 1.2), a_adsr: (0.7, 1.0, 0.9, 1.5), lfo: (0.5, 0.0, 0.3, 0.0, 0.0), chorus: 1.0, level: 0.11, ..base("Detroit strings") },
+    Patch { w1: Wave::Tri, cutoff: 4000.0, res: 0.1, env_amt: 0.3, a_adsr: (0.02, 0.2, 0.9, 0.2), lfo: (5.5, 0.25, 0.0, 0.0, 0.15), pitch_env: (-2.0, 0.08), glide: 0.05, mono: true, echo: (0.375, 0.4, 0.3), level: 0.115, ..base("House whistle lead") },
+    Patch { w1: Wave::Pwm, w2: Wave::Pwm, semi2: 12.0, det2: 10.0, mix2: 0.5, cutoff: 1300.0, res: 0.35, env_amt: 0.6, f_adsr: (0.2, 0.6, 0.7, 0.8), a_adsr: (0.15, 0.5, 0.9, 0.9), lfo: (0.2, 0.0, 0.4, 0.7, 0.0), chorus: 1.0, level: 0.097, ..base("Warehouse pad") },
+    Patch { w1: Wave::Super, w2: Wave::Square, semi2: -12.0, mix2: 0.3, spread: 0.5, cutoff: 1600.0, res: 0.3, env_amt: 2.2, f_adsr: (0.001, 0.25, 0.2, 0.2), a_adsr: (0.001, 0.35, 0.2, 0.25), chord: MIN, chorus: 0.6, echo: (0.25, 0.3, 0.2), level: 0.38, ..base("Big-room rave stab (minor)") },
+    Patch { w1: Wave::Square, w2: Wave::Square, semi2: 7.0, mix2: 0.6, cutoff: 1900.0, res: 0.25, env_amt: 1.5, f_adsr: (0.001, 0.12, 0.1, 0.1), a_adsr: (0.001, 0.15, 0.1, 0.12), echo: (0.1875, 0.4, 0.3), level: 0.48, ..base("Bleep (bleep techno)") },
+];
+
+pub const BANKS: [&[Patch]; 4] = [&PATCHES, &EURO, &ITALO, &HOUSE];
 
 #[derive(Clone, Copy, Default)]
 struct Adsr {

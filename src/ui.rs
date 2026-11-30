@@ -55,6 +55,10 @@ fn card_bg() -> Color32 {
     pick(Color32::from_rgb(0x21, 0x25, 0x2b), Color32::from_rgb(0xff, 0xff, 0xff))
 }
 fn card_hi() -> Color32 {
+    // on a dark rack faceplate: a lighter key, so buttons stand off the plate
+    if rack() && rack_ink().r() > 128 {
+        return Color32::from_gray(68);
+    }
     pick(Color32::from_rgb(0x2b, 0x30, 0x38), Color32::from_rgb(0xe2, 0xe5, 0xea))
 }
 fn text_dim() -> Color32 {
@@ -471,7 +475,7 @@ fn rack_plate(title: &str) -> (Color32, Color32) {
         "ANALOG SYNTH" => (Color32::from_rgb(0xc9, 0xcd, 0xd3), Color32::from_rgb(0x1d, 0x20, 0x26)),
         "FM SYNTH" => (Color32::from_rgb(0x1f, 0x58, 0x62), Color32::from_rgb(0xe6, 0xf2, 0xf2)),
         "SOUND" | "EFFECTS" => (Color32::from_rgb(0xd8, 0x6b, 0x2e), Color32::from_rgb(0x22, 0x14, 0x0c)),
-        "DRUMS" => (Color32::from_rgb(0xe2, 0xda, 0xb6), Color32::from_rgb(0x2a, 0x26, 0x18)),
+        "DRUMS" => (Color32::from_rgb(0x2a, 0x2a, 0x2d), Color32::from_rgb(0xec, 0xe6, 0xd6)),
         "ARPEGGIATOR" => (Color32::from_rgb(0x2b, 0x3a, 0x33), Color32::from_rgb(0xd8, 0xe8, 0xdd)),
         "LOOPER" => (Color32::from_rgb(0x35, 0x2b, 0x4a), Color32::from_rgb(0xe4, 0xdc, 0xf2)),
         _ => (Color32::from_rgb(0x2a, 0x2d, 0x31), Color32::from_gray(215)),
@@ -712,6 +716,13 @@ fn rack_unit<R>(ui: &mut egui::Ui, title: &str, height: f32, add: impl FnOnce(&m
                 v.widgets.active.weak_bg_fill = tone(0.7);
                 v.widgets.active.bg_fill = tone(0.7);
                 v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, tone(0.6));
+            } else {
+                // a dark faceplate: its buttons a shade lighter, so they read as buttons
+                let v = ui.visuals_mut();
+                v.widgets.inactive.weak_bg_fill = plate.lerp_to_gamma(Color32::WHITE, 0.18);
+                v.widgets.inactive.bg_fill = plate.lerp_to_gamma(Color32::WHITE, 0.18);
+                v.widgets.hovered.weak_bg_fill = plate.lerp_to_gamma(Color32::WHITE, 0.3);
+                v.widgets.hovered.bg_fill = plate.lerp_to_gamma(Color32::WHITE, 0.3);
             }
             let prev = rack_ink();
             RACK_INK.with(|r| r.set(ink));
@@ -1192,7 +1203,7 @@ impl App {
                 let inst = Some(Arc::new(crate::native::InstDef::Chip(pt)));
                 let _ = self.tx.send(Cmd::Program { layer, bank: 0, prog: 0, inst });
             }
-            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK => {
+            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK => {
                 let bank = crate::analog::BANKS[(bp.0 - sounds::SYNTH_BANK) as usize];
                 let pt = bank[(bp.1 as usize).min(bank.len() - 1)];
                 let inst = Some(Arc::new(crate::native::InstDef::Analog(pt)));
@@ -1959,13 +1970,15 @@ impl App {
 
     // ---------- header ----------
     /// Specialty categories get their own look: (gradient from, gradient to, text).
-    fn family_style(f: usize) -> Option<(Color32, Color32, Color32)> {
+    pub(super) fn family_style(f: usize) -> Option<(Color32, Color32, Color32)> {
         match f {
             16 => Some((Color32::from_rgb(0x4a, 0x2c, 0x17), Color32::from_rgb(0x9a, 0x62, 0x2c), Color32::from_rgb(0xff, 0xf1, 0xd6))), // Samples: walnut and brass
             17 => Some((Color32::from_rgb(0x0f, 0x38, 0x0f), Color32::from_rgb(0x30, 0x62, 0x30), Color32::from_rgb(0x9b, 0xbc, 0x0f))), // Chiptune: Game Boy screen
             18 => Some((Color32::from_rgb(0xff, 0x3e, 0xa5), Color32::from_rgb(0x9b, 0x5d, 0xe5), Color32::WHITE)), // Synthwave: neon pink → pastel purple
             19 => Some((Color32::from_rgb(0x00, 0x3c, 0xff), Color32::from_rgb(0x00, 0xe5, 0xff), Color32::from_rgb(0xff, 0xf2, 0x00))), // Eurodance: laser blue, yellow
             20 => Some((Color32::from_rgb(0xff, 0x00, 0x6e), Color32::from_rgb(0xff, 0xbe, 0x0b), Color32::WHITE)), // Italo disco: magenta → gold
+            21 => Some((Color32::from_rgb(0x2a, 0xb3, 0xa3), Color32::from_rgb(0x6a, 0x2c, 0x22), Color32::WHITE)), // FM: DX7 teal → brown
+            22 => Some((Color32::from_rgb(0xff, 0xd8, 0x00), Color32::from_rgb(0xe0, 0x1a, 0x8c), Color32::BLACK)), // 90s house: acid-smiley yellow → magenta
             _ => None,
         }
     }
@@ -1982,7 +1995,7 @@ impl App {
     }
 
     /// A sound row with its category's colours. Returns true when clicked.
-    fn styled_row(ui: &mut egui::Ui, label: &str, selected: bool, (a, b, txt): (Color32, Color32, Color32)) -> bool {
+    pub(super) fn styled_row(ui: &mut egui::Ui, label: &str, selected: bool, (a, b, txt): (Color32, Color32, Color32)) -> bool {
         let h = 22.0;
         let w = ui.available_width().max(200.0);
         let (r, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
@@ -2258,7 +2271,7 @@ impl App {
             }
         }));
         if pick != cur {
-            let is_synth = |b: i32| matches!(b, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::CHIP_BANK | sounds::FM_BANK);
+            let is_synth = |b: i32| matches!(b, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::CHIP_BANK | sounds::FM_BANK);
             if pick == 5 {
                 // into the Synth view: your synth sound (a Synthwave one the first time); the
                 // instrument you had is kept for when you go back
@@ -3824,7 +3837,7 @@ impl App {
                     self.set_drum_kit_chip(c);
                 }
                 // playing a chip voice with a SoundFont kit? offer the matching chip kit
-                if self.s.drum_chip.is_none() && (sounds::SYNTH_BANK..=sounds::ITALO_BANK).contains(&self.s.main.0) {
+                if self.s.drum_chip.is_none() && (sounds::SYNTH_BANK..=sounds::HOUSE_BANK).contains(&self.s.main.0) {
                     if ui.small_button("🌆 80s drums").on_hover_text("Gated-reverb 80s kit to match the synth").clicked() {
                         self.set_drum_kit_chip(Some(5));
                     }
@@ -3904,47 +3917,74 @@ impl App {
                 }
             });
             ui.horizontal(|ui| {
-                // step grid for the selected slot
+                // step grid for the selected slot, drawn like a TR-style groove box: a run of
+                // step LEDs on top, pads in four colour groups, step numbers underneath
                 let k = knob_k();
-                let lw = 56.0 * k.powf(0.8);
-                let cw = (19.0 * k).min((ui.available_width() - lw - 80.0 * k) / 16.0).max(19.0);
-                let chh = 15.0 * k;
-                let size = Vec2::new(lw + cw * 16.0, chh * DRUM_ROWS as f32);
-                let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-                let painter = ui.painter_at(rect);
+                let lw = 62.0 * k.powf(0.8);
+                let cw = (22.0 * k).min((ui.available_width() - lw - 80.0 * k) / 16.0).max(19.0);
+                let chh = 17.0 * k;
+                let led_h = 12.0 * k;
+                let num_h = 13.0 * k;
+                let size = Vec2::new(lw + cw * 16.0, led_h + chh * DRUM_ROWS as f32 + num_h);
+                let (full, resp) = ui.allocate_exact_size(size, Sense::click());
+                let painter = ui.painter_at(full.expand(2.0));
+                // the pads' area (clicks are worked out from it)
+                let rect = Rect::from_min_size(full.min + Vec2::new(0.0, led_h), Vec2::new(size.x, chh * DRUM_ROWS as f32));
                 let step = if playing && cur == sel { p.drum_step.load(Relaxed) } else { 255 };
                 let len = p.drum_bank_len[sel].load(Relaxed) as usize;
                 let mute = p.drum_mute.load(Relaxed);
+                // the TR colours: red, orange, yellow, cream, a group to each beat
+                const TR: [Color32; 4] = [Color32::from_rgb(0xe2, 0x42, 0x2e), Color32::from_rgb(0xf0, 0x8c, 0x22), Color32::from_rgb(0xf2, 0xca, 0x48), Color32::from_rgb(0xf0, 0xe8, 0xd2)];
+                let group = |s: usize| if len == 12 { (s / 3) % 4 } else { (s / 4) % 4 };
+                let ink = rack_ink();
+                // step LEDs
+                for s in 0..16 {
+                    let c = Pos2::new(rect.left() + lw + (s as f32 + 0.5) * cw, full.top() + led_h * 0.45);
+                    let lit = s as u8 == step;
+                    let on_col = Color32::from_rgb(0xff, 0x3a, 0x2a);
+                    if lit {
+                        painter.circle_filled(c, 4.5 * k, on_col.gamma_multiply(0.3));
+                    }
+                    painter.circle_filled(c, 2.6 * k, if s >= len { gray(30) } else if lit { on_col } else { Color32::from_rgb(0x4a, 0x16, 0x12) });
+                }
                 for r in 0..DRUM_ROWS {
                     let y = rect.top() + r as f32 * chh;
                     let muted = mute & (1 << r) != 0;
-                    painter.text(Pos2::new(rect.left(), y + chh / 2.0), Align2::LEFT_CENTER, DRUM_NAMES[r], FontId::proportional(11.0 * k.powf(0.8)), if muted { BAD } else { text_dim() });
+                    painter.text(Pos2::new(rect.left(), y + chh / 2.0), Align2::LEFT_CENTER, DRUM_NAMES[r].to_uppercase(), FontId::monospace(10.5 * k.powf(0.8)), if muted { BAD } else { ink.gamma_multiply(0.85) });
                     if muted {
-                        painter.line_segment([Pos2::new(rect.left(), y + chh / 2.0), Pos2::new(rect.left() + lw - 6.0, y + chh / 2.0)], Stroke::new(1.0_f32, BAD));
+                        painter.line_segment([Pos2::new(rect.left(), y + chh / 2.0), Pos2::new(rect.left() + lw - 6.0, y + chh / 2.0)], Stroke::new(1.5_f32, BAD));
                     }
                     let bits = p.drum_bank[sel][r].load(Relaxed);
                     for s in 0..16 {
                         let x = rect.left() + lw + s as f32 * cw;
-                        let cell = Rect::from_min_size(Pos2::new(x + 1.0, y + 1.0), Vec2::new(cw - 2.0, chh - 2.0));
+                        let cell = Rect::from_min_size(Pos2::new(x + 1.5, y + 1.5), Vec2::new(cw - 3.0, chh - 3.0));
                         let on = bits & (1 << s) != 0;
-                        let beat = (s / 4) % 2 == 0 && len == 16 || (s / 3) % 2 == 0 && len == 12;
-                        let mut col = if s >= len {
-                            gray(26)
-                        } else if on {
-                            if muted { GOOD.gamma_multiply(0.3) } else { GOOD }
-                        } else if beat {
-                            gray(52)
-                        } else {
-                            gray(40)
-                        };
-                        if s as u8 == step && on {
-                            col = fg();
+                        let tr = TR[group(s)];
+                        let here = s as u8 == step;
+                        if s >= len {
+                            painter.rect_filled(cell, 3.0, gray(22));
+                            continue;
                         }
-                        painter.rect_filled(cell, 3.0, col);
-                        if s as u8 == step {
-                            painter.rect_stroke(cell, 3.0, Stroke::new(1.5_f32, fg()), StrokeKind::Inside);
+                        if on {
+                            let mut c = if muted { tr.gamma_multiply(0.35) } else { tr };
+                            if here {
+                                c = c.lerp_to_gamma(Color32::WHITE, 0.55);
+                            }
+                            // a lit pad: its colour, a lighter top edge, a dark lip
+                            painter.rect_filled(cell.translate(Vec2::new(0.0, 1.0)), 3.0, Color32::from_black_alpha(140));
+                            painter.rect_filled(cell, 3.0, c);
+                            let top = Rect::from_min_size(cell.min + Vec2::new(2.0, 1.5), Vec2::new(cell.width() - 4.0, (cell.height() * 0.3).max(2.0)));
+                            painter.rect_filled(top, 2.0, Color32::from_white_alpha(70));
+                        } else {
+                            painter.rect_filled(cell, 3.0, Color32::from_rgb(0x1c, 0x1c, 0x1e));
+                            painter.rect_stroke(cell, 3.0, Stroke::new(1.0_f32, tr.gamma_multiply(if here { 0.9 } else { 0.28 })), StrokeKind::Inside);
                         }
                     }
+                }
+                // step numbers under the pads, in their group's colour
+                for s in 0..len.min(16) {
+                    let c = Pos2::new(rect.left() + lw + (s as f32 + 0.5) * cw, rect.bottom() + num_h * 0.55);
+                    painter.text(c, Align2::CENTER_CENTER, format!("{}", s + 1), FontId::monospace(9.0 * k.powf(0.8)), TR[group(s)].gamma_multiply(0.8));
                 }
                 if resp.clicked() {
                     if let Some(pos) = resp.interact_pointer_pos() {
@@ -7634,7 +7674,7 @@ impl eframe::App for App {
                             _ => {}
                         }
                         self.s.page = pg;
-                        if self.s.play_view == 5 && !matches!(self.s.main.0, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::CHIP_BANK | sounds::FM_BANK) {
+                        if self.s.play_view == 5 && !matches!(self.s.main.0, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::CHIP_BANK | sounds::FM_BANK) {
                             self.set_preset(false, self.s.synth_main.unwrap_or((sounds::SYNTH_BANK, 0)));
                         }
                     }
