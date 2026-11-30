@@ -28,6 +28,8 @@ mod uil_screen;
 mod arr_ui;
 #[path = "pages.rs"]
 mod pages;
+#[path = "synth_ui.rs"]
+mod synth_ui;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -291,6 +293,9 @@ pub struct App {
     arr: Option<arr_ui::ArrState>,
     /// its sounds are in the engine
     arr_loaded: bool,
+    /// the Synth view's edits to the playing synth patch (keyed by the preset it came from)
+    synth_edit: Option<((i32, i32), crate::analog::Patch)>,
+    fm_edit: Option<((i32, i32), crate::fm::FmPatch)>,
     /// a WAV being saved, and the last export's result
     export: Option<arr_ui::ExportJob>,
     export_msg: Option<String>,
@@ -433,6 +438,27 @@ fn rack() -> bool {
     RACK.with(|r| r.get())
 }
 
+thread_local! {
+    /// the ink of the rack device being drawn (dark on light faceplates)
+    static RACK_INK: std::cell::Cell<Color32> = const { std::cell::Cell::new(Color32::from_gray(215)) };
+}
+fn rack_ink() -> Color32 {
+    RACK_INK.with(|r| r.get())
+}
+
+/// Each device its own faceplate, the way rack gear has its own look: (plate, ink).
+fn rack_plate(title: &str) -> (Color32, Color32) {
+    match title {
+        "ANALOG SYNTH" => (Color32::from_rgb(0xc9, 0xcd, 0xd3), Color32::from_rgb(0x1d, 0x20, 0x26)),
+        "FM SYNTH" => (Color32::from_rgb(0x1f, 0x58, 0x62), Color32::from_rgb(0xe6, 0xf2, 0xf2)),
+        "SOUND" => (Color32::from_rgb(0xd8, 0x6b, 0x2e), Color32::from_rgb(0x22, 0x14, 0x0c)),
+        "DRUMS" => (Color32::from_rgb(0xe2, 0xda, 0xb6), Color32::from_rgb(0x2a, 0x26, 0x18)),
+        "ARPEGGIATOR" => (Color32::from_rgb(0x2b, 0x3a, 0x33), Color32::from_rgb(0xd8, 0xe8, 0xdd)),
+        "LOOPER" => (Color32::from_rgb(0x35, 0x2b, 0x4a), Color32::from_rgb(0xe4, 0xdc, 0xf2)),
+        _ => (Color32::from_rgb(0x2a, 0x2d, 0x31), Color32::from_gray(215)),
+    }
+}
+
 /// A rack device's colour, by its name: the strip across its top and its power LED.
 fn rack_colour(title: &str) -> Color32 {
     match title {
@@ -519,7 +545,8 @@ fn knob(ui: &mut egui::Ui, label: &str, v: &mut f32, default: f32, col: Color32,
         let d = Vec2::new(av.cos(), av.sin());
         p.line_segment([c + d * 3.0, c + d * (r - 6.0)], Stroke::new(2.2_f32, Color32::WHITE));
         let txt = if resp.hovered() || resp.dragged() { fmt(*v) } else { label.to_uppercase() };
-        p.text(Pos2::new(c.x, rect.bottom() - 7.0), Align2::CENTER_CENTER, txt, FontId::proportional(10.0), if resp.hovered() { Color32::WHITE } else { Color32::from_gray(190) });
+        let ink = rack_ink();
+        p.text(Pos2::new(c.x, rect.bottom() - 7.0), Align2::CENTER_CENTER, txt, FontId::proportional(10.0), if resp.hovered() { ink } else { ink.gamma_multiply(0.85) });
         resp.on_hover_text(format!("{label}: {}\nDrag up/down · Shift = fine · double-click resets", fmt(*v)));
         return changed;
     }
@@ -638,6 +665,7 @@ fn rack_unit<R>(ui: &mut egui::Ui, title: &str, height: f32, add: impl FnOnce(&m
     let w = ui.available_width();
     let top = ui.cursor().min;
     let col = rack_colour(title);
+    let (plate, ink) = rack_plate(title);
     let _ = height;
     // folded down to a 1U strip (click the name): just the plate and its name
     let fid = egui::Id::new(("rack_fold", title));
@@ -650,17 +678,20 @@ fn rack_unit<R>(ui: &mut egui::Ui, title: &str, height: f32, add: impl FnOnce(&m
         .inner_margin(egui::Margin { left: (ear + 12.0) as i8, right: (ear + 12.0) as i8, top: if folded { 14 } else { 22 }, bottom: if folded { 0 } else { 8 } })
         .show(ui, |ui| {
             ui.set_width(w - 2.0 * (ear + 12.0));
-            ui.visuals_mut().override_text_color = Some(Color32::from_gray(215));
+            ui.visuals_mut().override_text_color = Some(ink);
+            let prev = rack_ink();
+            RACK_INK.with(|r| r.set(ink));
             if !folded {
                 out = add.take().map(|f| f(ui));
             } else {
                 ui.add_space(14.0);
             }
+            RACK_INK.with(|r| r.set(prev));
         });
     let rect = Rect::from_min_size(top, Vec2::new(w, r.response.rect.height()));
     let mut shapes: Vec<egui::Shape> = Vec::new();
     // faceplate: dark brushed metal (fine horizontal grain), bevelled edges
-    shapes.push(egui::Shape::rect_filled(rect, 2.0, Color32::from_rgb(0x2a, 0x2d, 0x31)));
+    shapes.push(egui::Shape::rect_filled(rect, 2.0, plate));
     let mut y = rect.top() + 1.0;
     let mut k = 0u32;
     while y < rect.bottom() {
@@ -689,8 +720,8 @@ fn rack_unit<R>(ui: &mut egui::Ui, title: &str, height: f32, add: impl FnOnce(&m
     let led = Pos2::new(rect.left() + ear + 14.0, rect.top() + 14.0);
     p.circle_filled(led, 6.0, col.gamma_multiply(0.25));
     p.circle_filled(led, 3.5, col);
-    p.text(Pos2::new(led.x + 12.0, led.y), Align2::LEFT_CENTER, format!("{} {title}", if folded { "▸" } else { "▾" }), FontId::monospace(13.0), Color32::from_gray(230));
-    p.text(Pos2::new(rect.right() - ear - 12.0, led.y), Align2::RIGHT_CENTER, "NOODLE", FontId::monospace(10.0), Color32::from_gray(120));
+    p.text(Pos2::new(led.x + 12.0, led.y), Align2::LEFT_CENTER, format!("{} {title}", if folded { "▸" } else { "▾" }), FontId::monospace(13.0), ink);
+    p.text(Pos2::new(rect.right() - ear - 12.0, led.y), Align2::RIGHT_CENTER, "NOODLE", FontId::monospace(10.0), ink.gamma_multiply(0.55));
     let hit = Rect::from_min_size(Pos2::new(led.x - 8.0, rect.top() + 4.0), Vec2::new(180.0, 20.0));
     if ui.interact(hit, fid.with("hit"), Sense::click()).on_hover_text(if folded { "Unfold" } else { "Fold down to a 1U strip" }).clicked() {
         ui.ctx().data_mut(|d| d.insert_temp(fid, !folded));
@@ -870,6 +901,8 @@ impl App {
             uil_mode: false,
             arr: None,
             arr_loaded: false,
+            synth_edit: None,
+            fm_edit: None,
             export: None,
             export_msg: None,
             uil_prev: None,
@@ -2150,6 +2183,21 @@ impl App {
             }
         });
         if pick != cur {
+            let is_synth = |b: i32| matches!(b, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::CHIP_BANK | sounds::FM_BANK);
+            if pick == 5 {
+                // into the Synth view: your synth sound (a Synthwave one the first time); the
+                // instrument you had is kept for when you go back
+                if !is_synth(self.s.main.0) {
+                    self.s.trad_main = Some(self.s.main);
+                    let want = self.s.synth_main.unwrap_or((sounds::SYNTH_BANK, 0));
+                    self.set_preset(false, want);
+                }
+            } else if cur == 5 && is_synth(self.s.main.0) {
+                self.s.synth_main = Some(self.s.main);
+                if let Some(t) = self.s.trad_main.take() {
+                    self.set_preset(false, t);
+                }
+            }
             self.s.play_view = pick;
             self.set_mode(pick as usize);
         }
@@ -2525,6 +2573,17 @@ impl App {
     }
 
     // ---------- module cards ----------
+    fn rack_device(&mut self, ui: &mut egui::Ui, id: u8) {
+        match id {
+            9 => self.synth_device(ui),
+            0 => self.fx_card(ui),
+            1 => self.wind_card(ui),
+            2 => self.loop_card(ui),
+            3 => self.drum_card(ui),
+            _ => self.arp_card(ui),
+        }
+    }
+
     fn modules(&mut self, ui: &mut egui::Ui) {
         // the cards in order; each row takes as many as fit the window (widths from the last
         // frame), so a narrow window gets a second row instead of cards running off the edge
@@ -2540,17 +2599,31 @@ impl App {
             }
         }
         if synth {
-            // the Synth view: a rack, one device above the other
+            // the Synth view: a rack, one device above the other — the synth itself on top
             RACK.with(|r| r.set(true));
             ui.spacing_mut().item_spacing.y = 3.0;
-            for id in ids {
-                match id {
-                    0 => self.fx_card(ui),
-                    1 => self.wind_card(ui),
-                    2 => self.loop_card(ui),
-                    3 => self.drum_card(ui),
-                    _ => self.arp_card(ui),
+            // like a studio rack: wide windows get two columns, the synth leading the first
+            let cols = if ui.available_width() > 1500.0 { 2 } else { 1 };
+            let mut devs: Vec<u8> = vec![9];
+            devs.extend(ids.iter().copied());
+            if cols == 1 {
+                for id in devs {
+                    self.rack_device(ui, id);
                 }
+            } else {
+                let w = (ui.available_width() - 10.0) / 2.0;
+                let (left, right): (Vec<u8>, Vec<u8>) = (devs.iter().copied().filter(|d| matches!(d, 9 | 0)).collect(), devs.iter().copied().filter(|d| !matches!(d, 9 | 0)).collect());
+                ui.horizontal_top(|ui| {
+                    for col in [left, right] {
+                        ui.allocate_ui_with_layout(Vec2::new(w, 10.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                            ui.set_width(w);
+                            ui.spacing_mut().item_spacing.y = 3.0;
+                            for id in col {
+                                self.rack_device(ui, id);
+                            }
+                        });
+                    }
+                });
             }
             RACK.with(|r| r.set(false));
             return;
@@ -2595,10 +2668,7 @@ impl App {
         let p = self.p.clone();
         let patch = self.preset_name(self.s.main);
         card(ui, "SOUND", 262.0, |ui| {
-            if rack() {
-                lcd(ui, &patch, 260.0);
-                ui.add_space(4.0);
-            }
+            let _ = &patch;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let mut v = p.reverb.get();
@@ -7462,7 +7532,7 @@ impl eframe::App for App {
         self.dock = None;
         egui::TopBottomPanel::top("header").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin::symmetric(10, 8))).show(ctx, |ui| {
             self.header(ui);
-            if page == 0 && !self.acc_mode && !self.oc_mode && !self.uil_mode {
+            if page == 0 && !self.acc_mode && !self.oc_mode && !self.uil_mode && self.s.play_view != 5 {
                 self.sync_play_as();
                 self.play_as_row(ui);
             }

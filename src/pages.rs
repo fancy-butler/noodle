@@ -62,6 +62,7 @@ impl App {
                 (0, "🎮 Game", "Notes fall, you hit them on time"),
                 (1, "✦ Ornaments", "Cuts, taps, rolls, cranns, gracenotes, krekhtsn: on a staff, slowed down"),
                 (2, "🖐 Fingering charts", "Every note of the instrument's chart"),
+                (3, "∿ Synth basics", "How a synth makes its sound: oscillators, filter, envelopes, LFO, glide, supersaw, a dance beat — each with a demonstration"),
             ],
         );
         if pick != cur {
@@ -83,7 +84,11 @@ impl App {
                 self.game_screen(ui, r);
             }
             1 => self.dock = Some((2, r)),
-            _ => self.dock = Some((3, r)),
+            2 => self.dock = Some((3, r)),
+            _ => {
+                let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+                self.synth_lessons(&mut c);
+            }
         }
     }
 

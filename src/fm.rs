@@ -65,10 +65,10 @@ fn named(name: &str, algorithm: u8, feedback: u8, ops: [Operator; 6], vib: (u8, 
 /// Noodle's own FM patches (designed here, not copies of anyone's): ops are numbered as on a
 /// DX7, 1–6; the algorithm numbers are the DX7's.
 pub fn own_patches() -> Vec<FmPatch> {
-    let gains = [("BASS", 1.5), ("MARIMBA", 1.9), ("CLAV", 3.2), ("BELLS", 0.8)];
+    let gains = [("FM BASS", 1.5), ("SOLID BASS", 2.4), ("HOUSE PIANO", 1.5), ("MARIMBA", 1.9), ("CLAV", 3.2), ("BELLS", 0.8)];
     let mut v = own_patches_raw();
     for p in v.iter_mut() {
-        if let Some(g) = gains.iter().find(|g| p.name.ends_with(g.0)) {
+        if let Some(g) = gains.iter().find(|g| p.name.ends_with(g.0) && !(g.0 == "FM BASS" && p.name != "FM BASS")) {
             p.gain = g.1;
         }
     }
@@ -177,6 +177,36 @@ fn own_patches_raw() -> Vec<FmPatch> {
             ],
             (0, 0, 0),
         ),
+        // a bright, bell-edged house piano, after the early-90s workstation one
+        named(
+            "HOUSE PIANO",
+            5,
+            0,
+            [
+                op(1, 0, 7, 92, [99, 40, 25, 60], [99, 70, 0, 0], 2),
+                op(1, 0, 7, 78, [99, 60, 30, 70], [99, 40, 0, 0], 6),
+                op(1, 0, 10, 90, [99, 35, 25, 60], [99, 75, 0, 0], 2),
+                op(4, 0, 5, 62, [99, 70, 30, 70], [99, 20, 0, 0], 7),
+                op(1, 0, 4, 80, [99, 30, 25, 60], [99, 80, 0, 0], 1),
+                op(14, 0, 7, 50, [99, 85, 40, 70], [99, 0, 0, 0], 7),
+            ],
+            (0, 0, 0),
+        ),
+        // a punchy, woody FM bass with lots of feedback, the kind on every 90s dance record
+        named(
+            "SOLID BASS",
+            5,
+            7,
+            [
+                op(0, 0, 7, 99, [99, 50, 30, 75], [99, 80, 0, 0], 2),
+                op(0, 0, 7, 84, [99, 70, 35, 75], [99, 50, 0, 0], 5),
+                op(0, 0, 8, 90, [99, 45, 30, 75], [99, 80, 0, 0], 2),
+                op(1, 0, 6, 72, [99, 75, 35, 75], [99, 30, 0, 0], 5),
+                off(),
+                off(),
+            ],
+            (0, 0, 0),
+        ),
         named(
             "GLASS PAD",
             5,
@@ -261,6 +291,12 @@ impl Player {
         lfo.set(&patch.modulations);
         lfo.reset();
         Player { patch, sr, voices: Vec::with_capacity(POLY), lfo, bend: 0.0, mod_wheel: 0.0, sustain: false, held: Vec::new(), clock: 0, buf: vec![0.0; BLOCK * 3], pending: Vec::new(), gain: 1.0 }
+    }
+
+    /// A new patch while playing (the FM device's knobs): the next notes play it.
+    pub fn set_patch(&mut self, p: Patch) {
+        self.patch = p;
+        self.lfo.set(&p.modulations);
     }
 
     pub fn with_gain(mut self, g: f32) -> Self {

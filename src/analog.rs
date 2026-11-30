@@ -54,6 +54,11 @@ pub struct Patch {
     pub echo: (f32, f32, f32),
 }
 
+/// A plain starting patch (one saw, filter half open): the synth lessons begin from it.
+pub fn plain(name: &'static str) -> Patch {
+    Patch { level: 0.3, ..base(name) }
+}
+
 const fn base(name: &'static str) -> Patch {
     Patch {
         name,
@@ -104,7 +109,7 @@ const POWER: &[i8] = &[0, 7, 12];
 const MAJ: &[i8] = &[0, 4, 7];
 
 /// 90s Eurodance
-pub const EURO: [Patch; 8] = [
+pub const EURO: [Patch; 16] = [
     Patch { w1: Wave::Super, w2: Wave::Saw, semi2: 12.0, mix2: 0.3, spread: 0.55, cutoff: 4500.0, res: 0.1, env_amt: 0.6, f_adsr: (0.002, 0.4, 0.8, 0.3), a_adsr: (0.002, 0.3, 0.9, 0.3), glide: 0.03, chorus: 0.7, echo: (0.33, 0.3, 0.18), level: 0.28, ..base("Euro supersaw lead") },
     Patch { w1: Wave::Pwm, w2: Wave::Saw, semi2: -12.0, det2: 18.0, mix2: 0.8, sub: 0.3, cutoff: 1800.0, res: 0.2, env_amt: 1.0, f_adsr: (0.05, 0.6, 0.7, 0.4), a_adsr: (0.01, 0.3, 0.9, 0.4), lfo: (4.5, 0.25, 0.45, 0.0, 0.0), pitch_env: (-7.0, 0.18), glide: 0.08, chorus: 1.0, level: 0.1, ..base("Hoover") },
     Patch { w1: Wave::Saw, w2: Wave::Square, det2: 8.0, mix2: 0.5, cutoff: 900.0, res: 0.35, env_amt: 3.0, f_adsr: (0.001, 0.2, 0.1, 0.15), a_adsr: (0.001, 0.25, 0.3, 0.2), chord: MIN7, chorus: 0.5, echo: (0.25, 0.25, 0.15), level: 0.1, ..base("Rave stab (minor 7th)") },
@@ -113,6 +118,15 @@ pub const EURO: [Patch; 8] = [
     Patch { w1: Wave::Super, spread: 0.4, cutoff: 1200.0, res: 0.3, env_amt: 3.0, f_adsr: (0.001, 0.16, 0.05, 0.2), a_adsr: (0.001, 0.3, 0.0, 0.3), chorus: 0.6, echo: (0.375, 0.4, 0.3), level: 0.55, ..base("Trance pluck") },
     Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 10.0, mix2: 0.9, cutoff: 700.0, res: 0.15, env_amt: 2.6, f_adsr: (0.005, 0.25, 0.2, 0.15), a_adsr: (0.003, 0.3, 0.4, 0.15), chord: POWER, chorus: 0.5, level: 0.23, ..base("Euro brass stab") },
     Patch { w1: Wave::Square, cutoff: 2200.0, res: 0.2, env_amt: 1.5, f_adsr: (0.001, 0.08, 0.0, 0.05), a_adsr: (0.001, 0.12, 0.0, 0.08), echo: (0.25, 0.3, 0.2), level: 0.45, ..base("Pizzicato synth") },
+    // more of the mid-90s dance-chart sound (Noodle's own patches, after the style)
+    Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 14.0, mix2: 0.9, cutoff: 2800.0, res: 0.2, env_amt: 1.2, f_adsr: (0.005, 0.3, 0.7, 0.3), a_adsr: (0.003, 0.2, 0.9, 0.25), chorus: 0.5, echo: (0.25, 0.25, 0.15), level: 0.11, ..base("Euro '93 riff lead") },
+    Patch { w1: Wave::Square, w2: Wave::Square, semi2: 12.0, det2: 5.0, mix2: 0.45, cutoff: 2600.0, res: 0.2, env_amt: 1.4, f_adsr: (0.001, 0.15, 0.2, 0.1), a_adsr: (0.001, 0.22, 0.3, 0.15), chorus: 0.3, echo: (0.25, 0.3, 0.2), level: 0.32, ..base("Bubblegum pluck") },
+    Patch { w1: Wave::Tri, w2: Wave::Square, semi2: 24.0, mix2: 0.2, cutoff: 6000.0, res: 0.1, env_amt: 0.5, f_adsr: (0.001, 0.5, 0.2, 0.5), a_adsr: (0.001, 0.9, 0.0, 0.6), chorus: 0.4, echo: (0.3, 0.3, 0.2), level: 0.4, ..base("Toy bells") },
+    Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 10.0, mix2: 0.9, cutoff: 1400.0, res: 0.25, env_amt: 2.4, f_adsr: (0.001, 0.25, 0.15, 0.2), a_adsr: (0.001, 0.3, 0.25, 0.2), chord: MAJ, chorus: 0.5, echo: (0.25, 0.25, 0.15), level: 0.23, ..base("Big stab (major)") },
+    Patch { w1: Wave::Super, w2: Wave::Saw, semi2: -12.0, mix2: 0.3, spread: 0.35, cutoff: 700.0, res: 0.4, env_amt: 0.6, f_adsr: (0.4, 1.0, 0.8, 1.0), a_adsr: (0.4, 1.0, 0.9, 1.2), lfo: (0.15, 0.0, 0.0, 1.5, 0.0), chorus: 0.8, level: 0.3, ..base("Sweep pad") },
+    Patch { w1: Wave::Pwm, w2: Wave::Tri, semi2: 12.0, mix2: 0.4, cutoff: 1500.0, res: 0.3, env_amt: 0.4, f_adsr: (0.3, 0.8, 0.8, 1.0), a_adsr: (0.25, 0.6, 0.9, 1.0), lfo: (5.0, 0.04, 0.35, 0.0, 0.5), chorus: 1.0, level: 0.1, ..base("Euro choir pad") },
+    Patch { w1: Wave::Square, sub: 0.9, cutoff: 220.0, res: 0.3, env_amt: 2.0, keytrack: 0.3, f_adsr: (0.001, 0.12, 0.2, 0.08), a_adsr: (0.001, 0.2, 0.7, 0.08), level: 0.3, ..base("Euro sub bass") },
+    Patch { w1: Wave::Saw, w2: Wave::Square, mix2: 0.3, cutoff: 3000.0, res: 0.3, env_amt: 1.0, f_adsr: (0.001, 0.2, 0.0, 0.2), a_adsr: (0.001, 0.25, 0.0, 0.3), pitch_env: (24.0, 0.12), echo: (0.25, 0.35, 0.25), level: 0.75, ..base("Laser zap") },
 ];
 
 /// Italo disco
@@ -250,6 +264,17 @@ impl Player {
             epos: 0,
             mono_buf: vec![0.0; 4096],
         }
+    }
+
+    /// A new patch while playing (the Synth view's knobs): sounding voices carry on with it;
+    /// only a change of mono/poly or of the stacked chord resets the voices.
+    pub fn set_patch(&mut self, p: Patch) {
+        if p.mono != self.patch.mono || p.chord.len() != self.patch.chord.len() {
+            let n = if p.mono { 1 } else if p.chord.is_empty() { 12 } else { 12 * p.chord.len().max(1) };
+            self.v = vec![Voice { key: -1, noise: 0x1234_5678, ..Default::default() }; n];
+            self.held.clear();
+        }
+        self.patch = p;
     }
 
     fn hz(key: u8) -> f32 {

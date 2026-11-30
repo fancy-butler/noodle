@@ -388,6 +388,9 @@ pub enum Cmd {
     /// Raw MIDI from a keyboard (or the computer keys / mouse).
     Midi([u8; 3]),
     Program { layer: bool, bank: i32, prog: i32, inst: Option<Arc<crate::native::InstDef>> },
+    /// the Synth view's knobs: the main sound's synth patch, edited (voices keep playing)
+    SynthEdit(crate::analog::Patch),
+    FmEdit(dx7::Patch, f32),
     LoopButton,
     LoopStop,
     LoopClear,
@@ -2618,6 +2621,18 @@ impl Engine {
         while let Ok(cmd) = self.rx.try_recv() {
             match cmd {
                 Cmd::Midi(m) => self.handle_midi(m),
+                Cmd::SynthEdit(pt) => {
+                    if let Some(crate::native::Native::Analog(pl)) = self.native[MAIN_CH as usize].as_mut() {
+                        pl.set_patch(pt);
+                    }
+                    self.main_inst = Some(Arc::new(crate::native::InstDef::Analog(pt)));
+                }
+                Cmd::FmEdit(pt, g) => {
+                    if let Some(crate::native::Native::Fm(pl)) = self.native[MAIN_CH as usize].as_mut() {
+                        pl.set_patch(pt);
+                    }
+                    self.main_inst = Some(Arc::new(crate::native::InstDef::Fm(pt, g)));
+                }
                 Cmd::Program { layer, bank, prog, inst } => {
                     if layer {
                         self.layer_prog = (bank, prog);

@@ -1,6 +1,6 @@
 [package]
 name = "noodle"
-version = "0.56.0"
+version = "0.57.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Fancy Butler"]
@@ -17,7 +17,7 @@ serde_json = "1"
 dirs = "6"
 hound = "3"
 midly = "0.5"
-dx7 = "0.0.4"
+dx7 = { path = "vendor/dx7" }
 ureq = "3"
 claxon = "0.4"
 roxmltree = "0.20"

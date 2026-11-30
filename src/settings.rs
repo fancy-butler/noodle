@@ -212,6 +212,11 @@ pub struct Settings {
     /// recorded drones start a little flat and come up to pitch, as when they're struck in
     #[serde(default = "yes")]
     pub drone_strike: bool,
+    /// the Synth view's sound, and the one you had before going into it
+    #[serde(default)]
+    pub synth_main: Option<(i32, i32)>,
+    #[serde(default)]
+    pub trad_main: Option<(i32, i32)>,
     /// Arrange: each part's level by its role ("Low D whistle" → 0.8), and the level before a mute
     #[serde(default)]
     pub part_vol: std::collections::HashMap<String, f32>,
@@ -380,6 +385,8 @@ impl Default for Settings {
             drone_level: 0.6,
             drone_bass: 0.5,
             drone_strike: true,
+            synth_main: None,
+            trad_main: None,
             part_vol: Default::default(),
             part_vol_last: Default::default(),
             shruti_pat: 0,
