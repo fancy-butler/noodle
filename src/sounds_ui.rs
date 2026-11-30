@@ -17,6 +17,7 @@ impl App {
             20 => Some((Color32::from_rgb(0xff, 0x00, 0x6e), Color32::from_rgb(0xff, 0xbe, 0x0b), Color32::WHITE)), // Italo disco: magenta → gold
             21 => Some((Color32::from_rgb(0x2a, 0xb3, 0xa3), Color32::from_rgb(0x6a, 0x2c, 0x22), Color32::WHITE)), // FM: DX7 teal → brown
             22 => Some((Color32::from_rgb(0xff, 0xd8, 0x00), Color32::from_rgb(0xe0, 0x1a, 0x8c), Color32::BLACK)), // 90s house: acid-smiley yellow → magenta
+            23 => Some((Color32::from_rgb(0xc8, 0x1e, 0x2a), Color32::from_rgb(0x6a, 0x10, 0x18), Color32::from_rgb(0xff, 0xe0, 0x9a))), // Balkan: embroidery red, gold thread
             _ => None,
         }
     }

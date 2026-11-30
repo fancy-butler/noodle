@@ -670,19 +670,34 @@ impl App {
                     ui.label(RichText::new(format!("Load a style into slot {}", (b'A' + sel as u8) as char)).size(11.0).color(text_dim()));
                     for (i, (n, _, _)) in PATTERNS.iter().enumerate() {
                         if ui.selectable_label(false, *n).clicked() {
-                            pick = Some(i);
+                            pick = Some((n.to_string(), PATTERNS[i].1, PATTERNS[i].2, Vec::new(), 0u16));
+                        }
+                    }
+                    ui.separator();
+                    ui.label(RichText::new("Balkan (odd meters count in 8ths)").size(11.0).color(text_dim()));
+                    for (n, rows, len) in BALKAN_EVEN {
+                        if ui.selectable_label(false, *n).clicked() {
+                            pick = Some((n.to_string(), *rows, *len, Vec::new(), 0));
+                        }
+                    }
+                    for (n, rows, len, groups, acc) in BALKAN {
+                        if ui.selectable_label(false, *n).clicked() {
+                            pick = Some((n.to_string(), *rows, *len, groups.to_vec(), *acc));
                         }
                     }
                 });
-                if let Some(i) = pick {
-                    let (n, rows, len) = PATTERNS[i];
+                if let Some((n, rows, len, groups, acc)) = pick {
                     for r in 0..DRUM_ROWS {
                         p.drum_bank[sel][r].store(rows[r], Relaxed);
                     }
                     p.drum_bank_len[sel].store(len, Relaxed);
-                    p.drum_accent[sel].store(0, Relaxed);
+                    p.drum_accent[sel].store(acc, Relaxed);
+                    // an odd meter counts in 8ths, grouped (2+2+3 …); everything else in 16ths
+                    p.drum_eighth[sel].store(!groups.is_empty(), Relaxed);
+                    self.s.drum_groups.resize(DRUM_SLOTS, Vec::new());
+                    self.s.drum_groups[sel] = groups;
                     if let Some(name) = self.s.drum_slot_names.get_mut(sel) {
-                        *name = n.to_string();
+                        *name = n;
                     }
                 }
                 let kit = p.drum_kit.load(Relaxed);
@@ -723,6 +738,11 @@ impl App {
                         self.set_drum_kit_chip(Some(5));
                     }
                 }
+                if self.s.drum_chip != Some(102) && self.s.main.0 == sounds::BALKAN_BANK {
+                    if ui.small_button("🥁 Tapan kit").on_hover_text("Tapan and tarabuka to go with the Balkan sound").clicked() {
+                        self.set_drum_kit_chip(Some(102));
+                    }
+                }
                 if self.s.drum_chip.is_none() && self.s.main.0 == sounds::CHIP_BANK {
                     let chip = crate::chip::PATCHES[(self.s.main.1 as usize).min(crate::chip::PATCHES.len() - 1)].chip;
                     let k = match chip {
@@ -737,9 +757,21 @@ impl App {
                     }
                 }
                 let mut len = p.drum_bank_len[sel].load(Relaxed);
+                let eighth = p.drum_eighth[sel].load(Relaxed);
+                if eighth {
+                    // an odd meter: its count and grouping
+                    let g = self.s.drum_groups.get(sel).cloned().unwrap_or_default();
+                    let gs = g.iter().map(|x| x.to_string()).collect::<Vec<_>>().join("+");
+                    ui.label(RichText::new(format!("{len}/8{}", if gs.is_empty() { String::new() } else { format!(" ({gs})") })).monospace().size(11.5).color(Color32::from_rgb(0xf2, 0xca, 0x48)))
+                        .on_hover_text("Steps are 8ths in this slot; the colours follow the beats");
+                }
                 for l in [12u8, 16] {
-                    if ui.selectable_label(len == l, RichText::new(format!("{l}")).size(11.0)).on_hover_text(if l == 12 { "12 steps: 6/8, 3/4" } else { "16 steps: 4/4" }).clicked() {
+                    if ui.selectable_label(len == l && !eighth, RichText::new(format!("{l}")).size(11.0)).on_hover_text(if l == 12 { "12 steps: 6/8, 3/4" } else { "16 steps: 4/4" }).clicked() {
                         len = l;
+                        p.drum_eighth[sel].store(false, Relaxed);
+                        if let Some(g) = self.s.drum_groups.get_mut(sel) {
+                            g.clear();
+                        }
                     }
                 }
                 p.drum_bank_len[sel].store(len, Relaxed);
@@ -820,12 +852,28 @@ impl App {
                 // the pads' area (clicks are worked out from it)
                 let rect = Rect::from_min_size(full.min + Vec2::new(0.0, led_h), Vec2::new(size.x, chh * nrows as f32 + 3.0));
                 let accents = p.drum_accent[sel].load(Relaxed);
+                // a kit whose rows aren't kick, snare …: its own names
+                let row_names = self.s.drum_chip.filter(|k| *k >= 100).and_then(|k| crate::tr::row_names(k - 100));
                 let step = if playing && cur == sel { p.drum_step.load(Relaxed) } else { 255 };
                 let len = p.drum_bank_len[sel].load(Relaxed) as usize;
                 let mute = p.drum_mute.load(Relaxed);
                 // the TR colours: red, orange, yellow, cream, a group to each beat
                 const TR: [Color32; 4] = [Color32::from_rgb(0xe2, 0x42, 0x2e), Color32::from_rgb(0xf0, 0x8c, 0x22), Color32::from_rgb(0xf2, 0xca, 0x48), Color32::from_rgb(0xf0, 0xe8, 0xd2)];
-                let group = |s: usize| if len == 12 { (s / 3) % 4 } else { (s / 4) % 4 };
+                // colour groups: an odd meter's beats (2+2+3 …), else 4s (3s in 12)
+                let groups = if p.drum_eighth[sel].load(Relaxed) { self.s.drum_groups.get(sel).cloned().unwrap_or_default() } else { Vec::new() };
+                let group = |s: usize| {
+                    if !groups.is_empty() {
+                        let mut acc = 0usize;
+                        for (gi, g) in groups.iter().enumerate() {
+                            acc += *g as usize;
+                            if s < acc {
+                                return gi % 4;
+                            }
+                        }
+                        return (groups.len() - 1) % 4;
+                    }
+                    if len == 12 { (s / 3) % 4 } else { (s / 4) % 4 }
+                };
                 let ink = rack_ink();
                 // step LEDs
                 for s in 0..16 {
@@ -863,7 +911,7 @@ impl App {
                     }
                     let y = rect.top() + r as f32 * chh;
                     let muted = mute & (1 << r) != 0;
-                    painter.text(Pos2::new(rect.left(), y + chh / 2.0), Align2::LEFT_CENTER, DRUM_NAMES[r].to_uppercase(), FontId::monospace(10.5 * k.powf(0.8)), if muted { BAD } else { ink.gamma_multiply(0.85) });
+                    painter.text(Pos2::new(rect.left(), y + chh / 2.0), Align2::LEFT_CENTER, row_names.map(|n| n[r]).unwrap_or(DRUM_NAMES[r]).to_uppercase(), FontId::monospace(10.5 * k.powf(0.8)), if muted { BAD } else { ink.gamma_multiply(0.85) });
                     if muted {
                         painter.line_segment([Pos2::new(rect.left(), y + chh / 2.0), Pos2::new(rect.left() + lw - 6.0, y + chh / 2.0)], Stroke::new(1.5_f32, BAD));
                     }
@@ -936,7 +984,7 @@ impl App {
             // the synth drum machines: tune and decay for each drum, like the knobs above each
             // instrument on the real boxes
             if self.s.drum_chip.is_some_and(|k| k >= 100) {
-                const SHORT: [&str; DRUM_ROWS] = ["Kick", "Snare", "Clap", "Hat", "Open hat", "Lo tom", "Hi tom", "Crash"];
+                let short: [&str; DRUM_ROWS] = self.s.drum_chip.and_then(|k| crate::tr::row_names(k - 100)).unwrap_or(["Kick", "Snare", "Clap", "Hat", "Open hat", "Lo tom", "Hi tom", "Crash"]);
                 let col = Color32::from_rgb(0xf0, 0x8c, 0x22);
                 for (name, which) in [("TUNE", 0), ("DECAY", 1)] {
                     ui.horizontal(|ui| {
@@ -946,12 +994,12 @@ impl App {
                             let a = if which == 0 { &crate::tr::TUNE[r] } else { &crate::tr::DECAY[r] };
                             let mut v = crate::tr::get(a);
                             let ch = if which == 0 {
-                                knob(ui, SHORT[r], &mut v, 0.5, col, |v| {
+                                knob(ui, short[r], &mut v, 0.5, col, |v| {
                                     let st = ((v - 0.5) * 24.0).round();
                                     if st == 0.0 { "as built".into() } else { format!("{st:+} semitones") }
                                 })
                             } else {
-                                knob(ui, SHORT[r], &mut v, 0.5, Color32::from_rgb(0xf2, 0xca, 0x48), |v| format!("×{:.2} length", crate::tr::decay_mul(v)))
+                                knob(ui, short[r], &mut v, 0.5, Color32::from_rgb(0xf2, 0xca, 0x48), |v| format!("×{:.2} length", crate::tr::decay_mul(v)))
                             };
                             if ch {
                                 crate::tr::set(a, v);

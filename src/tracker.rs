@@ -164,9 +164,10 @@ impl Seq {
         }
     }
 
-    /// Run the sequencer over the beats [b0, b1). `bar0` is where the drum machine's bars start
-    /// (None when it's stopped): a start waits for the next bar line so the two play together.
-    pub fn advance(&mut self, b0: f64, b1: f64, bar0: Option<f64>) {
+    /// Run the sequencer over the beats [b0, b1). `bar` is when the drum machine's current bar
+    /// began and how long its bars are (None when it's stopped): a start waits for the next bar
+    /// line so the two play together, odd meters included.
+    pub fn advance(&mut self, b0: f64, b1: f64, bar: Option<(f64, f64)>) {
         for c in 0..CHANS {
             if let Some((n, until)) = self.preview[c] {
                 if until.is_nan() {
@@ -188,9 +189,9 @@ impl Seq {
             self.tick = 0;
             self.speed = self.song.speed.clamp(1, 31);
             self.ch = [Chan::default(); CHANS];
-            self.next = match bar0 {
-                Some(o) => o + ((b0 - o) / 4.0).ceil() * 4.0,
-                None => b0,
+            self.next = match bar {
+                Some((o, len)) if len > 0.0 => o + ((b0 - o) / len).ceil() * len,
+                _ => b0,
             };
         }
         if !self.playing {

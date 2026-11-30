@@ -7,7 +7,12 @@ use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 /// The rows of the drum machine: Kick, Snare, Clap, Hat, Open hat, Low tom, Hi tom, Crash.
 pub const ROWS: usize = 8;
-pub const MODELS: [&str; 2] = ["808 (Noodle synth)", "909 (Noodle synth)"];
+pub const MODELS: [&str; 3] = ["808 (Noodle synth)", "909 (Noodle synth)", "Tapan & tarabuka (Noodle synth)"];
+
+/// What each row plays in a kit, where it isn't the usual kick, snare …
+pub fn row_names(model: usize) -> Option<[&'static str; ROWS]> {
+    (model == 2).then_some(["Tapan dum", "Switch", "Tek", "Ka", "Zils", "Doum", "Def", "Tamb."])
+}
 
 /// Per-row tune and decay knobs, 0..1 with 0.5 = as designed. Shared with the UI.
 pub static TUNE: [AtomicU32; ROWS] = [const { AtomicU32::new(0x3f00_0000) }; ROWS];
@@ -136,7 +141,10 @@ impl Player {
                 }
                 let t = v.t;
                 let d = v.decay;
-                let s = match r {
+                let s = if self.model == 2 {
+                    tapan(r, v, &mut self.seed, sr)
+                } else {
+                    match r {
                     0 => {
                         // kick: a sine with a fast falling pitch; the 909 adds a click and some grit
                         let (f0, f1, sweep, dec) = if nine { (230.0, 52.0, 0.022, 0.28) } else { (150.0, 48.0, 0.012, 0.55) };
@@ -211,10 +219,13 @@ impl Player {
                         let atk = (t / 0.002).min(1.0);
                         bp * atk * (-t / (1.2 * d)).exp() * 1.5
                     }
+                    }
                 };
                 // each drum levelled against the other kits (measured, see the level test)
                 const ROW_GAIN: [f32; ROWS] = [0.305, 0.86, 1.86, 0.67, 0.47, 0.42, 0.42, 0.48];
-                let s = s * v.amp * gain * ROW_GAIN[r];
+                // the tapan kit's own balance, measured the same way
+                const TAPAN_GAIN: [f32; ROWS] = [1.12, 1.9, 0.56, 1.6, 0.6, 1.0, 1.0, 1.3];
+                let s = s * v.amp * gain * ROW_GAIN[r] * if self.model == 2 { TAPAN_GAIN[r] } else { 1.0 };
                 let p = PAN[r];
                 out_l[i] += s * (1.0 - p.max(0.0));
                 out_r[i] += s * (1.0 + p.min(0.0));
@@ -231,6 +242,68 @@ impl Player {
                     v.on = false;
                 }
             }
+        }
+    }
+}
+
+/// The tapan and tarabuka kit: the big two-headed tapan (a deep dum on one side, a thin switch
+/// on the other) and the goblet drum's dum, tek and ka, with zils and a tambourine.
+fn tapan(r: usize, v: &mut Voice, seed: &mut u32, sr: f32) -> f32 {
+    let t = v.t;
+    let d = v.decay;
+    let dt = 1.0 / sr;
+    let tau = std::f32::consts::TAU;
+    match r {
+        0 => {
+            // tapan dum: a big loose skin, a low boom with a soft beater thump
+            let f = 62.0 * v.tune * (1.0 + 0.25 * (-t / 0.03).exp());
+            v.tone_ph = (v.tone_ph + f * dt).fract();
+            v.tone_ph2 = (v.tone_ph2 + f * 1.59 * dt).fract();
+            let body = ((v.tone_ph * tau).sin() + 0.3 * (v.tone_ph2 * tau).sin() * (-t / 0.08).exp()) * (-t / (0.45 * d)).exp();
+            let thump = svf_bp(&mut v.bp, Player::noise(seed), 180.0, 1.5, sr) * (-t / 0.012).exp() * 2.5;
+            ((body + thump) * (1.3 + v.accent)).tanh()
+        }
+        1 => {
+            // switch: a thin stick on the tight head, a dry crack with a quick double-bounce
+            let n = Player::noise(seed);
+            let hp = 0.85 * (v.hp + n - v.hp_x);
+            v.hp_x = n;
+            v.hp = hp;
+            let bounce = if t >= 0.018 { (-(t - 0.018) / 0.01).exp() * 0.4 } else { 0.0 };
+            let ring = svf_bp(&mut v.bp, n, 2400.0 * v.tune, 0.4, sr);
+            (hp * 0.6 + ring * 0.9) * ((-t / (0.025 * d)).exp() + bounce)
+        }
+        2 | 3 => {
+            // tek (rim, bright ring) and ka (the other hand, softer)
+            let (f, dec, lv) = if r == 2 { (820.0, 0.06, 1.0) } else { (640.0, 0.035, 0.6) };
+            v.tone_ph = (v.tone_ph + f * v.tune * dt).fract();
+            v.tone_ph2 = (v.tone_ph2 + f * 2.3 * v.tune * dt).fract();
+            let ring = ((v.tone_ph * tau).sin() + 0.5 * (v.tone_ph2 * tau).sin()) * (-t / (dec * d)).exp();
+            let click = Player::noise(seed) * (-t / 0.003).exp();
+            (ring * 0.7 + click * 0.8) * lv
+        }
+        4 | 7 => {
+            // zils / tambourine jingles: bright metal shimmer, the tambourine longer and shaken
+            let mut m = 0.0;
+            let ratios: [f32; 6] = if r == 4 { [2950.0, 4120.0, 5300.0, 6870.0, 7330.0, 8800.0] } else { [3600.0, 4900.0, 5700.0, 7200.0, 8400.0, 9900.0] };
+            for (k, hz) in ratios.iter().enumerate() {
+                v.ph[k] = (v.ph[k] + hz * v.tune * dt).fract();
+                m += (v.ph[k] * tau).sin();
+            }
+            let n = Player::noise(seed);
+            let x = m / 6.0 * 0.6 + n * 0.4;
+            let bp = svf_bp(&mut v.bp, x, 7000.0, 0.7, sr);
+            let env = if r == 4 { (-t / (0.35 * d)).exp() } else { (-t / (0.18 * d)).exp() * (1.0 + 0.5 * (t * 38.0 * tau).sin().max(0.0)) };
+            bp * env * 1.4
+        }
+        _ => {
+            // doum (the goblet drum's deep centre stroke) and def (a frame drum, rounder, higher)
+            let base = if r == 5 { 105.0 } else { 175.0 };
+            let f = base * v.tune * (1.0 + 0.5 * (-t / 0.02).exp());
+            v.tone_ph = (v.tone_ph + f * dt).fract();
+            let body = (v.tone_ph * tau).sin() * (-t / ((if r == 5 { 0.3 } else { 0.22 }) * d)).exp();
+            let slap = Player::noise(seed) * (-t / 0.006).exp() * 0.4;
+            body + slap
         }
     }
 }
@@ -292,7 +365,7 @@ mod level {
             c.note_on(note, 110);
             let a = rms(&mut |l, r| c.render(l, r));
             let mut out = format!("note {note}: chip80s {:.1} dB pk {:.2}", a.0, a.1);
-            for m in 0..2 {
+            for m in 0..3 {
                 let mut t = super::Player::new(m, 48000.0);
                 t.note_on(note, 110);
                 let b = rms(&mut |l, r| t.render(l, r));
@@ -338,6 +411,46 @@ mod demo {
         }
         let spec = hound::WavSpec { channels: 2, sample_rate: sr as u32, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
         let mut w = hound::WavWriter::create("/tmp/tr_demo.wav", spec).unwrap();
+        for s in out {
+            w.write_sample((s.clamp(-1.0, 1.0) * 32767.0) as i16).unwrap();
+        }
+        w.finalize().unwrap();
+    }
+}
+
+#[cfg(test)]
+mod balkan_demo {
+    /// `cargo test --release balkan_demo -- --ignored` writes /tmp/balkan_demo.wav: the tapan
+    /// kit through the Balkan grooves, four bars each, accents and all
+    #[test]
+    #[ignore]
+    fn balkan_demo() {
+        let sr = 48000.0;
+        let eighth = (sr * 60.0 / 150.0 / 2.0) as usize; // 8ths at 150 bpm
+        let notes = [36u8, 38, 39, 42, 46, 45, 50, 49];
+        let mut out = Vec::new();
+        let mut p = super::Player::new(2, sr);
+        for (_, rows, steps, _, acc) in crate::drums::BALKAN.iter().skip(1).take(4) {
+            for _bar in 0..4 {
+                for st in 0..*steps as usize {
+                    for (r, bits) in rows.iter().enumerate() {
+                        if bits & (1 << st) != 0 {
+                            let a = acc & (1 << st) != 0;
+                            p.note_on(notes[r], if a { 127 } else if r == 3 { 70 } else { 96 });
+                        }
+                    }
+                    let (mut l, mut rr) = (vec![0.0f32; eighth], vec![0.0f32; eighth]);
+                    p.render(&mut l, &mut rr);
+                    for i in 0..eighth {
+                        out.push(l[i] * 4.0);
+                        out.push(rr[i] * 4.0);
+                    }
+                }
+            }
+            out.extend(std::iter::repeat_n(0.0, eighth * 4));
+        }
+        let spec = hound::WavSpec { channels: 2, sample_rate: sr as u32, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut w = hound::WavWriter::create("/tmp/balkan_demo.wav", spec).unwrap();
         for s in out {
             w.write_sample((s.clamp(-1.0, 1.0) * 32767.0) as i16).unwrap();
         }

@@ -314,8 +314,9 @@ impl App {
                 }
                 let rows = self.s.tracker.patterns[self.trk.pat].rows.len();
                 ui.label(RichText::new("Rows").size(11.5).color(text_dim()));
-                for n in [16usize, 32, 64] {
-                    if ui.selectable_label(rows == n, RichText::new(n.to_string()).size(11.5)).clicked() {
+                // a row is a 16th: 14 rows make a bar of 7/8, 18 of 9/8, 22 of 11/8
+                for (n, label) in [(16usize, "16"), (32, "32"), (64, "64"), (14, "7/8"), (18, "9/8"), (22, "11/8")] {
+                    if ui.selectable_label(rows == n, RichText::new(label).size(11.5)).on_hover_text(format!("{n} rows")).clicked() {
                         self.s.tracker.patterns[self.trk.pat].rows.resize(n, [Cell::default(); CHANS]);
                         self.trk_send();
                     }

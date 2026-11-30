@@ -56,6 +56,9 @@ pub struct Settings {
     pub drum_slot_names: Vec<String>,
     /// accent steps per slot
     pub drum_accents: Vec<u16>,
+    /// per slot: steps are 8ths (odd meters), and how the beats group (e.g. 2+2+3)
+    pub drum_eighths: Vec<bool>,
+    pub drum_groups: Vec<Vec<u8>>,
     /// the synth drum machines' tune and decay per row (0..1, 0.5 = as designed)
     pub drum_tune: [f32; DRUM_ROWS],
     pub drum_decay: [f32; DRUM_ROWS],
@@ -304,6 +307,8 @@ impl Default for Settings {
             drum_chain: vec![(0, false, 4), (1, true, 4)],
             drum_chip: None,
             drum_accents: Vec::new(),
+            drum_eighths: Vec::new(),
+            drum_groups: Vec::new(),
             drum_tune: [0.5; DRUM_ROWS],
             drum_decay: [0.5; DRUM_ROWS],
             drum_len: 16,
@@ -522,6 +527,9 @@ impl Settings {
         for (k, a) in self.drum_accents.iter().enumerate().take(crate::engine::DRUM_SLOTS) {
             p.drum_accent[k].store(*a, Relaxed);
         }
+        for (k, e) in self.drum_eighths.iter().enumerate().take(crate::engine::DRUM_SLOTS) {
+            p.drum_eighth[k].store(*e, Relaxed);
+        }
         for r in 0..DRUM_ROWS {
             crate::tr::set(&crate::tr::TUNE[r], self.drum_tune[r]);
             crate::tr::set(&crate::tr::DECAY[r], self.drum_decay[r]);
@@ -572,6 +580,7 @@ impl Settings {
             slot.1 = p.drum_bank_len[k].load(Relaxed);
         }
         self.drum_accents = p.drum_accent.iter().map(|a| a.load(Relaxed)).collect();
+        self.drum_eighths = p.drum_eighth.iter().map(|a| a.load(Relaxed)).collect();
         for r in 0..DRUM_ROWS {
             self.drum_tune[r] = crate::tr::get(&crate::tr::TUNE[r]);
             self.drum_decay[r] = crate::tr::get(&crate::tr::DECAY[r]);

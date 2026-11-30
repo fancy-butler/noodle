@@ -159,6 +159,8 @@ pub struct Params {
     pub drum_bank_len: [AtomicU8; DRUM_SLOTS],
     /// accented steps per slot (hit harder)
     pub drum_accent: [AtomicU16; DRUM_SLOTS],
+    /// slots whose steps are 8ths, not 16ths (the odd meters: 7/8, 9/8, 11/8 …)
+    pub drum_eighth: [AtomicBool; DRUM_SLOTS],
     /// pads write into the pattern while it plays
     pub drum_rec: AtomicBool,
     /// the tracker: where it is (order << 16 | row), whether it's playing, its level
@@ -309,6 +311,7 @@ impl Params {
             drum_bank: Default::default(),
             drum_bank_len: std::array::from_fn(|_| AtomicU8::new(16)),
             drum_accent: Default::default(),
+            drum_eighth: Default::default(),
             drum_rec: AtomicBool::new(false),
             trk_pos: AtomicU32::new(0),
             trk_playing: AtomicBool::new(false),
@@ -669,6 +672,10 @@ pub struct Engine {
     drums_were_on: bool,
     drum_origin: f64,
     drum_k: u64,
+    /// when step `drum_k` falls (before swing), and how long the step before it was
+    drum_t: f64,
+    /// when the current drum bar began, and how long it is (beats)
+    drum_bar: (f64, f64),
     drum_bar_k: u64,
     drum_slot: usize,
     /// the beat the current audio block starts on (pad recording quantizes against it)
@@ -826,6 +833,8 @@ impl Engine {
             drums_were_on: false,
             drum_origin: 0.0,
             drum_k: 0,
+            drum_t: 0.0,
+            drum_bar: (0.0, 4.0),
             drum_bar_k: 0,
             drum_slot: 0,
             drum_now: 0.0,
@@ -2272,7 +2281,8 @@ impl Engine {
             return;
         }
         let len = (self.p.drum_bank_len[self.drum_slot].load(Relaxed) as i64).clamp(1, 16);
-        let near = ((self.drum_now - self.drum_origin) / 0.25).round() as i64;
+        let dur = if self.p.drum_eighth[self.drum_slot].load(Relaxed) { 0.5 } else { 0.25 };
+        let near = self.drum_k as i64 + ((self.drum_now - self.drum_t) / dur).round() as i64;
         let step = (near - self.drum_bar_k as i64).rem_euclid(len) as usize;
         let slot = self.drum_slot;
         self.p.drum_bank[slot][row].fetch_or(1 << step, Relaxed);
@@ -2291,6 +2301,7 @@ impl Engine {
         if on && !self.drums_were_on {
             self.drum_origin = b0;
             self.drum_k = 0;
+            self.drum_t = b0;
             self.drum_bar_k = 0;
             self.fill_active = false;
             self.crash_next = false;
@@ -2308,8 +2319,10 @@ impl Engine {
         let swing = self.p.swing.get().clamp(0.0, 1.0) as f64;
         loop {
             let k = self.drum_k;
-            let mut t = self.drum_origin + k as f64 * 0.25;
-            if k % 2 == 1 {
+            // a step is a 16th, or an 8th in the odd-meter slots; swing only shuffles 16ths
+            let eighth = self.p.drum_eighth[self.drum_slot].load(Relaxed);
+            let mut t = self.drum_t;
+            if k % 2 == 1 && !eighth {
                 t += swing / 12.0;
             }
             if t >= b1 {
@@ -2320,6 +2333,10 @@ impl Engine {
                 self.drum_bar_k = k;
                 self.drum_bar_start(false);
                 len = (self.p.drum_bank_len[self.drum_slot].load(Relaxed) as u64).clamp(1, 16);
+            }
+            let dur = if self.p.drum_eighth[self.drum_slot].load(Relaxed) { 0.5 } else { 0.25 };
+            if k == self.drum_bar_k {
+                self.drum_bar = (self.drum_t, dur * len as f64);
             }
             let step = (k - self.drum_bar_k) as usize;
             self.p.drum_step.store(step as u8, Relaxed);
@@ -2346,6 +2363,7 @@ impl Engine {
                 }
             }
             self.drum_k += 1;
+            self.drum_t += dur;
         }
     }
 
@@ -2851,7 +2869,7 @@ impl Engine {
             let b0 = self.beat;
             let b1 = b0 + len as f64 * bps;
             self.tick_drums(b0, b1);
-            self.trk.advance(b0, b1, if self.p.drums_on.load(Relaxed) { Some(self.drum_origin) } else { None });
+            self.trk.advance(b0, b1, if self.p.drums_on.load(Relaxed) { Some(self.drum_bar) } else { None });
             self.tick_arp(b0, b1);
             self.tick_looper(len as u32);
             self.tick_song(len);

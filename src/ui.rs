@@ -1,7 +1,7 @@
 // Noodle — the user interface.
 // Copyright (C) 2026 Fancy Butler. GPL-3.0-or-later.
 
-use crate::drums::{KITS, PATTERNS};
+use crate::drums::{BALKAN, BALKAN_EVEN, KITS, PATTERNS};
 use crate::game::{self, Game};
 use crate::engine::*;
 use crate::settings::Settings;
@@ -1109,7 +1109,7 @@ impl App {
                 let inst = Some(Arc::new(crate::native::InstDef::Chip(pt)));
                 let _ = self.tx.send(Cmd::Program { layer, bank: 0, prog: 0, inst });
             }
-            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK => {
+            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK => {
                 let bank = crate::analog::BANKS[(bp.0 - sounds::SYNTH_BANK) as usize];
                 let pt = bank[(bp.1 as usize).min(bank.len() - 1)];
                 let inst = Some(Arc::new(crate::native::InstDef::Analog(pt)));
@@ -1962,7 +1962,7 @@ impl eframe::App for App {
                             _ => {}
                         }
                         self.s.page = pg;
-                        if self.s.play_view == 5 && !matches!(self.s.main.0, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::CHIP_BANK | sounds::FM_BANK) {
+                        if self.s.play_view == 5 && !matches!(self.s.main.0, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::CHIP_BANK | sounds::FM_BANK) {
                             self.set_preset(false, self.s.synth_main.unwrap_or((sounds::SYNTH_BANK, 0)));
                         }
                     }

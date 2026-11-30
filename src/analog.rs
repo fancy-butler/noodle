@@ -167,7 +167,19 @@ pub const HOUSE: [Patch; 14] = [
     Patch { w1: Wave::Square, w2: Wave::Square, semi2: 7.0, mix2: 0.6, cutoff: 1900.0, res: 0.25, env_amt: 1.5, f_adsr: (0.001, 0.12, 0.1, 0.1), a_adsr: (0.001, 0.15, 0.1, 0.12), echo: (0.1875, 0.4, 0.3), level: 0.48, ..base("Bleep (bleep techno)") },
 ];
 
-pub const BANKS: [&[Patch]; 4] = [&PATCHES, &EURO, &ITALO, &HOUSE];
+/// Balkan instruments, synthesized after the style (Noodle's own approximations, not samples)
+pub const BALKAN: [Patch; 8] = [
+    Patch { w1: Wave::Tri, w2: Wave::Saw, semi2: 12.0, mix2: 0.12, noise: 0.22, cutoff: 3200.0, res: 0.1, env_amt: 0.4, keytrack: 0.6, f_adsr: (0.05, 0.3, 0.8, 0.2), a_adsr: (0.07, 0.2, 0.92, 0.18), lfo: (5.2, 0.12, 0.0, 0.0, 0.35), mono: true, glide: 0.03, echo: (0.3, 0.2, 0.12), level: 0.126, ..base("Kaval (breathy)") },
+    Patch { w1: Wave::Tri, noise: 0.35, sub: 0.15, cutoff: 2000.0, res: 0.15, env_amt: 0.5, keytrack: 0.5, f_adsr: (0.08, 0.4, 0.7, 0.3), a_adsr: (0.1, 0.3, 0.9, 0.3), lfo: (4.8, 0.1, 0.0, 0.1, 0.5), mono: true, glide: 0.04, echo: (0.34, 0.25, 0.15), level: 0.128, ..base("Kaval (low, dusky)") },
+    Patch { w1: Wave::Pwm, w2: Wave::Saw, det2: 4.0, mix2: 0.5, cutoff: 4800.0, res: 0.35, env_amt: 0.3, keytrack: 0.5, f_adsr: (0.005, 0.2, 0.9, 0.05), a_adsr: (0.008, 0.05, 1.0, 0.04), lfo: (6.5, 0.04, 0.3, 0.0, 0.1), mono: true, glide: 0.015, level: 0.081, ..base("Gaida (chanter)") },
+    Patch { w1: Wave::Square, w2: Wave::Saw, mix2: 0.6, cutoff: 6500.0, res: 0.45, env_amt: 0.6, keytrack: 0.5, f_adsr: (0.01, 0.2, 0.85, 0.05), a_adsr: (0.012, 0.1, 0.95, 0.05), lfo: (6.0, 0.06, 0.0, 0.0, 0.15), mono: true, glide: 0.02, level: 0.134, ..base("Zurna (shawm)") },
+    Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 7.0, mix2: 0.7, noise: 0.05, cutoff: 2400.0, res: 0.5, env_amt: 0.8, keytrack: 0.6, f_adsr: (0.06, 0.3, 0.75, 0.25), a_adsr: (0.07, 0.3, 0.9, 0.25), lfo: (5.8, 0.15, 0.0, 0.0, 0.3), mono: true, glide: 0.035, level: 0.157, ..base("Gadulka (bowed)") },
+    Patch { w1: Wave::Saw, w2: Wave::Saw, semi2: 12.0, det2: 5.0, mix2: 0.6, cutoff: 1500.0, res: 0.3, env_amt: 2.4, keytrack: 0.5, f_adsr: (0.001, 0.25, 0.1, 0.25), a_adsr: (0.001, 0.6, 0.0, 0.4), vel_filter: 0.6, chorus: 0.5, level: 0.585, ..base("Tambura (plucked)") },
+    Patch { w1: Wave::Saw, w2: Wave::Square, det2: 3.0, mix2: 0.3, cutoff: 1400.0, res: 0.2, env_amt: 2.2, keytrack: 0.5, f_adsr: (0.03, 0.3, 0.55, 0.1), a_adsr: (0.025, 0.15, 0.9, 0.08), lfo: (5.5, 0.1, 0.0, 0.0, 0.25), vel_filter: 0.7, mono: true, glide: 0.02, level: 0.129, ..base("Balkan brass (trumpet)") },
+    Patch { w1: Wave::Square, w2: Wave::Tri, semi2: 12.0, mix2: 0.25, noise: 0.04, cutoff: 2600.0, res: 0.15, env_amt: 0.6, keytrack: 0.6, f_adsr: (0.02, 0.3, 0.8, 0.1), a_adsr: (0.025, 0.15, 0.95, 0.1), lfo: (6.2, 0.14, 0.0, 0.0, 0.2), mono: true, glide: 0.04, level: 0.075, ..base("Balkan clarinet") },
+];
+
+pub const BANKS: [&[Patch]; 5] = [&PATCHES, &EURO, &ITALO, &HOUSE, &BALKAN];
 
 #[derive(Clone, Copy, Default)]
 struct Adsr {

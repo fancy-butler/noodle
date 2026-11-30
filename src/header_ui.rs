@@ -63,7 +63,7 @@ impl App {
             }
         }));
         if pick != cur {
-            let is_synth = |b: i32| matches!(b, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::CHIP_BANK | sounds::FM_BANK);
+            let is_synth = |b: i32| matches!(b, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::CHIP_BANK | sounds::FM_BANK);
             if pick == 5 {
                 // into the Synth view: your synth sound (a Synthwave one the first time); the
                 // instrument you had is kept for when you go back

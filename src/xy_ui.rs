@@ -7,14 +7,17 @@
 
 use super::*;
 
-pub(super) const XY_SCALES: [(&str, &[u8]); 8] = [
+pub(super) const XY_SCALES: [(&str, &[u8]); 11] = [
     ("Minor pent.", &[0, 3, 5, 7, 10]),
     ("Major pent.", &[0, 2, 4, 7, 9]),
     ("Minor", &[0, 2, 3, 5, 7, 8, 10]),
     ("Major", &[0, 2, 4, 5, 7, 9, 11]),
     ("Dorian", &[0, 2, 3, 5, 7, 9, 10]),
     ("Blues", &[0, 3, 5, 6, 7, 10]),
-    ("Freygish", &[0, 1, 4, 5, 7, 8, 10]),
+    ("Freygish / Hijaz", &[0, 1, 4, 5, 7, 8, 10]),
+    ("Hijazkar (double harm.)", &[0, 1, 4, 5, 7, 8, 11]),
+    ("Ukrainian Dorian", &[0, 2, 3, 6, 7, 9, 10]),
+    ("Phrygian / Kurd", &[0, 1, 3, 5, 7, 8, 10]),
     ("Chromatic", &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),
 ];
 const NAMES: [&str; 12] = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
