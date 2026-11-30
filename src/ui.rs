@@ -2142,7 +2142,7 @@ impl App {
     /// The page tabs, and on Play the instrument it shows.
     fn page_tabs(&mut self, ui: &mut egui::Ui) {
         let mut want = self.s.page;
-        egui::Frame::new().fill(card_bg()).corner_radius(8.0).inner_margin(egui::Margin::same(3)).show(ui, |ui| {
+        egui::Frame::new().fill(card_bg()).corner_radius(8.0).inner_margin(egui::Margin::same(3)).show(ui, |ui| ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             for (i, n, tip) in [
                 (0u8, "Play", "Play your sound: on the keyboard, or as an accordion, ocarina or set of uilleann pipes"),
@@ -2156,9 +2156,42 @@ impl App {
                     want = i;
                 }
             }
-        });
+        }));
         if want != self.s.page {
             self.set_page(want);
+        }
+    }
+
+    /// The effects as they stand: reverb, chorus, delay, repeats, filter, resonance, drive, delay time.
+    fn fx_now(&self) -> [f32; 8] {
+        let p = &self.p;
+        [p.reverb.get(), p.chorus.get(), p.delay_mix.get(), p.delay_fb.get(), p.cutoff.get(), p.resonance.get(), p.drive.get(), p.delay_time.load(Relaxed) as f32]
+    }
+
+    fn fx_set(&self, f: [f32; 8]) {
+        let p = &self.p;
+        p.reverb.set(f[0]);
+        p.chorus.set(f[1]);
+        p.delay_mix.set(f[2]);
+        p.delay_fb.set(f[3]);
+        p.cutoff.set(f[4]);
+        p.resonance.set(f[5]);
+        p.drive.set(f[6]);
+        p.delay_time.store(f[7] as u8, Relaxed);
+    }
+
+    /// The effects with nothing on: a little reverb, the filter open, no drive.
+    const FX_CLEAN: [f32; 8] = [0.35, 0.0, 0.0, 0.35, 1.0, 0.1, 0.0, 3.0];
+
+    /// Going between the Synth view and your instruments: each keeps its own effects.
+    fn fx_switch(&mut self, to_synth: bool) {
+        let now = self.fx_now();
+        if to_synth {
+            self.s.fx_trad = Some(now);
+            self.fx_set(self.s.fx_synth.unwrap_or(now));
+        } else {
+            self.s.fx_synth = Some(now);
+            self.fx_set(self.s.fx_trad.unwrap_or(Self::FX_CLEAN));
         }
     }
 
@@ -2166,7 +2199,7 @@ impl App {
     fn play_tabs(&mut self, ui: &mut egui::Ui) {
         let cur = self.s.play_view;
         let mut pick = cur;
-        egui::Frame::new().fill(card_bg()).corner_radius(8.0).inner_margin(egui::Margin::same(3)).show(ui, |ui| {
+        egui::Frame::new().fill(card_bg()).corner_radius(8.0).inner_margin(egui::Margin::same(3)).show(ui, |ui| ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             for (i, n, tip) in [
                 (0u8, "🎹 Keyboard", "Play your sound from the keyboard, with drones, looper and fingerings"),
@@ -2181,7 +2214,7 @@ impl App {
                     pick = i;
                 }
             }
-        });
+        }));
         if pick != cur {
             let is_synth = |b: i32| matches!(b, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::CHIP_BANK | sounds::FM_BANK);
             if pick == 5 {
@@ -2198,12 +2231,50 @@ impl App {
                     self.set_preset(false, t);
                 }
             }
+            if (pick == 5) != (cur == 5) {
+                self.fx_switch(pick == 5);
+            }
             self.s.play_view = pick;
             self.set_mode(pick as usize);
         }
     }
 
     fn header(&mut self, ui: &mut egui::Ui) {
+        // the rows on the left; the status (MIDI, audio, level, theme, help, panels) in the top
+        // right corner, which was empty
+        let cw = self.hdr_right_w.max(120.0) + 12.0;
+        if ui.available_width() < cw + 770.0 {
+            // a narrow window: the status gets its own line along the top, right-aligned
+            ui.allocate_ui_with_layout(Vec2::new(ui.available_width(), ui.spacing().interact_size.y + 4.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.header_status(ui);
+                let used = ui.min_rect().width();
+                if (used - self.hdr_right_w).abs() > 1.0 && used < ui.available_width() + used - 1.0 {
+                    self.hdr_right_w = used.min(700.0);
+                }
+            });
+            self.header_rows(ui);
+            return;
+        }
+        // the status, pinned to the top-right corner
+        let top = ui.cursor().min;
+        let total = ui.available_width();
+        let h = ui.spacing().interact_size.y + 6.0;
+        let rr = Rect::from_min_size(Pos2::new(top.x + total - cw, top.y), Vec2::new(cw, h));
+        let mut right = ui.new_child(egui::UiBuilder::new().max_rect(rr).layout(egui::Layout::right_to_left(egui::Align::Center)));
+        self.header_status(&mut right);
+        let used = right.min_rect().width();
+        if (used - self.hdr_right_w).abs() > 1.0 {
+            self.hdr_right_w = used;
+            ui.ctx().request_repaint();
+        }
+        // the rows, in the rest of the width
+        ui.allocate_ui_with_layout(Vec2::new(total - cw, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_max_width(total - cw);
+            self.header_rows(ui);
+        });
+    }
+
+    fn header_rows(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("NOODLE").size(24.0).strong().color(LIVE));
             // the version, and the update when there is one: right by the name, never off the edge
@@ -2235,7 +2306,10 @@ impl App {
                 ui.add_space(4.0);
                 self.play_tabs(ui);
             }
-            ui.add_space(8.0);
+        });
+        ui.horizontal_wrapped(|ui| {
+            // the sound: ◀ name ▶ ☆ family, kept together
+            ui.horizontal(|ui| {
             if ui.add(egui::Button::new(RichText::new("◀").size(18.0))).on_hover_text("Previous sound (←)").clicked() {
                 self.step_preset(false, -1);
             }
@@ -2309,8 +2383,8 @@ impl App {
                     }
                 }
             });
-        });
-        ui.horizontal_wrapped(|ui| {
+            });
+            ui.separator();
             let mut mode = self.p.mode.load(Relaxed);
             for (i, n) in ["Single", "Layer", "Split"].iter().enumerate() {
                 if ui.selectable_label(mode == i as u8, RichText::new(*n).size(14.0)).on_hover_text(match i {
@@ -2348,20 +2422,22 @@ impl App {
             }
             ui.separator();
             let mut tr = self.p.transpose.load(Relaxed);
-            ui.label(RichText::new("Transpose").color(text_dim()));
-            if ui.small_button("−8va").clicked() {
-                tr -= 12;
-            }
-            if ui.small_button("−").clicked() {
-                tr -= 1;
-            }
-            ui.label(RichText::new(format!("{:+}", tr)).strong().monospace());
-            if ui.small_button("+").clicked() {
-                tr += 1;
-            }
-            if ui.small_button("+8va").clicked() {
-                tr += 12;
-            }
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Transpose").color(text_dim()));
+                if ui.small_button("−8va").clicked() {
+                    tr -= 12;
+                }
+                if ui.small_button("−").clicked() {
+                    tr -= 1;
+                }
+                ui.label(RichText::new(format!("{:+}", tr)).strong().monospace());
+                if ui.small_button("+").clicked() {
+                    tr += 1;
+                }
+                if ui.small_button("+8va").clicked() {
+                    tr += 12;
+                }
+            });
             self.p.transpose.store(tr.clamp(-36, 36), Relaxed);
             ui.separator();
             ui.label(RichText::new("Tempo").color(text_dim()));
@@ -2418,158 +2494,146 @@ impl App {
                 self.packs_open = !self.packs_open;
             }
 
-            // the right-hand cluster: right-aligned when it fits, on its own line below when the
-            // window is too narrow (it was cut off before). Its width is measured the frame before.
-            let w = self.hdr_right_w.max(120.0);
-            let avail = ui.available_width();
-            if avail > w + 8.0 {
-                ui.add_space(avail - w - 8.0);
-            }
-            let h = ui.spacing().interact_size.y;
-            ui.allocate_ui_with_layout(Vec2::new(w, h), egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.menu_button("▦ Panels", |ui| {
-                    ui.checkbox(&mut self.s.show_loop, "Looper");
-                    ui.checkbox(&mut self.s.show_drums, "Drums");
-                    ui.checkbox(&mut self.s.show_arp, "Arpeggiator");
-                    if ui.checkbox(&mut self.s.show_drone, "Drone · bagpipes · shruti · harmonium").changed() && !self.s.show_drone {
-                        // nothing keeps sounding from a hidden panel
-                        self.s.drone_mode = 0;
-                        self.p.drone_on.store(false, Relaxed);
-                        self.p.pipe_mode.store(false, Relaxed);
-                    }
-                    ui.separator();
-                    ui.label(RichText::new("Fingering").size(11.0).color(text_dim()));
-                    ui.radio_value(&mut self.s.fing_mode, 0, "Auto: when the sound has a fingering");
-                    ui.radio_value(&mut self.s.fing_mode, 1, "Always");
-                    ui.radio_value(&mut self.s.fing_mode, 2, "Off");
-                    ui.separator();
-                    ui.checkbox(&mut self.s.hide_modules, "Hide all panels (F2)");
-                    ui.separator();
-                    ui.label(RichText::new(format!("Noodle {}", crate::VERSION)).size(11.0).color(text_dim()));
-                    ui.checkbox(&mut self.s.check_updates, "Check for updates when Noodle starts");
-                    if ui.button("Check for updates now").clicked() {
-                        self.updater.check(ui.ctx().clone());
-                        self.update_open = true;
-                    }
-                });
-                if ui.button("?").on_hover_text("Keys & shortcuts (F1)").clicked() {
-                    self.show_help = !self.show_help;
-                }
-                let (icon, tip) = match self.s.theme {
-                    1 => ("☀", "Light mode — click for follow-system"),
-                    2 => ("◐", "Following your system theme — click for dark"),
-                    _ => ("🌙", "Dark mode — click for light"),
-                };
-                if ui.button(icon).on_hover_text(format!("{tip}  (F3)")).clicked() {
-                    self.s.theme = (self.s.theme + 1) % 3;
-                }
-                // output level: shows whether Noodle itself is hitting its limiter
-                let pk = self.p.out_peak.get();
-                self.p.out_peak.set(0.0);
-                let now = now_s(&self.t0);
-                self.meter = (self.meter * 0.9).max(pk);
-                if pk >= 0.85 {
-                    self.meter_hot = now;
-                }
-                let (mr, _) = ui.allocate_exact_size(Vec2::new(54.0, 12.0), Sense::hover());
-                let hot = now - self.meter_hot < 2.0;
-                let pnt = ui.painter();
-                pnt.rect_filled(mr, 3.0, gray(35));
-                let w = (self.meter / 1.0).clamp(0.0, 1.0) * mr.width();
-                let col = if self.meter >= 0.85 { BAD } else if self.meter >= 0.5 { YOURS } else { GOOD };
-                pnt.rect_filled(Rect::from_min_size(mr.min, Vec2::new(w, mr.height())), 3.0, col);
-                pnt.line_segment([Pos2::new(mr.left() + mr.width() * 0.85, mr.top()), Pos2::new(mr.left() + mr.width() * 0.85, mr.bottom())], Stroke::new(1.0, Color32::WHITE));
-                if hot {
-                    pnt.rect_stroke(mr, 3.0, Stroke::new(2.0, BAD), StrokeKind::Outside);
-                }
-                ui.interact(mr, ui.id().with("outmeter"), Sense::hover()).on_hover_text("Noodle's output level. Green and yellow are normal. Red = louder than the ceiling, so the limiter is turning it down (cleanly; the outline stays lit for 2 s). Distortion while this is green or yellow is happening after Noodle: the interface or the speakers.");
-                let cpu = self.p.cpu.get();
-                ui.label(RichText::new(format!("DSP {:.0}%", cpu * 100.0)).size(11.0).color(if cpu > 0.7 { BAD } else { text_dim() }));
-                let ok = self.p.audio_ok.load(Relaxed);
-                let frames = self.p.audio_frames.load(Relaxed);
-                let sr = self.p.sample_rate.load(Relaxed).max(1);
-                let ms = frames as f32 * 1000.0 / sr as f32;
-                let label = match (&self.audio_info, ok) {
-                    (Ok(a), true) => RichText::new(format!("🔊 {a} · {ms:.1} ms ▾")).size(11.0).color(if ms > 12.0 { YOURS } else { text_dim() }),
-                    (Ok(_), false) => RichText::new("🔇 Audio stalled ▾").size(11.0).color(BAD),
-                    (Err(_), _) => RichText::new("🔇 No audio output ▾").size(11.0).color(BAD),
-                };
-                let mut pick = None;
-                ui.menu_button(label, |ui| {
-                    ui.label(RichText::new("Latency (buffer size)").strong());
-                    ui.label(RichText::new("System = use the buffer your sound system already runs; never changes your sound card's setup (best with Mbox Control & other apps). Smaller numbers feel tighter but change the buffer for every app and can crackle.").size(11.0).color(text_dim()));
-                    if ui.selectable_label(self.s.latency == 0, "System (recommended)").clicked() {
-                        pick = Some(0);
-                        ui.close();
-                    }
-                    for f in [32u32, 64, 128, 256, 512, 1024] {
-                        let txt = format!("{f} samples  ≈ {:.1} ms", f as f32 * 1000.0 / sr as f32);
-                        if ui.selectable_label(self.s.latency == f, txt).clicked() {
-                            pick = Some(f);
-                            ui.close();
-                        }
-                    }
-                    ui.separator();
-                    match &self.audio_info {
-                        Ok(a) => ui.label(RichText::new(format!("Device: {a}\nSound card asks for {frames} samples at a time.")).size(11.0).color(text_dim())),
-                        Err(e) => ui.label(RichText::new(e).size(11.0).color(BAD)),
-                    };
-                    if ui.button("↻ Reconnect audio").clicked() {
-                        pick = Some(self.s.latency);
-                        ui.close();
-                    }
-                });
-                if let Some(f) = pick {
-                    self.restart_audio(f);
-                }
-                let all = self.devices.lock().map(|d| d.clone()).unwrap_or_default();
-                let on: Vec<String> = all.iter().filter(|n| !n.starts_with('-')).cloned().collect();
-                let label = if on.is_empty() {
-                    RichText::new("○ No MIDI keyboard yet ▾").size(12.0).color(text_dim())
-                } else {
-                    RichText::new(format!("● {} ▾", on.join(", "))).size(12.0).color(GOOD)
-                };
-                let mut toggled = None;
-                ui.menu_button(label, |ui| {
-                    ui.label(RichText::new("MIDI inputs (untick to ignore)").size(11.0).color(text_dim()));
-                    if all.is_empty() {
-                        ui.label("Nothing plugged in yet.");
-                    }
-                    for n in &all {
-                        let name = n.trim_start_matches('-').to_string();
-                        let mut enabled = !n.starts_with('-');
-                        if ui.checkbox(&mut enabled, &name).changed() {
-                            toggled = Some((name, enabled));
-                        }
-                    }
-                    ui.separator();
-                    ui.label(RichText::new("MIDI out").size(11.0).color(text_dim()));
-                    let mut out = self.s.midi_out;
-                    if ui.checkbox(&mut out, "Send what I play to other apps").on_hover_text("Everything you play in Noodle (MIDI keyboard, computer keys, accordion buttons) goes out of a MIDI port called \"Noodle\". In MuseScore: Preferences → I/O → MIDI input: Noodle, then press N and play to enter notes.").changed() {
-                        self.s.midi_out = out;
-                        self.p.midi_out.store(out, Relaxed);
-                    }
-                    let st = self.midi_out_status.lock().map(|s| s.clone()).unwrap_or_default();
-                    if self.s.midi_out && !st.is_empty() {
-                        ui.label(RichText::new(st).size(11.0).color(text_dim()));
-                    }
-                });
-                if let Some((name, enabled)) = toggled {
-                    self.s.midi_off.retain(|x| *x != name);
-                    if !enabled {
-                        self.s.midi_off.push(name);
-                    }
-                    if let Ok(mut b) = self.blocked.lock() {
-                        *b = self.s.midi_off.clone();
-                    }
-                }
-                let used = ui.min_rect().width();
-                if (used - self.hdr_right_w).abs() > 1.0 {
-                    self.hdr_right_w = used;
-                    ui.ctx().request_repaint();
-                }
-            });
         });
+    }
+
+    fn header_status(&mut self, ui: &mut egui::Ui) {
+        ui.menu_button("▦ Panels", |ui| {
+            ui.checkbox(&mut self.s.show_loop, "Looper");
+            ui.checkbox(&mut self.s.show_drums, "Drums");
+            ui.checkbox(&mut self.s.show_arp, "Arpeggiator");
+            if ui.checkbox(&mut self.s.show_drone, "Drone · bagpipes · shruti · harmonium").changed() && !self.s.show_drone {
+                // nothing keeps sounding from a hidden panel
+                self.s.drone_mode = 0;
+                self.p.drone_on.store(false, Relaxed);
+                self.p.pipe_mode.store(false, Relaxed);
+            }
+            ui.separator();
+            ui.label(RichText::new("Fingering").size(11.0).color(text_dim()));
+            ui.radio_value(&mut self.s.fing_mode, 0, "Auto: when the sound has a fingering");
+            ui.radio_value(&mut self.s.fing_mode, 1, "Always");
+            ui.radio_value(&mut self.s.fing_mode, 2, "Off");
+            ui.separator();
+            ui.checkbox(&mut self.s.hide_modules, "Hide all panels (F2)");
+            ui.separator();
+            ui.label(RichText::new(format!("Noodle {}", crate::VERSION)).size(11.0).color(text_dim()));
+            ui.checkbox(&mut self.s.check_updates, "Check for updates when Noodle starts");
+            if ui.button("Check for updates now").clicked() {
+                self.updater.check(ui.ctx().clone());
+                self.update_open = true;
+            }
+        });
+        if ui.button("?").on_hover_text("Keys & shortcuts (F1)").clicked() {
+            self.show_help = !self.show_help;
+        }
+        let (icon, tip) = match self.s.theme {
+            1 => ("☀", "Light mode — click for follow-system"),
+            2 => ("◐", "Following your system theme — click for dark"),
+            _ => ("🌙", "Dark mode — click for light"),
+        };
+        if ui.button(icon).on_hover_text(format!("{tip}  (F3)")).clicked() {
+            self.s.theme = (self.s.theme + 1) % 3;
+        }
+        // output level: shows whether Noodle itself is hitting its limiter
+        let pk = self.p.out_peak.get();
+        self.p.out_peak.set(0.0);
+        let now = now_s(&self.t0);
+        self.meter = (self.meter * 0.9).max(pk);
+        if pk >= 0.85 {
+            self.meter_hot = now;
+        }
+        let (mr, _) = ui.allocate_exact_size(Vec2::new(54.0, 12.0), Sense::hover());
+        let hot = now - self.meter_hot < 2.0;
+        let pnt = ui.painter();
+        pnt.rect_filled(mr, 3.0, gray(35));
+        let w = (self.meter / 1.0).clamp(0.0, 1.0) * mr.width();
+        let col = if self.meter >= 0.85 { BAD } else if self.meter >= 0.5 { YOURS } else { GOOD };
+        pnt.rect_filled(Rect::from_min_size(mr.min, Vec2::new(w, mr.height())), 3.0, col);
+        pnt.line_segment([Pos2::new(mr.left() + mr.width() * 0.85, mr.top()), Pos2::new(mr.left() + mr.width() * 0.85, mr.bottom())], Stroke::new(1.0, Color32::WHITE));
+        if hot {
+            pnt.rect_stroke(mr, 3.0, Stroke::new(2.0, BAD), StrokeKind::Outside);
+        }
+        ui.interact(mr, ui.id().with("outmeter"), Sense::hover()).on_hover_text("Noodle's output level. Green and yellow are normal. Red = louder than the ceiling, so the limiter is turning it down (cleanly; the outline stays lit for 2 s). Distortion while this is green or yellow is happening after Noodle: the interface or the speakers.");
+        let cpu = self.p.cpu.get();
+        ui.label(RichText::new(format!("DSP {:.0}%", cpu * 100.0)).size(11.0).color(if cpu > 0.7 { BAD } else { text_dim() }));
+        let ok = self.p.audio_ok.load(Relaxed);
+        let frames = self.p.audio_frames.load(Relaxed);
+        let sr = self.p.sample_rate.load(Relaxed).max(1);
+        let ms = frames as f32 * 1000.0 / sr as f32;
+        let label = match (&self.audio_info, ok) {
+            (Ok(a), true) => RichText::new(format!("🔊 {a} · {ms:.1} ms ▾")).size(11.0).color(if ms > 12.0 { YOURS } else { text_dim() }),
+            (Ok(_), false) => RichText::new("🔇 Audio stalled ▾").size(11.0).color(BAD),
+            (Err(_), _) => RichText::new("🔇 No audio output ▾").size(11.0).color(BAD),
+        };
+        let mut pick = None;
+        ui.menu_button(label, |ui| {
+            ui.label(RichText::new("Latency (buffer size)").strong());
+            ui.label(RichText::new("System = use the buffer your sound system already runs; never changes your sound card's setup (best with Mbox Control & other apps). Smaller numbers feel tighter but change the buffer for every app and can crackle.").size(11.0).color(text_dim()));
+            if ui.selectable_label(self.s.latency == 0, "System (recommended)").clicked() {
+                pick = Some(0);
+                ui.close();
+            }
+            for f in [32u32, 64, 128, 256, 512, 1024] {
+                let txt = format!("{f} samples  ≈ {:.1} ms", f as f32 * 1000.0 / sr as f32);
+                if ui.selectable_label(self.s.latency == f, txt).clicked() {
+                    pick = Some(f);
+                    ui.close();
+                }
+            }
+            ui.separator();
+            match &self.audio_info {
+                Ok(a) => ui.label(RichText::new(format!("Device: {a}\nSound card asks for {frames} samples at a time.")).size(11.0).color(text_dim())),
+                Err(e) => ui.label(RichText::new(e).size(11.0).color(BAD)),
+            };
+            if ui.button("↻ Reconnect audio").clicked() {
+                pick = Some(self.s.latency);
+                ui.close();
+            }
+        });
+        if let Some(f) = pick {
+            self.restart_audio(f);
+        }
+        let all = self.devices.lock().map(|d| d.clone()).unwrap_or_default();
+        let on: Vec<String> = all.iter().filter(|n| !n.starts_with('-')).cloned().collect();
+        let label = if on.is_empty() {
+            RichText::new("○ No MIDI keyboard yet ▾").size(12.0).color(text_dim())
+        } else {
+            RichText::new(format!("● {} ▾", on.join(", "))).size(12.0).color(GOOD)
+        };
+        let mut toggled = None;
+        ui.menu_button(label, |ui| {
+            ui.label(RichText::new("MIDI inputs (untick to ignore)").size(11.0).color(text_dim()));
+            if all.is_empty() {
+                ui.label("Nothing plugged in yet.");
+            }
+            for n in &all {
+                let name = n.trim_start_matches('-').to_string();
+                let mut enabled = !n.starts_with('-');
+                if ui.checkbox(&mut enabled, &name).changed() {
+                    toggled = Some((name, enabled));
+                }
+            }
+            ui.separator();
+            ui.label(RichText::new("MIDI out").size(11.0).color(text_dim()));
+            let mut out = self.s.midi_out;
+            if ui.checkbox(&mut out, "Send what I play to other apps").on_hover_text("Everything you play in Noodle (MIDI keyboard, computer keys, accordion buttons) goes out of a MIDI port called \"Noodle\". In MuseScore: Preferences → I/O → MIDI input: Noodle, then press N and play to enter notes.").changed() {
+                self.s.midi_out = out;
+                self.p.midi_out.store(out, Relaxed);
+            }
+            let st = self.midi_out_status.lock().map(|s| s.clone()).unwrap_or_default();
+            if self.s.midi_out && !st.is_empty() {
+                ui.label(RichText::new(st).size(11.0).color(text_dim()));
+            }
+        });
+        if let Some((name, enabled)) = toggled {
+            self.s.midi_off.retain(|x| *x != name);
+            if !enabled {
+                self.s.midi_off.push(name);
+            }
+            if let Ok(mut b) = self.blocked.lock() {
+                *b = self.s.midi_off.clone();
+            }
+        }
     }
 
     // ---------- module cards ----------
@@ -2717,6 +2781,10 @@ impl App {
                 }
                 p.delay_time.store(dt as u8, Relaxed);
             });
+            if ui.button("↺ Clean").on_hover_text("Effects off: a little reverb, the filter open, no drive, no delay").clicked() {
+                self.fx_set(Self::FX_CLEAN);
+            }
+            ui.label(RichText::new(if self.s.play_view == 5 { "The Synth view's own effects: your instruments keep theirs." } else { "Your instruments' effects: the Synth view keeps its own." }).size(10.5).color(text_dim()));
         });
     }
 

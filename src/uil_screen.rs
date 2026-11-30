@@ -130,6 +130,16 @@ impl App {
             ui.add_space(6.0);
             ui.label(RichText::new(t).size(12.0).strong().color(text_dim()));
         };
+        // effects left on from elsewhere (drive, a closed filter) muddy the pipes: say so, and clear them
+        let fx = self.fx_now();
+        if fx[6] > 0.02 || fx[4] < 0.97 || fx[5] > 0.3 {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("⚠ Effects are on (filter or drive)").color(YOURS));
+                if ui.button("↺ Clean").on_hover_text("Filter open, no drive, no delay, a little reverb").clicked() {
+                    self.fx_set(Self::FX_CLEAN);
+                }
+            });
+        }
         // set pitch
         section(ui, "SET");
         ui.horizontal_wrapped(|ui| {

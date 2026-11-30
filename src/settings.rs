@@ -213,6 +213,13 @@ pub struct Settings {
     #[serde(default = "yes")]
     pub drone_strike: bool,
     /// the Synth view's sound, and the one you had before going into it
+    /// the effects (reverb, chorus, delay, repeats, filter, resonance, drive, delay time) kept
+    /// apart for the Synth view and for your instruments, so a synth's drive and filter never
+    /// follow you onto the pipes
+    #[serde(default)]
+    pub fx_synth: Option<[f32; 8]>,
+    #[serde(default)]
+    pub fx_trad: Option<[f32; 8]>,
     #[serde(default)]
     pub synth_main: Option<(i32, i32)>,
     #[serde(default)]
@@ -386,6 +393,8 @@ impl Default for Settings {
             drone_bass: 0.5,
             drone_strike: true,
             synth_main: None,
+            fx_synth: None,
+            fx_trad: None,
             trad_main: None,
             part_vol: Default::default(),
             part_vol_last: Default::default(),
