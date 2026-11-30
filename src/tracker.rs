@@ -1,0 +1,389 @@
+// Noodle — a little chiptune tracker: four channels (two pulse, triangle, noise, like the NES),
+// patterns of rows played top to bottom, an order list to chain them into a song, and the
+// classic effect column: 0xy arpeggio, 1xx slide up, 2xx slide down, 4xy vibrato, Fxx speed.
+// Copyright (C) 2026 Fancy Butler. GPL-3.0-or-later.
+
+use serde::{Deserialize, Serialize};
+
+pub const CHANS: usize = 4;
+pub const OFF: u8 = 255;
+pub const NO_VOL: u8 = 255;
+
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Debug)]
+pub struct Cell {
+    /// 0 empty, 1..=127 a note, OFF note off
+    pub note: u8,
+    /// 0..=15, or NO_VOL
+    pub vol: u8,
+    /// effect: 0 none, else its hex digit (0x0..=0xF) + 1
+    pub fx: u8,
+    pub param: u8,
+}
+
+impl Default for Cell {
+    fn default() -> Self {
+        Cell { note: 0, vol: NO_VOL, fx: 0, param: 0 }
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Pattern {
+    pub rows: Vec<[Cell; CHANS]>,
+}
+
+impl Pattern {
+    pub fn new(n: usize) -> Self {
+        Pattern { rows: vec![[Cell::default(); CHANS]; n] }
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Song {
+    pub patterns: Vec<Pattern>,
+    pub order: Vec<u8>,
+    /// each channel's sound: an index into the chip patches
+    pub inst: [usize; CHANS],
+    /// ticks per row (rows are 16ths of the tempo)
+    pub speed: u8,
+    pub mute: [bool; CHANS],
+}
+
+impl Default for Song {
+    fn default() -> Self {
+        demo()
+    }
+}
+
+pub const CHAN_NAMES: [&str; CHANS] = ["PULSE 1", "PULSE 2", "TRIANGLE", "NOISE"];
+
+/// Messages from the UI to the sequencer in the audio thread.
+pub enum Msg {
+    Song(std::sync::Arc<Song>),
+    /// play from this order position and row; `one` = loop just that pattern
+    Play { order: usize, row: usize, one: bool },
+    Stop,
+    /// hear a note while typing it in
+    Preview { ch: usize, note: u8 },
+}
+
+#[derive(Clone, Copy, Default)]
+struct Chan {
+    note: Option<u8>,
+    fx: u8,
+    param: u8,
+    offset: f32,
+    vib: f32,
+}
+
+pub struct Seq {
+    song: std::sync::Arc<Song>,
+    pub players: Vec<crate::chip::Player>,
+    insts: [usize; CHANS],
+    sr: f32,
+    pub playing: bool,
+    one: bool,
+    pub order: usize,
+    pub row: usize,
+    tick: u32,
+    next: f64,
+    speed: u8,
+    ch: [Chan; CHANS],
+    /// a previewed note and the beat it stops on
+    preview: [Option<(u8, f64)>; CHANS],
+    start_pending: Option<(usize, usize, bool)>,
+}
+
+fn player(i: usize, sr: f32) -> crate::chip::Player {
+    crate::chip::Player::new(crate::chip::PATCHES[i.min(crate::chip::PATCHES.len() - 1)], sr)
+}
+
+impl Seq {
+    pub fn new(sr: f32) -> Self {
+        let song = std::sync::Arc::new(Song { patterns: vec![Pattern::new(16)], order: vec![0], inst: [1, 2, 3, 4], speed: 6, mute: [false; CHANS] });
+        let insts = song.inst;
+        Seq {
+            players: insts.iter().map(|&i| player(i, sr)).collect(),
+            insts,
+            song,
+            sr,
+            playing: false,
+            one: false,
+            order: 0,
+            row: 0,
+            tick: 0,
+            next: 0.0,
+            speed: 6,
+            ch: [Chan::default(); CHANS],
+            preview: [None; CHANS],
+            start_pending: None,
+        }
+    }
+
+    /// a new sample rate: the same song, new players
+    pub fn set_sr(&mut self, sr: f32) {
+        self.sr = sr;
+        self.players = self.insts.iter().map(|&i| player(i, sr)).collect();
+    }
+
+    pub fn msg(&mut self, m: Msg) {
+        match m {
+            Msg::Song(s) => {
+                for c in 0..CHANS {
+                    if s.inst[c] != self.insts[c] {
+                        self.insts[c] = s.inst[c];
+                        self.players[c] = player(s.inst[c], self.sr);
+                    }
+                    if s.mute[c] {
+                        self.players[c].all_off(false);
+                    }
+                }
+                self.song = s;
+                self.order = self.order.min(self.song.order.len().saturating_sub(1));
+            }
+            Msg::Play { order, row, one } => self.start_pending = Some((order, row, one)),
+            Msg::Stop => {
+                self.playing = false;
+                for p in self.players.iter_mut() {
+                    p.all_off(false);
+                    p.offset = 0.0;
+                }
+                self.ch = [Chan::default(); CHANS];
+            }
+            Msg::Preview { ch, note } => {
+                if ch < CHANS && !self.playing {
+                    if let Some((n, _)) = self.preview[ch].take() {
+                        self.players[ch].note_off(n);
+                    }
+                    self.players[ch].offset = 0.0;
+                    self.players[ch].cc(11, 127);
+                    self.players[ch].note_on(note, 100);
+                    self.preview[ch] = Some((note, f64::NAN));
+                }
+            }
+        }
+    }
+
+    fn pattern(&self) -> Option<&Pattern> {
+        let pi = *self.song.order.get(self.order)? as usize;
+        self.song.patterns.get(pi)
+    }
+
+    /// Run the sequencer over the beats [b0, b1). `bar0` is where the drum machine's bars start
+    /// (None when it's stopped): a start waits for the next bar line so the two play together.
+    pub fn advance(&mut self, b0: f64, b1: f64, bar0: Option<f64>) {
+        for c in 0..CHANS {
+            if let Some((n, until)) = self.preview[c] {
+                if until.is_nan() {
+                    self.preview[c] = Some((n, b0 + 0.75));
+                } else if b0 >= until {
+                    self.players[c].note_off(n);
+                    self.preview[c] = None;
+                }
+            }
+        }
+        if let Some((order, row, one)) = self.start_pending.take() {
+            for p in self.players.iter_mut() {
+                p.all_off(false);
+            }
+            self.playing = true;
+            self.one = one;
+            self.order = order.min(self.song.order.len().saturating_sub(1));
+            self.row = row;
+            self.tick = 0;
+            self.speed = self.song.speed.clamp(1, 31);
+            self.ch = [Chan::default(); CHANS];
+            self.next = match bar0 {
+                Some(o) => o + ((b0 - o) / 4.0).ceil() * 4.0,
+                None => b0,
+            };
+        }
+        if !self.playing {
+            return;
+        }
+        while self.next < b1 {
+            self.do_tick();
+            self.next += 0.25 / self.speed.max(1) as f64;
+        }
+    }
+
+    fn do_tick(&mut self) {
+        let Some(pat) = self.pattern().cloned() else {
+            self.playing = false;
+            return;
+        };
+        if self.row >= pat.rows.len() {
+            self.row = 0;
+        }
+        if self.tick == 0 {
+            let cells = pat.rows[self.row];
+            for c in 0..CHANS {
+                let cell = cells[c];
+                let muted = self.song.mute[c];
+                let p = &mut self.players[c];
+                if cell.vol != NO_VOL {
+                    p.cc(11, (cell.vol.min(15) as u32 * 127 / 15) as u8);
+                }
+                if cell.fx == 0xF + 1 {
+                    self.speed = cell.param.clamp(1, 31);
+                }
+                let ch = &mut self.ch[c];
+                ch.fx = cell.fx;
+                ch.param = cell.param;
+                if cell.note == OFF {
+                    if let Some(n) = ch.note.take() {
+                        p.note_off(n);
+                    }
+                } else if cell.note > 0 && !muted {
+                    if cell.vol == NO_VOL {
+                        p.cc(11, 127);
+                    }
+                    let old = ch.note.replace(cell.note);
+                    ch.offset = 0.0;
+                    ch.vib = 0.0;
+                    p.offset = 0.0;
+                    p.note_on(cell.note, 100);
+                    if let Some(o) = old {
+                        if o != cell.note {
+                            p.note_off(o);
+                        }
+                    }
+                }
+                if cell.fx == 0 && cell.note == 0 {
+                    // no effect this row: back to the note's own pitch
+                    ch.offset = 0.0;
+                }
+            }
+        }
+        // effects, every tick
+        for c in 0..CHANS {
+            let ch = &mut self.ch[c];
+            let (x, y) = ((ch.param >> 4) as f32, (ch.param & 15) as f32);
+            let off = match ch.fx {
+                1 => [0.0, x, y][(self.tick % 3) as usize], // 0xy arpeggio
+                2 => {
+                    // 1xx slide up, xx/16 semitone a tick
+                    if self.tick > 0 {
+                        ch.offset += ch.param as f32 / 16.0;
+                    }
+                    ch.offset
+                }
+                3 => {
+                    if self.tick > 0 {
+                        ch.offset -= ch.param as f32 / 16.0;
+                    }
+                    ch.offset
+                }
+                5 => {
+                    // 4xy vibrato: x speed, y depth (y/8 semitone)
+                    ch.vib += x * 0.06 * std::f32::consts::TAU;
+                    ch.offset + ch.vib.sin() * y / 8.0
+                }
+                _ => ch.offset,
+            };
+            self.players[c].offset = off.clamp(-48.0, 48.0);
+        }
+        self.tick += 1;
+        if self.tick >= self.speed as u32 {
+            self.tick = 0;
+            self.row += 1;
+            if self.row >= pat.rows.len() {
+                self.row = 0;
+                if !self.one {
+                    self.order = (self.order + 1) % self.song.order.len().max(1);
+                }
+            }
+        }
+    }
+
+    pub fn render(&mut self, l: &mut [f32], r: &mut [f32]) {
+        for p in self.players.iter_mut() {
+            p.render(l, r);
+        }
+    }
+}
+
+/// note number from a name like "C-4" / "F#3"
+fn n(s: &str) -> u8 {
+    let b = s.as_bytes();
+    let pc = match b[0] {
+        b'C' => 0,
+        b'D' => 2,
+        b'E' => 4,
+        b'F' => 5,
+        b'G' => 7,
+        b'A' => 9,
+        _ => 11,
+    } + if b[1] == b'#' { 1 } else { 0 };
+    ((b[2] - b'0') as i32 * 12 + 12 + pc) as u8
+}
+
+/// A demo so the tracker doesn't open empty: Noodle's own little tune, an A-minor run over
+/// Am–F–C–G with arpeggiated chords, a triangle bass and noise drums.
+pub fn demo() -> Song {
+    let mut a = Pattern::new(32);
+    let mut b = Pattern::new(32);
+    let chords = [("A-3", 0x37u8), ("F-3", 0x47), ("C-4", 0x47), ("G-3", 0x47)];
+    let bass = ["A-2", "F-2", "C-3", "G-2"];
+    let lead_a = ["E-5", "", "A-5", "", "G-5", "", "E-5", "D-5", "C-5", "", "", "", "D-5", "", "E-5", "", "C-5", "", "G-5", "", "F-5", "", "E-5", "", "D-5", "", "", "", "B-4", "", "D-5", ""];
+    let lead_b = ["A-5", "", "", "G-5", "", "E-5", "", "", "F-5", "", "E-5", "", "C-5", "", "", "", "E-5", "", "G-5", "", "C-6", "", "B-5", "", "G-5", "", "", "", "D-5", "", "OFF", ""];
+    for (p, lead) in [(&mut a, lead_a), (&mut b, lead_b)] {
+        for r in 0..32 {
+            let bar = r / 8;
+            let row = &mut p.rows[r];
+            if r % 8 == 0 {
+                row[1] = Cell { note: n(chords[bar].0), vol: 9, fx: 1, param: chords[bar].1 };
+            }
+            if r % 4 == 0 || r % 8 == 6 {
+                row[2] = Cell { note: n(bass[bar]) - if r % 8 == 6 { 0 } else { 0 }, ..Cell::default() };
+            }
+            if r % 4 == 3 {
+                row[2] = Cell { note: OFF, ..Cell::default() };
+            }
+            row[3] = match r % 8 {
+                0 => Cell { note: n("C-2"), vol: 15, ..Cell::default() },
+                4 => Cell { note: n("A-4"), vol: 13, ..Cell::default() },
+                _ if r % 2 == 0 => Cell { note: n("C-7"), vol: 6, ..Cell::default() },
+                _ => Cell::default(),
+            };
+            let l = lead[r];
+            if l == "OFF" {
+                row[0] = Cell { note: OFF, ..Cell::default() };
+            } else if !l.is_empty() {
+                // long notes get vibrato
+                let long = lead.get(r + 1).is_some_and(|x| x.is_empty()) && lead.get(r + 2).is_some_and(|x| x.is_empty());
+                row[0] = Cell { note: n(l), vol: 12, fx: if long { 5 } else { 0 }, param: if long { 0x43 } else { 0 } };
+            }
+        }
+    }
+    Song { patterns: vec![a, b], order: vec![0, 0, 1, 0], inst: [1, 2, 3, 4], speed: 6, mute: [false; CHANS] }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_demo_plays_and_loops() {
+        let mut s = Seq::new(48000.0);
+        s.msg(Msg::Song(std::sync::Arc::new(demo())));
+        s.msg(Msg::Play { order: 0, row: 0, one: false });
+        let (mut l, mut r) = (vec![0.0f32; 512], vec![0.0f32; 512]);
+        let mut beat = 0.0;
+        let bps = 2.0 / 48000.0; // 120 bpm
+        let mut peak = 0.0f32;
+        // four patterns of 32 rows = 32 beats; run 34
+        while beat < 34.0 {
+            let b1 = beat + 512.0 * bps;
+            s.advance(beat, b1, None);
+            l.fill(0.0);
+            r.fill(0.0);
+            s.render(&mut l, &mut r);
+            peak = peak.max(l.iter().fold(0.0f32, |a, &b| a.max(b.abs())));
+            beat = b1;
+        }
+        assert!(peak > 0.01 && peak.is_finite(), "peak {peak}");
+        assert_eq!(s.order, 0, "went round the order list");
+        assert!(s.row < 12, "row {}", s.row);
+    }
+}

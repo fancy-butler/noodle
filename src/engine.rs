@@ -161,6 +161,10 @@ pub struct Params {
     pub drum_accent: [AtomicU16; DRUM_SLOTS],
     /// pads write into the pattern while it plays
     pub drum_rec: AtomicBool,
+    /// the tracker: where it is (order << 16 | row), whether it's playing, its level
+    pub trk_pos: AtomicU32,
+    pub trk_playing: AtomicBool,
+    pub trk_vol: AF32,
     /// slot playing now (engine writes while playing; UI sets it when stopped)
     pub drum_cur: AtomicU8,
     /// slot to switch to at the next bar (255 = none)
@@ -306,6 +310,9 @@ impl Params {
             drum_bank_len: std::array::from_fn(|_| AtomicU8::new(16)),
             drum_accent: Default::default(),
             drum_rec: AtomicBool::new(false),
+            trk_pos: AtomicU32::new(0),
+            trk_playing: AtomicBool::new(false),
+            trk_vol: AF32::new(0.8),
             drum_cur: AtomicU8::new(0),
             drum_queue: AtomicU8::new(255),
             drum_fill: AtomicBool::new(false),
@@ -410,6 +417,7 @@ pub enum Cmd {
     SongSwap(Arc<Song>),
     /// a chip drum kit on the drum channel (None = back to the SoundFont kit)
     DrumInst(Option<Arc<crate::native::InstDef>>),
+    Tracker(crate::tracker::Msg),
     SongPlay(bool),
     SongSeek(f64),
     Acc(AccMsg),
@@ -670,6 +678,7 @@ pub struct Engine {
     chain_i: usize,
     chain_b: u32,
     drum_inst: Option<Arc<crate::native::InstDef>>,
+    trk: crate::tracker::Seq,
     // looper
     lp_evs: Vec<LoopEv>,
     lp_sorted: usize,
@@ -825,6 +834,7 @@ impl Engine {
             chain_i: 0,
             chain_b: 0,
             drum_inst: None,
+            trk: crate::tracker::Seq::new(sr),
             lp_evs: Vec::with_capacity(LOOP_CAP),
             lp_sorted: 0,
             lp_state: lstate::EMPTY,
@@ -881,6 +891,7 @@ impl Engine {
             return;
         }
         self.sr = sr;
+        self.trk.set_sr(sr);
         let dlen = (sr as usize) * 4;
         self.dl = vec![0.0; dlen];
         self.dr = vec![0.0; dlen];
@@ -2783,6 +2794,7 @@ impl Engine {
                     self.dloop = d;
                     self.dplay = Default::default();
                 }
+                Cmd::Tracker(m) => self.trk.msg(m),
                 Cmd::DrumInst(i) => {
                     self.drum_inst = i.clone();
                     if let Some(n) = self.native[DRUM_CH as usize].as_mut() {
@@ -2838,6 +2850,7 @@ impl Engine {
             let b0 = self.beat;
             let b1 = b0 + len as f64 * bps;
             self.tick_drums(b0, b1);
+            self.trk.advance(b0, b1, if self.p.drums_on.load(Relaxed) { Some(self.drum_origin) } else { None });
             self.tick_arp(b0, b1);
             self.tick_looper(len as u32);
             self.tick_song(len);
@@ -2853,6 +2866,19 @@ impl Engine {
             synths.main.render(&mut self.bl[..len], &mut self.br[..len]);
             // drums on the dry bus: the instrument's effects (filter, drive, delay, reverb) aren't theirs
             synths.drums.render(&mut self.xl[..len], &mut self.xr[..len]);
+            // the tracker: chip voices on the dry bus too
+            {
+                self.tl[..len].fill(0.0);
+                self.tr[..len].fill(0.0);
+                self.trk.render(&mut self.tl[..len], &mut self.tr[..len]);
+                let g = 0.13 * self.p.trk_vol.get();
+                for i in 0..len {
+                    self.xl[i] += self.tl[i] * g;
+                    self.xr[i] += self.tr[i] * g;
+                }
+                self.p.trk_pos.store(((self.trk.order as u32) << 16) | self.trk.row as u32, Relaxed);
+                self.p.trk_playing.store(self.trk.playing, Relaxed);
+            }
             let have_song = self.song.is_some();
             if have_song {
                 synths.song.render(&mut self.sl[..len], &mut self.srr[..len]);

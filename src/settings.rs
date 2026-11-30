@@ -112,6 +112,9 @@ pub struct Settings {
     pub show_arp: bool,
     /// the XY pad: shown, key, scale, lowest octave, how many octaves across, hold
     pub show_xy: bool,
+    pub show_tracker: bool,
+    /// the tracker's song
+    pub tracker: crate::tracker::Song,
     pub xy_key: u8,
     pub xy_scale: usize,
     pub xy_oct: u8,
@@ -336,6 +339,8 @@ impl Default for Settings {
             show_drums: true,
             show_arp: true,
             show_xy: true,
+            show_tracker: true,
+            tracker: crate::tracker::demo(),
             xy_key: 9,
             xy_scale: 0,
             xy_oct: 3,

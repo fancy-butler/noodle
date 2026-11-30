@@ -42,6 +42,7 @@ mod song;
 mod sounds;
 mod theory;
 mod tr;
+mod tracker;
 mod ui;
 mod update;
 

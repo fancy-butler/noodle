@@ -227,6 +227,8 @@ pub struct Player {
     arp_i: usize,
     arp_t: f32,
     bend: f32,
+    /// an extra pitch offset in semitones (the tracker's arpeggios, slides and vibrato)
+    pub offset: f32,
     modw: f32,
     expr: f32,
     vol: f32,
@@ -267,7 +269,7 @@ impl Player {
         for (i, x) in v.iter_mut().enumerate() {
             x.pan = (i % 4 == 1 || i % 4 == 2) as u8; // Paula: 0,3 left · 1,2 right
         }
-        Player { patch, sr, v, held: Vec::new(), arp_i: 0, arp_t: 0.0, bend: 0.0, modw: 0.0, expr: 1.0, vol: 0.79, sustain: false, tables: make_tables(), echo_l: vec![0.0; elen], echo_r: vec![0.0; elen], echo_pos: 0, echo_lp: [0.0; 2], out_lp: [0.0; 2], vib_t: 0.0 }
+        Player { patch, sr, v, held: Vec::new(), arp_i: 0, arp_t: 0.0, bend: 0.0, offset: 0.0, modw: 0.0, expr: 1.0, vol: 0.79, sustain: false, tables: make_tables(), echo_l: vec![0.0; elen], echo_r: vec![0.0; elen], echo_pos: 0, echo_lp: [0.0; 2], out_lp: [0.0; 2], vib_t: 0.0 }
     }
 
     fn assign(&mut self) {
@@ -405,7 +407,7 @@ impl Player {
         let fm = if let Osc::Fm(i) = pt.osc { Some(FM[i.min(FM.len() - 1)]) } else { None };
         let tables = &self.tables;
         let sr = self.sr;
-        let bend = self.bend;
+        let bend = self.bend + self.offset;
         let modw = self.modw;
         for v in self.v.iter_mut() {
             if v.env.stage == 0 || v.key < 0 {

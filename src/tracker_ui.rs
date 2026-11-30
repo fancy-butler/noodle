@@ -1,0 +1,426 @@
+// Noodle — the tracker's rack device: the pattern grid (type notes in from the computer keys
+// or the keyboard), the order list, the four channels' sounds and mutes, play and stop.
+// Copyright (C) 2026 Fancy Butler. GPL-3.0-or-later.
+//
+// A child module of `ui`.
+
+use super::*;
+use crate::tracker::{Cell, Msg as TMsg, Pattern, CHANS, CHAN_NAMES, NO_VOL, OFF};
+
+const NOTE_NAMES: [&str; 12] = ["C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"];
+/// tracker keys: the bottom row is one octave, the top row the next, the number row the black keys
+const TKEYS: [(Key, u8); 24] = [
+    (Key::Z, 0), (Key::S, 1), (Key::X, 2), (Key::D, 3), (Key::C, 4), (Key::V, 5), (Key::G, 6), (Key::B, 7), (Key::H, 8), (Key::N, 9), (Key::J, 10), (Key::M, 11),
+    (Key::Q, 12), (Key::Num2, 13), (Key::W, 14), (Key::Num3, 15), (Key::E, 16), (Key::R, 17), (Key::Num5, 18), (Key::T, 19), (Key::Num6, 20), (Key::Y, 21), (Key::Num7, 22), (Key::U, 23),
+];
+const HEX: [(Key, u8); 16] = [
+    (Key::Num0, 0), (Key::Num1, 1), (Key::Num2, 2), (Key::Num3, 3), (Key::Num4, 4), (Key::Num5, 5), (Key::Num6, 6), (Key::Num7, 7),
+    (Key::Num8, 8), (Key::Num9, 9), (Key::A, 10), (Key::B, 11), (Key::C, 12), (Key::D, 13), (Key::E, 14), (Key::F, 15),
+];
+
+#[derive(Default)]
+pub(super) struct TrkUi {
+    pub focus: bool,
+    /// cursor: row, channel, column (0 note, 1 volume, 2 effect, 3 parameter)
+    row: usize,
+    ch: usize,
+    col: usize,
+    /// the pattern being edited, and where in the order list it is
+    pat: usize,
+    ord: usize,
+    oct: u8,
+    step: u8,
+    sent: bool,
+}
+
+fn note_txt(c: &Cell) -> String {
+    match c.note {
+        0 => "---".into(),
+        OFF => "===".into(),
+        n => format!("{}{}", NOTE_NAMES[n as usize % 12], n as i32 / 12 - 1),
+    }
+}
+
+impl App {
+    fn trk_send(&mut self) {
+        let _ = self.tx.send(Cmd::Tracker(TMsg::Song(Arc::new(self.s.tracker.clone()))));
+    }
+
+    fn trk_cell(&mut self) -> &mut Cell {
+        let t = &mut self.trk;
+        let pat = &mut self.s.tracker.patterns[t.pat];
+        t.row = t.row.min(pat.rows.len() - 1);
+        &mut pat.rows[t.row][t.ch]
+    }
+
+    fn trk_down(&mut self, n: usize) {
+        let len = self.s.tracker.patterns[self.trk.pat].rows.len();
+        self.trk.row = (self.trk.row + n) % len;
+    }
+
+    /// A note into the cell under the cursor (from the computer keys or a MIDI keyboard).
+    pub(super) fn trk_put_note(&mut self, note: u8) {
+        let ch = self.trk.ch;
+        self.trk_cell().note = note;
+        if note != OFF {
+            let _ = self.tx.send(Cmd::Tracker(TMsg::Preview { ch, note }));
+        }
+        let st = self.trk.step as usize;
+        self.trk_down(st);
+        self.trk_send();
+    }
+
+    /// The computer keyboard while the tracker has focus: it types into the pattern instead of
+    /// playing the keyboard.
+    pub(super) fn tracker_keys(&mut self, ctx: &egui::Context) {
+        let events = ctx.input(|i| i.events.clone());
+        let mut changed = false;
+        for ev in events {
+            let egui::Event::Key { key, pressed: true, modifiers, .. } = ev else { continue };
+            if modifiers.ctrl || modifiers.command || modifiers.alt {
+                continue;
+            }
+            let len = self.s.tracker.patterns[self.trk.pat].rows.len();
+            match key {
+                Key::Escape => {
+                    self.trk.focus = false;
+                    return;
+                }
+                Key::ArrowUp => self.trk.row = (self.trk.row + len - 1) % len,
+                Key::ArrowDown => self.trk_down(1),
+                Key::PageUp => self.trk.row = self.trk.row.saturating_sub(8),
+                Key::PageDown => self.trk.row = (self.trk.row + 8).min(len - 1),
+                Key::Home => self.trk.row = 0,
+                Key::End => self.trk.row = len - 1,
+                Key::ArrowRight => {
+                    self.trk.col += 1;
+                    if self.trk.col > 3 {
+                        self.trk.col = 0;
+                        self.trk.ch = (self.trk.ch + 1) % CHANS;
+                    }
+                }
+                Key::ArrowLeft => {
+                    if self.trk.col == 0 {
+                        self.trk.col = 3;
+                        self.trk.ch = (self.trk.ch + CHANS - 1) % CHANS;
+                    } else {
+                        self.trk.col -= 1;
+                    }
+                }
+                Key::Tab => {
+                    self.trk.ch = if modifiers.shift { (self.trk.ch + CHANS - 1) % CHANS } else { (self.trk.ch + 1) % CHANS };
+                    self.trk.col = 0;
+                }
+                Key::Space => self.trk_toggle(true),
+                Key::Enter => self.trk_toggle(false),
+                Key::Plus | Key::Equals => self.trk.oct = (self.trk.oct + 1).min(7),
+                Key::Minus => self.trk.oct = self.trk.oct.saturating_sub(1).max(1),
+                Key::Delete | Key::Backspace => {
+                    let col = self.trk.col;
+                    let c = self.trk_cell();
+                    match col {
+                        0 => *c = Cell::default(),
+                        1 => c.vol = NO_VOL,
+                        _ => {
+                            c.fx = 0;
+                            c.param = 0;
+                        }
+                    }
+                    let st = self.trk.step as usize;
+                    self.trk_down(st);
+                    changed = true;
+                }
+                _ => match self.trk.col {
+                    0 => {
+                        if key == Key::Num1 || key == Key::A {
+                            self.trk_put_note(OFF);
+                        } else if let Some((_, o)) = TKEYS.iter().find(|(k, _)| *k == key) {
+                            let note = ((self.trk.oct as i32 + 1) * 12 + *o as i32).clamp(1, 127) as u8;
+                            self.trk_put_note(note);
+                        }
+                    }
+                    col => {
+                        if let Some((_, d)) = HEX.iter().find(|(k, _)| *k == key) {
+                            let d = *d;
+                            let c = self.trk_cell();
+                            match col {
+                                1 => c.vol = d,
+                                2 => c.fx = d + 1,
+                                _ => c.param = (c.param << 4) | d,
+                            }
+                            if col != 3 {
+                                let st = self.trk.step as usize;
+                                self.trk_down(st);
+                            }
+                            changed = true;
+                        }
+                    }
+                },
+            }
+        }
+        if changed {
+            self.trk_send();
+        }
+    }
+
+    /// Space: play this pattern on a loop (or stop); Enter: play the song from here (or stop).
+    fn trk_toggle(&mut self, one: bool) {
+        if self.p.trk_playing.load(Relaxed) {
+            let _ = self.tx.send(Cmd::Tracker(TMsg::Stop));
+        } else {
+            self.trk_send();
+            let order = if one { self.trk.ord } else { self.trk.ord };
+            let _ = self.tx.send(Cmd::Tracker(TMsg::Play { order, row: 0, one }));
+        }
+    }
+
+    pub(super) fn tracker_card(&mut self, ui: &mut egui::Ui) {
+        if !self.trk.sent {
+            self.trk.sent = true;
+            self.trk.oct = 4;
+            self.trk.step = 1;
+            self.trk_send();
+        }
+        let p = self.p.clone();
+        let k = knob_k().powf(0.8);
+        card(ui, "TRACKER", 640.0, |ui| {
+            let playing = p.trk_playing.load(Relaxed);
+            let pos = p.trk_pos.load(Relaxed);
+            let (pord, prow) = ((pos >> 16) as usize, (pos & 0xFFFF) as usize);
+            let np = self.s.tracker.patterns.len();
+            self.trk.ord = self.trk.ord.min(self.s.tracker.order.len().saturating_sub(1));
+            self.trk.pat = self.trk.pat.min(np - 1);
+            // follow the song while it plays
+            if playing && pord < self.s.tracker.order.len() {
+                self.trk.ord = pord;
+                self.trk.pat = (self.s.tracker.order[pord] as usize).min(np - 1);
+            }
+            ui.horizontal_wrapped(|ui| {
+                if big_toggle(ui, playing, if playing { "■ STOP" } else { "▶ SONG" }, GOOD, Vec2::new(78.0, 26.0)).on_hover_text("Play the song from this place in the order (Enter)").clicked() {
+                    self.trk_toggle(false);
+                }
+                if !playing && big_toggle(ui, false, "↻ PATTERN", GOOD, Vec2::new(92.0, 26.0)).on_hover_text("Loop this pattern (Space)").clicked() {
+                    self.trk_toggle(true);
+                }
+                ui.add_space(6.0);
+                ui.label(RichText::new("Speed").size(11.5).color(text_dim()));
+                let mut sp = self.s.tracker.speed as i32;
+                if ui.add(egui::DragValue::new(&mut sp).range(1..=31)).on_hover_text("Ticks per row: effects step this often. 6 is standard; a row is a 16th of the tempo").changed() {
+                    self.s.tracker.speed = sp as u8;
+                    self.trk_send();
+                }
+                ui.label(RichText::new("Octave").size(11.5).color(text_dim()));
+                let mut o = self.trk.oct as i32;
+                if ui.add(egui::DragValue::new(&mut o).range(1..=7)).on_hover_text("For typing notes in (+ and − change it)").changed() {
+                    self.trk.oct = o as u8;
+                }
+                ui.label(RichText::new("Step").size(11.5).color(text_dim()));
+                let mut st = self.trk.step as i32;
+                if ui.add(egui::DragValue::new(&mut st).range(0..=16)).on_hover_text("How far the cursor moves after you type").changed() {
+                    self.trk.step = st as u8;
+                }
+                let mut v = p.trk_vol.get();
+                ui.label(RichText::new("Level").size(11.5).color(text_dim()));
+                if ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false)).changed() {
+                    p.trk_vol.set(v);
+                }
+            });
+            // the order list: which pattern plays when
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("ORDER").monospace().size(10.5 * k).color(text_dim()));
+                let mut sel = None;
+                for (i, &pi) in self.s.tracker.order.iter().enumerate() {
+                    let here = i == self.trk.ord;
+                    let lit = playing && i == pord;
+                    let b = egui::Button::new(RichText::new(format!("{pi:02X}")).monospace().color(if here { Color32::BLACK } else { fg() }))
+                        .fill(if here { Color32::from_rgb(0x6c, 0xff, 0x8c) } else if lit { Color32::from_rgb(0x2a, 0x6a, 0x3a) } else { card_hi() })
+                        .min_size(Vec2::new(30.0 * k, 22.0 * k));
+                    if ui.add(b).on_hover_text("Click to edit; scroll on it to change which pattern plays here").clicked() {
+                        sel = Some(i);
+                    }
+                    let r = ui.min_rect();
+                    let _ = r;
+                }
+                if let Some(i) = sel {
+                    self.trk.ord = i;
+                    self.trk.pat = self.s.tracker.order[i] as usize;
+                }
+                let o = self.trk.ord;
+                if ui.small_button("◀").on_hover_text("Play an earlier pattern here").clicked() && self.s.tracker.order[o] > 0 {
+                    self.s.tracker.order[o] -= 1;
+                    self.trk.pat = self.s.tracker.order[o] as usize;
+                    self.trk_send();
+                }
+                if ui.small_button("▶").on_hover_text("Play a later pattern here (past the last makes a new one)").clicked() {
+                    let nx = self.s.tracker.order[o] as usize + 1;
+                    if nx >= self.s.tracker.patterns.len() && nx < 256 {
+                        let rows = self.s.tracker.patterns[self.trk.pat].rows.len();
+                        self.s.tracker.patterns.push(Pattern::new(rows));
+                    }
+                    if nx < self.s.tracker.patterns.len() {
+                        self.s.tracker.order[o] = nx as u8;
+                        self.trk.pat = nx;
+                    }
+                    self.trk_send();
+                }
+                if ui.small_button("+").on_hover_text("Add a place to the order (a copy of this one)").clicked() && self.s.tracker.order.len() < 128 {
+                    let v = self.s.tracker.order[o];
+                    self.s.tracker.order.insert(o + 1, v);
+                    self.trk.ord = o + 1;
+                    self.trk_send();
+                }
+                if ui.small_button("-").on_hover_text("Take this place out of the order").clicked() && self.s.tracker.order.len() > 1 {
+                    self.s.tracker.order.remove(o);
+                    self.trk.ord = o.min(self.s.tracker.order.len() - 1);
+                    self.trk.pat = self.s.tracker.order[self.trk.ord] as usize;
+                    self.trk_send();
+                }
+                if ui.small_button("⧉ Clone").on_hover_text("Copy this pattern to a new one and edit that").clicked() && self.s.tracker.patterns.len() < 256 {
+                    let c = self.s.tracker.patterns[self.trk.pat].clone();
+                    self.s.tracker.patterns.push(c);
+                    let ni = (self.s.tracker.patterns.len() - 1) as u8;
+                    self.s.tracker.order[o] = ni;
+                    self.trk.pat = ni as usize;
+                    self.trk_send();
+                }
+                let rows = self.s.tracker.patterns[self.trk.pat].rows.len();
+                ui.label(RichText::new("Rows").size(11.5).color(text_dim()));
+                for n in [16usize, 32, 64] {
+                    if ui.selectable_label(rows == n, RichText::new(n.to_string()).size(11.5)).clicked() {
+                        self.s.tracker.patterns[self.trk.pat].rows.resize(n, [Cell::default(); CHANS]);
+                        self.trk_send();
+                    }
+                }
+                if ui.small_button("Clear").on_hover_text("Empty this pattern").clicked() {
+                    let n = self.s.tracker.patterns[self.trk.pat].rows.len();
+                    self.s.tracker.patterns[self.trk.pat] = Pattern::new(n);
+                    self.trk_send();
+                }
+                if ui.small_button("Demo").on_hover_text("Put the demo song back (replaces yours)").clicked() {
+                    self.s.tracker = crate::tracker::demo();
+                    self.trk.pat = 0;
+                    self.trk.ord = 0;
+                    self.trk_send();
+                }
+            });
+
+            // the grid
+            let fs = 13.0 * k;
+            let chw = fs * 0.62;
+            let rh = fs * 1.35;
+            let numw = chw * 3.5;
+            let chan_w = chw * 11.5;
+            let w = numw + chan_w * CHANS as f32;
+            let vis = 20usize;
+            let pat_len = self.s.tracker.patterns[self.trk.pat].rows.len();
+            // channel headers: name, sound, mute
+            ui.horizontal(|ui| {
+                ui.add_space(numw);
+                ui.spacing_mut().item_spacing.x = 0.0;
+                for c in 0..CHANS {
+                    ui.allocate_ui_with_layout(Vec2::new(chan_w, 22.0 * k), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.set_width(chan_w);
+                        let m = self.s.tracker.mute[c];
+                        if ui.add(egui::Button::new(RichText::new(if m { "M" } else { "●" }).monospace().size(10.0 * k).color(if m { BAD } else { GOOD })).frame(false)).on_hover_text("Mute this channel").clicked() {
+                            self.s.tracker.mute[c] = !m;
+                            self.trk_send();
+                        }
+                        let cur = self.s.tracker.inst[c];
+                        let pname = crate::chip::PATCHES[cur.min(crate::chip::PATCHES.len() - 1)].name;
+                        let mut pick = None;
+                        egui::ComboBox::from_id_salt(("trk_inst", c)).selected_text(RichText::new(CHAN_NAMES[c]).monospace().size(10.5 * k)).width(chan_w - 26.0 * k).show_ui(ui, |ui| {
+                            ui.label(RichText::new(pname).size(11.0).color(text_dim()));
+                            for (i, pt) in crate::chip::PATCHES.iter().enumerate() {
+                                if ui.selectable_label(i == cur, pt.name).clicked() {
+                                    pick = Some(i);
+                                }
+                            }
+                        })
+                        .response
+                        .on_hover_text(format!("{} plays: {pname}", CHAN_NAMES[c]));
+                        if let Some(i) = pick {
+                            self.s.tracker.inst[c] = i;
+                            self.trk_send();
+                        }
+                    });
+                }
+            });
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, rh * vis as f32 + 6.0), Sense::click());
+            let pa = ui.painter_at(rect);
+            pa.rect_filled(rect, 4.0, Color32::from_rgb(0x0a, 0x0e, 0x12));
+            if self.trk.focus {
+                pa.rect_stroke(rect, 4.0, Stroke::new(1.5_f32, Color32::from_rgb(0x6c, 0xff, 0x8c).gamma_multiply(0.7)), StrokeKind::Inside);
+            }
+            let show_play = playing && self.s.tracker.order.get(pord).is_some_and(|&x| x as usize == self.trk.pat);
+            // keep the line that matters (the playhead, or the cursor) in the middle
+            let centre = if show_play { prow } else { self.trk.row };
+            let first = centre.saturating_sub(vis / 2).min(pat_len.saturating_sub(vis));
+            let font = FontId::monospace(fs);
+            let pat = &self.s.tracker.patterns[self.trk.pat];
+            for i in 0..vis.min(pat_len) {
+                let r = first + i;
+                let y = rect.top() + 3.0 + i as f32 * rh;
+                let row_rect = Rect::from_min_size(Pos2::new(rect.left(), y), Vec2::new(w, rh));
+                if r % 4 == 0 {
+                    pa.rect_filled(row_rect, 0.0, Color32::from_rgb(0x14, 0x1a, 0x20));
+                }
+                if show_play && r == prow {
+                    pa.rect_filled(row_rect, 0.0, Color32::from_rgb(0x1e, 0x4a, 0x2c));
+                }
+                if r == self.trk.row && self.trk.focus {
+                    pa.rect_filled(row_rect, 0.0, Color32::from_rgba_unmultiplied(0x40, 0x60, 0xa0, 60));
+                }
+                pa.text(Pos2::new(rect.left() + 6.0, y + rh / 2.0), Align2::LEFT_CENTER, format!("{r:02X}"), font.clone(), if r % 4 == 0 { Color32::from_rgb(0xf2, 0xca, 0x48) } else { Color32::from_gray(110) });
+                for c in 0..CHANS {
+                    let x0 = rect.left() + numw + c as f32 * chan_w;
+                    pa.line_segment([Pos2::new(x0 - 4.0, y), Pos2::new(x0 - 4.0, y + rh)], Stroke::new(1.0_f32, Color32::from_gray(40)));
+                    let cell = pat.rows[r][c];
+                    let muted = self.s.tracker.mute[c];
+                    let parts = [
+                        (note_txt(&cell), 0.0, if cell.note == 0 { Color32::from_gray(70) } else { Color32::from_rgb(0xe8, 0xf4, 0xff) }),
+                        (if cell.vol == NO_VOL { ".".into() } else { format!("{:X}", cell.vol) }, 4.0, Color32::from_rgb(0x6c, 0xff, 0x8c)),
+                        (if cell.fx == 0 { ".".into() } else { format!("{:X}", cell.fx - 1) }, 6.0, Color32::from_rgb(0xff, 0x8c, 0x5a)),
+                        (if cell.fx == 0 { "..".into() } else { format!("{:02X}", cell.param) }, 7.0, Color32::from_rgb(0xff, 0xc8, 0x8a)),
+                    ];
+                    for (col, (t, at, colr)) in parts.into_iter().enumerate() {
+                        let x = x0 + at * chw;
+                        if self.trk.focus && r == self.trk.row && c == self.trk.ch && col == self.trk.col {
+                            let wch = [3.0, 1.0, 1.0, 2.0][col];
+                            pa.rect_filled(Rect::from_min_size(Pos2::new(x - 1.0, y + 1.0), Vec2::new(wch * chw + 2.0, rh - 2.0)), 2.0, Color32::from_rgb(0x3a, 0x7a, 0xff));
+                        }
+                        let colr = if t.starts_with('.') || t == "---" { Color32::from_gray(60) } else { colr };
+                        pa.text(Pos2::new(x, y + rh / 2.0), Align2::LEFT_CENTER, t, font.clone(), if muted { colr.gamma_multiply(0.35) } else { colr });
+                    }
+                }
+            }
+            // clicking puts the cursor there and gives the tracker the keyboard
+            if resp.clicked() {
+                if let Some(pos) = resp.interact_pointer_pos() {
+                    self.trk.focus = true;
+                    let r = first + ((pos.y - rect.top() - 3.0) / rh).floor().max(0.0) as usize;
+                    self.trk.row = r.min(pat_len - 1);
+                    let cx = pos.x - rect.left() - numw;
+                    if cx >= 0.0 {
+                        self.trk.ch = ((cx / chan_w) as usize).min(CHANS - 1);
+                        let within = (cx - self.trk.ch as f32 * chan_w) / chw;
+                        self.trk.col = if within < 3.5 { 0 } else if within < 5.5 { 1 } else if within < 6.8 { 2 } else { 3 };
+                    }
+                }
+            } else if ui.input(|i| i.pointer.any_click()) && !resp.hovered() {
+                self.trk.focus = false;
+            }
+            if playing || self.trk.focus {
+                ui.ctx().request_repaint();
+            }
+            ui.label(
+                RichText::new(if self.trk.focus {
+                    "Typing into the pattern: Z–M and Q–U play notes (2 3 5 6 7 the black keys), 1 = note off, Del clears, arrows move, Tab next channel, + − octave, Space loops the pattern, Enter plays the song, Esc lets go. A MIDI keyboard types notes in too."
+                } else {
+                    "Click the pattern to type into it. Effects: 0xy arpeggio · 1xx slide up · 2xx slide down · 4xy vibrato · Fxx speed. Volume 0–F."
+                })
+                .size(11.0 * k)
+                .color(text_dim()),
+            );
+        });
+    }
+}
