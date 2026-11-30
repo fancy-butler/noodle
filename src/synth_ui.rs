@@ -294,6 +294,7 @@ impl App {
                 }
             });
             ui.add_space(4.0);
+            ui.horizontal_top(|ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 18.0;
                 section(ui, "ALGORITHM", |ui| {
@@ -320,44 +321,75 @@ impl App {
                     });
                 });
             });
-            for row in [0..3usize, 3..6] {
-                ui.add_space(6.0);
+            // the patch stores the operators 6 down to 1 (the DX7's own order): show them 1..6,
+            // each in its own box, marked carrier (you hear it) or modulator (it shapes another)
+            ui.add_space(10.0);
+            ui.vertical(|ui| {
+            let alg = cur.patch.algorithm as usize;
+            let k = knob_k();
+            for row in [[5usize, 4, 3], [2, 1, 0]] {
+                ui.add_space(6.0 * k);
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 18.0;
+                    ui.spacing_mut().item_spacing.x = 8.0 * k;
                     for i in row {
-                        section(ui, &format!("OP {}", i + 1), |ui| {
-                            let o = &mut cur.patch.op[i];
-                            let mut lv = o.level as f32;
-                            if knob_lin(ui, "Level", &mut lv, 0.0, 99.0, 0.0, LIVE, |v| format!("{:.0}", v.round())) {
-                                o.level = lv.round() as u8;
-                                ch = true;
-                            }
-                            let mut c = o.coarse as f32;
-                            if knob_lin(ui, "Ratio", &mut c, 0.0, 31.0, 1.0, ARP, |v| if v < 0.5 { "×0.5".into() } else { format!("×{:.0}", v.round()) }) {
-                                o.coarse = c.round() as u8;
-                                ch = true;
-                            }
-                            let mut f = o.fine as f32;
-                            if knob_lin(ui, "Fine", &mut f, 0.0, 99.0, 0.0, ARP, |v| format!("+{:.0}%", v.round())) {
-                                o.fine = f.round() as u8;
-                                ch = true;
-                            }
-                            let mut d = o.envelope.rate[1] as f32;
-                            if knob_lin(ui, "Decay", &mut d, 0.0, 99.0, 50.0, YOURS, |v| format!("rate {:.0}", v.round())) {
-                                o.envelope.rate[1] = d.round() as u8;
-                                ch = true;
-                            }
-                        });
+                        let carrier = !fm_is_modulator(alg, i);
+                        let edge = if carrier { Color32::from_rgb(0x6c, 0xff, 0x8c) } else { Color32::from_gray(110) };
+                        egui::Frame::new()
+                            .fill(Color32::from_rgba_unmultiplied(0, 0, 0, if carrier { 70 } else { 45 }))
+                            .stroke(Stroke::new(1.0_f32, edge.gamma_multiply(0.6)))
+                            .corner_radius(5.0)
+                            .inner_margin(egui::Margin::same((6.0 * k) as i8))
+                            .show(ui, |ui| {
+                                ui.vertical(|ui| {
+                                    ui.horizontal(|ui| {
+                                        ui.label(RichText::new(format!("OP {}", 6 - i)).monospace().strong().size(12.0 * k.powf(0.8)).color(text_dim()));
+                                        ui.label(RichText::new(if carrier { "CARRIER" } else { "MOD" }).monospace().size(10.0 * k.powf(0.8)).color(edge))
+                                            .on_hover_text(if carrier { "You hear this operator: its level is how loud it is" } else { "This operator shapes another one: its level is how bright it makes it" });
+                                    });
+                                    ui.horizontal(|ui| {
+                                        ui.spacing_mut().item_spacing.x = 2.0;
+                                        let o = &mut cur.patch.op[i];
+                                        let mut lv = o.level as f32;
+                                        if knob_lin(ui, "Level", &mut lv, 0.0, 99.0, 0.0, LIVE, |v| format!("{:.0}", v.round())) {
+                                            o.level = lv.round() as u8;
+                                            ch = true;
+                                        }
+                                        let mut c = o.coarse as f32;
+                                        if knob_lin(ui, "Ratio", &mut c, 0.0, 31.0, 1.0, ARP, |v| if v < 0.5 { "×0.5".into() } else { format!("×{:.0}", v.round()) }) {
+                                            o.coarse = c.round() as u8;
+                                            ch = true;
+                                        }
+                                        let mut f = o.fine as f32;
+                                        if knob_lin(ui, "Fine", &mut f, 0.0, 99.0, 0.0, ARP, |v| format!("+{:.0}%", v.round())) {
+                                            o.fine = f.round() as u8;
+                                            ch = true;
+                                        }
+                                        let mut d = o.envelope.rate[1] as f32;
+                                        if knob_lin(ui, "Decay", &mut d, 0.0, 99.0, 50.0, YOURS, |v| format!("rate {:.0}", v.round())) {
+                                            o.envelope.rate[1] = d.round() as u8;
+                                            ch = true;
+                                        }
+                                    });
+                                });
+                            });
                     }
                 });
             }
-            ui.label(RichText::new("Carriers make the sound you hear; modulators (the others, by algorithm) make it brighter. Decay is each operator's second envelope rate.").size(11.0 * knob_k().powf(0.8)).color(Color32::from_gray(140)));
+            });
+            });
+            ui.label(RichText::new("Carriers (green) make the sound you hear; modulators shape them: more level, brighter tone. The algorithm decides which is which. Decay is each operator's second envelope rate.").size(11.0 * knob_k().powf(0.8)).color(Color32::from_gray(140)));
         });
         if ch {
             self.fm_edit = Some((self.s.main, cur.clone()));
             let _ = self.tx.send(Cmd::FmEdit(cur.patch, cur.gain));
         }
     }
+}
+
+/// Whether operator `op` (in the patch's order, OP6 first) only modulates another in an algorithm.
+fn fm_is_modulator(alg: usize, op: usize) -> bool {
+    static ALGS: std::sync::OnceLock<dx7::fm::algorithms::Algorithms> = std::sync::OnceLock::new();
+    ALGS.get_or_init(dx7::fm::algorithms::Algorithms::new).is_modulator(alg.min(31), op.min(5))
 }
 
 /// A synth lesson: what a control does, and a demonstration on the synth that's playing.
@@ -539,5 +571,18 @@ impl App {
                 let _ = tx.send(Cmd::SynthEdit(pt));
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn dx7_carriers_by_algorithm() {
+        // the patch is OP6 first: index 5 is OP1. Algorithm 1: OP1 and OP3 carry; 32: all six
+        let carriers = |a: usize| (0..6).filter(|&i| !super::fm_is_modulator(a, i)).map(|i| 6 - i).collect::<Vec<_>>();
+        let mut c = carriers(0);
+        c.sort();
+        assert_eq!(c, vec![1, 3]);
+        assert_eq!(carriers(31).len(), 6);
     }
 }
