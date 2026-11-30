@@ -184,6 +184,10 @@ fn tap(d: &DroneLoop, pos: &mut f64, step: f64) -> (f32, f32) {
 pub struct DronePlay {
     pub pos: f64,
     pub gain: f32,
+    /// seconds since the drones were struck in from silence (for the come-up in pitch)
+    pub since: f32,
+    /// strike in: drones start a little flat and rise to pitch as the bag's pressure comes up
+    pub strike: bool,
     /// low-shelf state (left, right)
     lp: (f32, f32),
 }
@@ -195,9 +199,13 @@ impl DronePlay {
         if !on && self.gain < 1e-4 {
             self.gain = 0.0;
             self.pos = 0.0;
+            self.since = 0.0;
             return;
         }
-        let step = 2f64.powf((cents - d.cents) / 1200.0) * d.rate as f64 / sr as f64;
+        // struck in: ~45 cents flat, coming up to pitch over half a second as the bag fills
+        let come_up = if self.strike { -45.0 * (-(self.since as f64) / 0.18).exp() } else { 0.0 };
+        self.since += out_l.len() as f32 / sr;
+        let step = 2f64.powf((cents + come_up - d.cents) / 1200.0) * d.rate as f64 / sr as f64;
         let attack = 1.0 - (-1.0 / (0.15 * sr)).exp();
         let release = 1.0 - (-1.0 / (0.35 * sr)).exp();
         let target = if on { 1.0 } else { 0.0 };

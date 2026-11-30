@@ -209,6 +209,9 @@ pub struct Settings {
     pub drone_level: f32,
     /// recorded drones: how far the baritone and bass are lifted under the tenor (0–1)
     pub drone_bass: f32,
+    /// recorded drones start a little flat and come up to pitch, as when they're struck in
+    #[serde(default = "yes")]
+    pub drone_strike: bool,
     /// Arrange: each part's level by its role ("Low D whistle" → 0.8), and the level before a mute
     #[serde(default)]
     pub part_vol: std::collections::HashMap<String, f32>,
@@ -376,6 +379,7 @@ impl Default for Settings {
             pipe_sounds_v: 1,
             drone_level: 0.6,
             drone_bass: 0.5,
+            drone_strike: true,
             part_vol: Default::default(),
             part_vol_last: Default::default(),
             shruti_pat: 0,
@@ -534,4 +538,8 @@ impl Settings {
 
 fn default_bite_depth() -> f32 {
     0.6
+}
+
+fn yes() -> bool {
+    true
 }

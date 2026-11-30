@@ -225,6 +225,7 @@ pub struct Params {
     pub drone_level: AF32,
     /// recorded drones' low end, 0–1: brings the baritone and bass up under the tenor
     pub drone_bass: AF32,
+    pub drone_strike: AtomicBool,
     /// recorded drone set: absolute cents of its top drone, i32::MIN = use the synthesised drones
     pub drone_rec_cents: AtomicI32,
     pub drone_tone: AtomicU8, // 0 bright pipe, 1 medium pipe, 2 sweet pipe, 3 reed (shruti/harmonium)
@@ -254,6 +255,8 @@ pub struct Params {
     pub regs_on: AtomicBool,
     /// keys below the chanter's low note strike regulator rows (off: they're just out of range)
     pub regs_keys: AtomicBool,
+    /// on the Uilleann page with the regulators on: drum pads (MiniLab's 36–40) strike regulator rows
+    pub regs_pads: AtomicBool,
     pub reg_level: AF32,
     pub reg_keys: [AtomicU8; 3],
     pub reg_sounding: [AtomicU8; 3],
@@ -350,12 +353,14 @@ impl Params {
             chanter_level: AF32::new(0.7),
             regs_on: AtomicBool::new(false),
             regs_keys: AtomicBool::new(false),
+            regs_pads: AtomicBool::new(false),
             reg_level: AF32::new(0.6),
             reg_keys: Default::default(),
             reg_sounding: [AtomicU8::new(255), AtomicU8::new(255), AtomicU8::new(255)],
             harm_octaves: AtomicU8::new(0b010),
             drone_level: AF32::new(0.6),
             drone_bass: AF32::new(0.5),
+            drone_strike: AtomicBool::new(true),
             drone_rec_cents: AtomicI32::new(i32::MIN),
             drone_tone: AtomicU8::new(0),
             pipe_mode: AtomicBool::new(false),
@@ -1233,6 +1238,19 @@ impl Engine {
     fn handle_midi(&mut self, m: [u8; 3]) {
         let st = m[0] & 0xF0;
         let ch = m[0] & 0x0F;
+        if ch == 9 && (st == 0x90 || st == 0x80) && self.p.regs_pads.load(Relaxed) && self.p.regs_on.load(Relaxed) && (36..=40).contains(&m[1]) {
+            // the first five pads strike the regulator rows, as the wrist would: C, B (G chord),
+            // A (D chord), G/D, F♯
+            let row = (m[1] - 36) as usize;
+            let on = st == 0x90 && m[2] > 0;
+            let _ = self.tx.try_send(UiEvt::Pad { note: m[1], vel: if on { m[2] } else { 0 } });
+            if on {
+                self.reg_rows_midi[row] = self.reg_rows_midi[row].saturating_add(1);
+            } else {
+                self.reg_rows_midi[row] = self.reg_rows_midi[row].saturating_sub(1);
+            }
+            return;
+        }
         if ch == 9 && (st == 0x90 || st == 0x80) {
             // drum pads on channel 10 play the drum kit
             let on = st == 0x90 && m[2] > 0;
@@ -1747,6 +1765,7 @@ impl Engine {
             // recorded drones are as loud as they were blown; the slider trims them like the modelled ones
             // balanced against the recorded chanter: at the default slider (0.6) about 8 dB under it
             let lv = self.p.drone_level.get().clamp(0.0, 1.0) * 0.24 * self.bag_level();
+            self.dplay.strike = self.p.drone_strike.load(Relaxed);
             self.dplay.render(&d, on_rec, if rc == i32::MIN { d.cents } else { rc as f64 }, lv, self.p.drone_bass.get(), self.sr, out_l, out_r);
         }
         for v in 0..13 {

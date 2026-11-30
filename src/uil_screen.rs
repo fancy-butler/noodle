@@ -200,6 +200,7 @@ impl App {
         if self.drones_rec_wanted(3) {
             ui.add(egui::Slider::new(&mut self.s.drone_bass, 0.0..=1.0).show_value(false).text("Baritone & bass"))
                 .on_hover_text("The recording was made with the tenor nearest the mic: this lifts the lower two under it");
+            ui.checkbox(&mut self.s.drone_strike, "Strike in").on_hover_text("Drones start a touch flat and come up to pitch over half a second, as the bag fills — the way they do when a piper strikes them in");
         }
         ui.horizontal(|ui| {
             if self.s.pipe_drones.len() < 3 {
@@ -235,6 +236,7 @@ impl App {
         ui.add(egui::Slider::new(&mut self.s.reg_level, 0.0..=1.0).show_value(false).text("Level"));
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut self.s.regs_low_keys, "Low keys play them").on_hover_text("The keys below the chanter strike regulator chords, as a piper's wrist does");
+            ui.label(RichText::new("Drum pads 1–5 (MiniLab: notes 36–40) strike the rows too: C, G chord, D chord, G/D, F♯.").size(11.0).color(text_dim()));
             if ui.add(egui::Button::new(RichText::new("🎛 Regulators").strong()).selected(self.regs_open)).on_hover_text("The regulators window: every key and chord, struck with the wrist").clicked() {
                 self.regs_open = !self.regs_open;
             }

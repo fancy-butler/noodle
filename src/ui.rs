@@ -2943,6 +2943,7 @@ impl App {
         p.drone_tone.store(tone, Relaxed);
         p.drone_level.set(self.s.drone_level);
         p.drone_bass.set(self.s.drone_bass);
+        p.drone_strike.store(self.s.drone_strike, Relaxed);
         p.drone_on.store(self.drone_running && mode != 0, Relaxed);
         // in accordion mode the drones sound on their own: no chanter, no harmonium chords
         p.pipe_mode.store(mode == 1 && !self.acc_mode, Relaxed);
@@ -2953,6 +2954,7 @@ impl App {
         p.regs_on.store(self.s.regs_on && self.s.drone_mode == 1 && self.s.pipe_idx == 3, Relaxed);
         // the low keys only turn into regulators when you ask, and only with the window open
         p.regs_keys.store(self.s.regs_low_keys && self.regs_open, Relaxed);
+        p.regs_pads.store(self.uil_mode, Relaxed);
         // the tune's melody on your sound
         let mine = match (&self.song, self.s.tune_mine) {
             (Some(song), true) if !song.own_sound => {
