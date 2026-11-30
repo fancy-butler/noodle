@@ -388,6 +388,8 @@ impl Params {
 pub struct SynthPair {
     pub main: Synthesizer,
     pub song: Synthesizer,
+    /// the drum machine's SoundFont kit: on its own bus, past the effects
+    pub drums: Synthesizer,
 }
 
 pub enum Cmd {
@@ -608,6 +610,9 @@ pub struct Engine {
     synths: Option<Box<SynthPair>>,
     sr: f32,
     bl: Vec<f32>,
+    /// the dry bus: drums and the metronome, mixed in after the effects
+    xl: Vec<f32>,
+    xr: Vec<f32>,
     br: Vec<f32>,
     sl: Vec<f32>,
     srr: Vec<f32>,
@@ -770,6 +775,8 @@ impl Engine {
             synths: None,
             sr,
             bl: vec![0.0; mb],
+            xl: vec![0.0; mb],
+            xr: vec![0.0; mb],
             br: vec![0.0; mb],
             sl: vec![0.0; mb],
             srr: vec![0.0; mb],
@@ -918,7 +925,11 @@ impl Engine {
             return;
         }
         if let Some(s) = self.synths.as_mut() {
-            s.main.process_midi_message(ch, st, d1, d2);
+            if ch == DRUM_CH {
+                s.drums.process_midi_message(ch, st, d1, d2);
+            } else {
+                s.main.process_midi_message(ch, st, d1, d2);
+            }
         }
     }
     fn set_program(&mut self, ch: i32, bank: i32, prog: i32) {
@@ -958,13 +969,15 @@ impl Engine {
         let ch = self.p.chorus.get();
         if (rv - self.applied[0]).abs() > 0.004 {
             self.applied[0] = rv;
-            for c in 0..16 {
+            // not the drums: the effects are the instrument's
+            for c in (0..16).filter(|&c| c != DRUM_CH) {
                 self.msg(c, 0xB0, 91, (rv * 127.0) as i32);
             }
         }
         if (ch - self.applied[1]).abs() > 0.004 {
             self.applied[1] = ch;
-            for c in 0..16 {
+            // not the drums: the effects are the instrument's
+            for c in (0..16).filter(|&c| c != DRUM_CH) {
                 self.msg(c, 0xB0, 93, (ch * 127.0) as i32);
             }
         }
@@ -1960,6 +1973,7 @@ impl Engine {
         if let Some(s) = self.synths.as_mut() {
             s.main.note_off_all(true);
             s.song.note_off_all(true);
+            s.drums.note_off_all(true);
             for c in 0..16 {
                 s.main.process_midi_message(c, 0xB0, 64, 0);
             }
@@ -2837,6 +2851,8 @@ impl Engine {
             }
             let synths = self.synths.as_mut().unwrap();
             synths.main.render(&mut self.bl[..len], &mut self.br[..len]);
+            // drums on the dry bus: the instrument's effects (filter, drive, delay, reverb) aren't theirs
+            synths.drums.render(&mut self.xl[..len], &mut self.xr[..len]);
             let have_song = self.song.is_some();
             if have_song {
                 synths.song.render(&mut self.sl[..len], &mut self.srr[..len]);
@@ -2853,9 +2869,10 @@ impl Engine {
                     tr[..len].fill(0.0);
                     n.render(&mut tl[..len], &mut tr[..len]);
                     let g = n.loudness_trim() * if ch == ACC_CH as usize { acc_vol } else { 1.0 };
+                    let (ol, or) = if ch == DRUM_CH as usize { (&mut self.xl, &mut self.xr) } else { (&mut nl, &mut nr) };
                     for i in 0..len {
-                        nl[i] += tl[i] * g;
-                        nr[i] += tr[i] * g;
+                        ol[i] += tl[i] * g;
+                        or[i] += tr[i] * g;
                     }
                 }
                 let song_vol = self.p.song_vol.get();
@@ -2885,8 +2902,8 @@ impl Engine {
                 for i in 0..len {
                     let (ph, f, g) = self.click;
                     let s = (ph * std::f32::consts::TAU).sin() * g;
-                    self.bl[i] += s;
-                    self.br[i] += s;
+                    self.xl[i] += s;
+                    self.xr[i] += s;
                     self.click = ((ph + f / sr).fract(), f, g * dec);
                 }
             }
@@ -2975,8 +2992,8 @@ impl Engine {
                     *h = [v, h[0], y, h[2]];
                     y
                 };
-                let pre_l = hpf(0, (x[0] + rl * dmix) * master * 1.6);
-                let pre_r = hpf(1, (x[1] + rr * dmix) * master * 1.6);
+                let pre_l = hpf(0, (x[0] + rl * dmix + self.xl[i]) * master * 1.6);
+                let pre_r = hpf(1, (x[1] + rr * dmix + self.xr[i]) * master * 1.6);
                 let a = pre_l.abs().max(pre_r.abs());
                 blk_peak = blk_peak.max(a);
                 // look-ahead limiter: store this sample and the gain it will need, output the one

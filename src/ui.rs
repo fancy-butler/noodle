@@ -2501,13 +2501,7 @@ impl App {
                 self.p.bpm.set(bpm);
             }
             if ui.button("Tap").on_hover_text("Tap 3+ times").clicked() {
-                let t = now_s(&self.t0);
-                self.taps.retain(|x| t - x < 2.5);
-                self.taps.push(t);
-                if self.taps.len() >= 3 {
-                    let d = (self.taps[self.taps.len() - 1] - self.taps[0]) / (self.taps.len() - 1) as f64;
-                    self.p.bpm.set((60.0 / d).clamp(40.0, 260.0) as f32);
-                }
+                self.tap_tempo();
             }
             // metronome: light blinks on the beat (brighter on the bar)
             let on = self.p.metro_on.load(Relaxed);
@@ -3776,6 +3770,67 @@ impl App {
         });
     }
 
+    /// Tap tempo: three or more taps within a couple of seconds set the BPM.
+    fn tap_tempo(&mut self) {
+        let t = now_s(&self.t0);
+        self.taps.retain(|x| t - x < 2.5);
+        self.taps.push(t);
+        if self.taps.len() >= 3 {
+            let d = (self.taps[self.taps.len() - 1] - self.taps[0]) / (self.taps.len() - 1) as f64;
+            self.p.bpm.set((60.0 / d).clamp(40.0, 260.0) as f32);
+        }
+    }
+
+    /// The drum machine's tempo display: drag it up/down or scroll to change, double-click
+    /// for 120, ◀ ▶ nudge by one, TAP to tap it in. The same tempo as the header's.
+    fn bpm_lcd(&mut self, ui: &mut egui::Ui) {
+        let k = knob_k().powf(0.8);
+        let p = self.p.clone();
+        let mut bpm = p.bpm.get();
+        if ui.small_button("◀").on_hover_text("Slower").clicked() {
+            bpm = (bpm.round() - 1.0).max(40.0);
+        }
+        let (r, resp) = ui.allocate_exact_size(Vec2::new(92.0, 24.0) * k, Sense::click_and_drag());
+        let pa = ui.painter();
+        pa.rect_filled(r, 3.0, Color32::from_rgb(0x08, 0x16, 0x0c));
+        pa.rect_stroke(r, 3.0, Stroke::new(1.0_f32, Color32::from_gray(10)), StrokeKind::Inside);
+        // the beat blinks a dot in the corner while the drums play
+        let beat = p.beat.get();
+        let lit = p.drums_on.load(Relaxed) && beat.fract() < 0.18;
+        pa.circle_filled(r.right_top() + Vec2::new(-6.0, 6.0) * k, 2.2 * k, if lit { Color32::from_rgb(0xff, 0x3a, 0x2a) } else { Color32::from_rgb(0x30, 0x12, 0x10) });
+        pa.text(r.left_center() + Vec2::new(7.0 * k, 0.0), Align2::LEFT_CENTER, format!("{:>3.0}", bpm), FontId::monospace(15.0 * k), Color32::from_rgb(0x6c, 0xff, 0x8c));
+        pa.text(r.right_center() + Vec2::new(-12.0 * k, 2.0 * k), Align2::RIGHT_CENTER, "BPM", FontId::monospace(9.0 * k), Color32::from_rgb(0x3c, 0xa0, 0x55));
+        if resp.dragged() {
+            bpm -= resp.drag_delta().y * 0.3;
+        }
+        if resp.hovered() {
+            let sc = ui.input(|i| i.raw_scroll_delta.y);
+            if sc != 0.0 {
+                bpm += sc.signum();
+            }
+        }
+        if resp.double_clicked() {
+            bpm = 120.0;
+        }
+        let resp = resp.on_hover_text("Tempo: drag up/down or scroll · double-click for 120");
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+        }
+        if ui.small_button("▶").on_hover_text("Faster").clicked() {
+            bpm = (bpm.round() + 1.0).min(260.0);
+        }
+        if ui.button("TAP").on_hover_text("Tap 3+ times on the beat").clicked() {
+            self.tap_tempo();
+            bpm = p.bpm.get();
+        }
+        if (bpm - p.bpm.get()).abs() > 0.001 {
+            p.bpm.set(bpm.clamp(40.0, 260.0));
+        }
+        if p.drums_on.load(Relaxed) {
+            ui.ctx().request_repaint();
+        }
+    }
+
     fn set_drum_kit_chip(&mut self, k: Option<usize>) {
         self.s.drum_chip = k;
         let inst = k.map(|k| Arc::new(if k >= 100 { crate::native::InstDef::TrDrums(k - 100) } else { crate::native::InstDef::ChipDrums(k) }));
@@ -3804,6 +3859,7 @@ impl App {
                         p.drums_on.store(true, Relaxed);
                     }
                 }
+                self.bpm_lcd(ui);
                 let mut pick = None;
                 egui::ComboBox::from_id_salt("pattern").selected_text(format!("{} · {}", (b'A' + sel as u8) as char, self.s.drum_slot_names.get(sel).cloned().unwrap_or_default())).width(150.0).show_ui(ui, |ui| {
                     ui.label(RichText::new(format!("Load a style into slot {}", (b'A' + sel as u8) as char)).size(11.0).color(text_dim()));

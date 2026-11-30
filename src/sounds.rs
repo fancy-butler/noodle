@@ -259,5 +259,9 @@ pub fn load_soundfont(path: &Path, sample_rate: u32) -> Result<Loaded, String> {
     settings.maximum_polyphony = 160;
     let main = Synthesizer::new(&sf, &settings).map_err(|e| format!("{e:?}"))?;
     let song = Synthesizer::new(&sf, &settings).map_err(|e| format!("{e:?}"))?;
-    Ok(Loaded { path: path.to_path_buf(), presets, synths: Box::new(SynthPair { main, song }) })
+    // the drum kit gets its own synth so it can skip the effects the instrument goes through
+    let mut ds = SynthesizerSettings::new(sample_rate as i32);
+    ds.maximum_polyphony = 48;
+    let drums = Synthesizer::new(&sf, &ds).map_err(|e| format!("{e:?}"))?;
+    Ok(Loaded { path: path.to_path_buf(), presets, synths: Box::new(SynthPair { main, song, drums }) })
 }
