@@ -31,6 +31,7 @@ pub(super) struct TrkUi {
     oct: u8,
     step: u8,
     sent: bool,
+    hist: crate::history::History<crate::tracker::Song>,
 }
 
 fn note_txt(c: &Cell) -> String {
@@ -72,11 +73,31 @@ impl App {
 
     /// The computer keyboard while the tracker has focus: it types into the pattern instead of
     /// playing the keyboard.
+    /// Undo (or redo) the last change to the song.
+    pub(super) fn trk_undo(&mut self, redo: bool) {
+        let cur = self.s.tracker.clone();
+        let v = if redo { self.trk.hist.redo(&cur) } else { self.trk.hist.undo(&cur) };
+        if let Some(v) = v {
+            self.s.tracker = v;
+            self.trk.pat = self.trk.pat.min(self.s.tracker.patterns.len() - 1);
+            self.trk.ord = self.trk.ord.min(self.s.tracker.order.len() - 1);
+            self.trk_send();
+        }
+    }
+
     pub(super) fn tracker_keys(&mut self, ctx: &egui::Context) {
         let events = ctx.input(|i| i.events.clone());
         let mut changed = false;
         for ev in events {
             let egui::Event::Key { key, pressed: true, modifiers, .. } = ev else { continue };
+            if modifiers.command && key == Key::Z {
+                self.trk_undo(modifiers.shift);
+                continue;
+            }
+            if modifiers.command && key == Key::Y {
+                self.trk_undo(true);
+                continue;
+            }
             if modifiers.ctrl || modifiers.command || modifiers.alt {
                 continue;
             }
@@ -181,6 +202,8 @@ impl App {
             self.trk.step = 1;
             self.trk_send();
         }
+        // every change to the song, however it was made, is a step to undo
+        self.trk.hist.track(&self.s.tracker);
         let p = self.p.clone();
         let k = knob_k().powf(0.8);
         card(ui, "TRACKER", 640.0, |ui| {
@@ -218,6 +241,12 @@ impl App {
                 let mut st = self.trk.step as i32;
                 if ui.add(egui::DragValue::new(&mut st).range(0..=16)).on_hover_text("How far the cursor moves after you type").changed() {
                     self.trk.step = st as u8;
+                }
+                if ui.add_enabled(self.trk.hist.can_undo(), egui::Button::new("↶ Undo")).on_hover_text("Ctrl+Z").clicked() {
+                    self.trk_undo(false);
+                }
+                if ui.add_enabled(self.trk.hist.can_redo(), egui::Button::new("↷ Redo")).on_hover_text("Ctrl+Shift+Z or Ctrl+Y").clicked() {
+                    self.trk_undo(true);
                 }
                 let mut v = p.trk_vol.get();
                 ui.label(RichText::new("Level").size(11.5).color(text_dim()));

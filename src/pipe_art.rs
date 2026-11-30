@@ -722,7 +722,7 @@ pub fn draw_ocarina(p: &Painter, area: Rect, states: Option<&[u8]>, a: f32, glaz
     let k = bw / 785.0;
     // underside view first, tucked under the tail
     let ub = Rect::from_min_size(Pos2::new(bx.left() + bw * 0.52, bx.top() + bh * 0.78), Vec2::new(bw * 0.44, bh * 0.44));
-    oc_body(p, ub, glaze.gamma_multiply(0.75), Stroke::new(1.5, dark), None);
+    oc_body(p, ub, glaze.gamma_multiply(0.75), Stroke::new(1.5_f32, dark), None);
     for (j, (x, y, r)) in OC_THUMBS_PX.iter().enumerate() {
         hole(oc_pt(ub, *x, *y), r * ub.width() / 785.0, st(if j == 0 { 0 } else { 5 }));
     }
@@ -733,7 +733,7 @@ pub fn draw_ocarina(p: &Painter, area: Rect, states: Option<&[u8]>, a: f32, glaz
         p.text(oc_pt(ub, 470.0, 290.0) - Vec2::new(0.0, 26.0 * ub.width() / 785.0 + fs * 0.2), Align2::CENTER_BOTTOM, "R", FontId::proportional(fs), paper.gamma_multiply(0.8));
     }
     // top view
-    oc_body(p, bx, glaze, Stroke::new(2.0, dark), Some(dark));
+    oc_body(p, bx, glaze, Stroke::new(2.0_f32, dark), Some(dark));
     // windway at the mouthpiece tip
     p.line_segment([oc_pt(bx, 105.0, 505.0), oc_pt(bx, 140.0, 508.0)], Stroke::new((k * 6.0).max(1.5), dark));
     // glossy highlight along the top
@@ -811,7 +811,7 @@ pub fn draw_fingering(p: &Painter, r: Rect, chart: &crate::fingering::Chart, sta
                     // valve cap seen from above, finger button inside
                     p.circle_filled(c, rad, if on { ink_c } else { paper });
                     p.circle_stroke(c, rad, Stroke::new((2.0 * u).min(3.5), ink_c));
-                    p.circle_stroke(c, rad * 0.6, Stroke::new(1.0, if on { paper } else { ink_c.gamma_multiply(0.5) }));
+                    p.circle_stroke(c, rad * 0.6, Stroke::new(1.0_f32, if on { paper } else { ink_c.gamma_multiply(0.5) }));
                     p.text(c + Vec2::new(0.0, rad + 4.0 * u), Align2::CENTER_TOP, s.label, FontId::proportional((11.0 * u).min(22.0)), ink.gamma_multiply(a));
                     continue;
                 }

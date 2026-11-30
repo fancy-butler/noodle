@@ -138,10 +138,6 @@ pub fn find_notes(mono: &[f32], rate: u32, lo: f32, hi: f32) -> Vec<Found> {
     best
 }
 
-/// Build the instrument into `<dir>/<name>/<name>.sfz`. Returns the .sfz and a line per note.
-pub fn build(src: &Path, name: &str, dir: &Path, lo: f32, hi: f32) -> Result<(PathBuf, Vec<String>), String> {
-    build_many(&[src], name, dir, lo, hi)
-}
 
 /// Several recordings of the same instrument (sessions can be tuned a little differently: each
 /// one's own offset is removed); for every note the longest clean take from any of them is kept.
@@ -334,3 +330,8 @@ mod tests {
     }
 }
 
+#[cfg(test)]
+/// Build the instrument into `<dir>/<name>/<name>.sfz`. Returns the .sfz and a line per note.
+pub fn build(src: &Path, name: &str, dir: &Path, lo: f32, hi: f32) -> Result<(PathBuf, Vec<String>), String> {
+    build_many(&[src], name, dir, lo, hi)
+}

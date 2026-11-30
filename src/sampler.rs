@@ -195,7 +195,6 @@ pub struct Instrument {
     pub norm: f32,
     /// starting controller values from <control> set_ccN
     pub init_cc: Vec<(u8, u8)>,
-    pub source: PathBuf,
 }
 
 /// Opcode values collected from <global>/<master>/<group>/<region>.
@@ -525,7 +524,7 @@ pub fn load_sfz(path: &Path) -> Result<Instrument, String> {
     if regions.is_empty() {
         return Err(ld.err.unwrap_or_else(|| "no playable regions in that SFZ".into()));
     }
-    Ok(Instrument { name: nice_name(path), regions, mono: false, mono_from: 0, norm: 1.0, init_cc, source: path.to_path_buf() })
+    Ok(Instrument { name: nice_name(path), regions, mono: false, mono_from: 0, norm: 1.0, init_cc })
 }
 
 // ---------------------------------------------------------------- Decent Sampler
@@ -653,7 +652,7 @@ pub fn load_dspreset(path: &Path) -> Result<Instrument, String> {
     if regions.is_empty() {
         return Err(ld.err.unwrap_or_else(|| "no samples in that Decent Sampler preset".into()));
     }
-    Ok(Instrument { name: nice_name(path), regions, mono: false, mono_from: 0, norm: 1.0, init_cc: Vec::new(), source: path.to_path_buf() })
+    Ok(Instrument { name: nice_name(path), regions, mono: false, mono_from: 0, norm: 1.0, init_cc: Vec::new() })
 }
 
 fn nice_name(p: &Path) -> String {
@@ -936,9 +935,6 @@ fn smart_loop(r: &mut Region) -> bool {
     true
 }
 
-pub fn even_levels_pub(inst: &mut Instrument) {
-    even_levels(inst)
-}
 
 /// Even out note-to-note level within each velocity layer (recordings vary a lot).
 fn even_levels(inst: &mut Instrument) {

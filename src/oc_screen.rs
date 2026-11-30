@@ -113,7 +113,7 @@ impl App {
             ui.label(RichText::new("Glaze").size(12.0).color(text_dim()));
             for (i, (n, c)) in GLAZES.iter().enumerate() {
                 let on = self.s.oc_glaze as usize == i;
-                let b = egui::Button::new(RichText::new(*n).color(Color32::WHITE)).fill(Color32::from_rgb(c[0], c[1], c[2])).stroke(Stroke::new(if on { 2.5 } else { 0.0 }, YOURS));
+                let b = egui::Button::new(RichText::new(*n).color(Color32::WHITE)).fill(Color32::from_rgb(c[0], c[1], c[2])).stroke(Stroke::new(if on { 2.5_f32 } else { 0.0_f32 }, YOURS));
                 if ui.add(b).clicked() {
                     self.s.oc_glaze = i as u8;
                 }
@@ -139,7 +139,7 @@ impl App {
         p.rect_filled(big, 16.0, card_bg());
         p.rect_filled(small, 14.0, card_bg().gamma_multiply(0.7));
         let speller = self.speller();
-        let mut note_for = |key: Option<u8>| -> (String, Option<Vec<u8>>, bool) {
+        let note_for = |key: Option<u8>| -> (String, Option<Vec<u8>>, bool) {
             match key {
                 None => (String::new(), None, false),
                 Some(k) => {

@@ -22,7 +22,6 @@ pub struct Audio {
     pub _stream: cpal::Stream,
     pub sample_rate: u32,
     pub device: String,
-    pub buffer: String,
 }
 
 pub fn default_rate() -> u32 {
@@ -150,7 +149,7 @@ pub fn start(engine: SharedEngine, p: Arc<Params>, frames: u32) -> Result<Audio,
             let expected_min = ((rate as f64 * 0.6) / 4096.0).floor().max(2.0) as u64;
             if b.saturating_sub(a) >= expected_min {
                 eprintln!("noodle: audio running on {name} ({label}, {} callbacks in 0.6 s)", b - a);
-                return Ok(Audio { _stream: stream, sample_rate: rate, device: name, buffer: label.into() });
+                return Ok(Audio { _stream: stream, sample_rate: rate, device: name });
             }
             eprintln!("noodle:   {label}: stream started but stalled ({} callbacks in 0.6 s)", b - a);
             last_err = format!("{name} stalled");

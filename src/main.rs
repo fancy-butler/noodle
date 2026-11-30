@@ -43,6 +43,7 @@ mod sounds;
 mod theory;
 mod tr;
 mod tracker;
+mod history;
 mod ui;
 mod update;
 

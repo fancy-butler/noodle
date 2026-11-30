@@ -446,7 +446,10 @@ pub enum UiEvt {
     Note { key: u8, vel: u8, src: u8, pos: f64 },
     AllOff { src: u8 },
     Program { bank: i32, prog: i32 },
+    /// handed back so the UI thread frees it, never the audio thread
+    #[allow(dead_code)]
     Trash(Box<SynthPair>),
+    #[allow(dead_code)]
     TrashSong(Arc<Song>),
     /// every incoming CC (for the controller view)
     Cc { cc: u8, val: u8 },
@@ -496,7 +499,6 @@ struct ChanterVoice {
     xf: f32,
     jit: f32,
     jit2: f32,
-    shimmer: f32,
     level_note: f32,
     harm: Vec<f32>,
     /// samples of silence left (closed fingering between notes)
@@ -521,7 +523,6 @@ impl Default for ChanterVoice {
             xf: 0.0,
             jit: 0.0,
             jit2: 0.0,
-            shimmer: 1.0,
             level_note: 1.0,
             harm: Vec::with_capacity(200),
             gap: 0,
@@ -2046,7 +2047,7 @@ impl Engine {
         let mut n = 0;
         let mask = self.p.scale_mask.load(Relaxed);
         let how = self.p.arp_notes.load(Relaxed);
-        let mut push = |k: i32, v: u8, out: &mut [(u8, u8); 64], n: &mut usize| {
+        let push = |k: i32, v: u8, out: &mut [(u8, u8); 64], n: &mut usize| {
             if !(0..128).contains(&k) || *n >= out.len() || out[..*n].iter().any(|x| x.0 == k as u8) {
                 return;
             }

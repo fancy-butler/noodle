@@ -14,8 +14,6 @@ pub struct AccState {
     down: HashMap<Key, Held>,
     mouse: Option<Held>,
     pub push: bool,
-    /// bellows opening for the picture, 0 closed … 1 open
-    ext: f32,
     /// Stradella window centre (pitch class)
     pub center: u8,
     /// the recorded reeds, loaded once
@@ -34,7 +32,7 @@ enum Held {
 
 impl AccState {
     pub fn new() -> Self {
-        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: None, push: false, ext: 0.5, center: 0, reeds: None, reeds_tried: false, reeds_src: 0 }
+        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: None, push: false, center: 0, reeds: None, reeds_tried: false, reeds_src: 0 }
     }
 }
 
@@ -50,15 +48,6 @@ fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
 const PUSH_COL: Color32 = Color32::from_rgb(0xff, 0x9f, 0x1c);
 const PULL_COL: Color32 = Color32::from_rgb(0x2e, 0xc4, 0xb6);
 
-/// readable text on a case colour
-fn ink_on(c: [u8; 3], alpha: u8) -> Color32 {
-    let l = 0.3 * c[0] as f32 + 0.59 * c[1] as f32 + 0.11 * c[2] as f32;
-    if l > 140.0 {
-        Color32::from_black_alpha(alpha)
-    } else {
-        Color32::from_white_alpha(alpha)
-    }
-}
 
 /// Note names on the buttons. 0 = how players write them (C♯ E♭ F♯ A♭ B♭), 1 = the row's
 /// key (a B row gets D♯ G♯ A♯), 2 = all sharps, 3 = all flats.
@@ -76,13 +65,6 @@ fn is_black(n: u8) -> bool {
     matches!(n % 12, 1 | 3 | 6 | 8 | 10)
 }
 
-/// x offset (in key widths) of each computer-key row, like a real keyboard
-fn row_x0(kind: Kind, r: usize) -> f32 {
-    match kind {
-        Kind::Diatonic => [0.75, 1.5, 1.0][r.min(2)],
-        Kind::Chromatic => [1.25, 0.75, 0.5, 0.0, -0.5][r.min(4)],
-    }
-}
 
 impl App {
     fn acc_inst(&self) -> &Instrument {
@@ -780,7 +762,7 @@ impl App {
                             };
                             p.circle_filled(c + off, rad * (0.45 - k as f32 * 0.06), tint);
                         }
-                        p.circle_stroke(c, rad, Stroke::new(1.2, Color32::from_black_alpha(90)));
+                        p.circle_stroke(c, rad, Stroke::new(1.2_f32, Color32::from_black_alpha(90)));
                         p.circle_filled(c - Vec2::new(rad * 0.3, rad * 0.35), rad * 0.2, Color32::from_white_alpha(if style == 1 { 70 } else { 45 }));
                     }
                     3 | 4 => {
@@ -796,11 +778,11 @@ impl App {
                             p.circle_filled(c, inner, fill);
                             p.circle_filled(c - Vec2::new(inner * 0.3, inner * 0.35), inner * 0.22, Color32::from_white_alpha(60));
                         }
-                        p.circle_stroke(c, rad, Stroke::new(1.0, Color32::from_black_alpha(120)));
+                        p.circle_stroke(c, rad, Stroke::new(1.0_f32, Color32::from_black_alpha(120)));
                     }
                     _ => {
                         p.circle_filled(c, rad, fill);
-                        p.circle_stroke(c, rad, Stroke::new(1.2, Color32::from_black_alpha(90)));
+                        p.circle_stroke(c, rad, Stroke::new(1.2_f32, Color32::from_black_alpha(90)));
                         p.circle_filled(c - Vec2::new(rad * 0.3, rad * 0.35), rad * 0.22, Color32::from_white_alpha(28));
                     }
                 }
@@ -808,7 +790,7 @@ impl App {
                 p.rect_filled(r, u * 0.12, fill);
             }
         };
-        let cap = |r: Rect, fill: Color32| cap_s(r, fill, 0);
+        let _cap = |r: Rect, fill: Color32| cap_s(r, fill, 0);
         let ring = |r: Rect, grow: f32, w: f32, col: Color32| {
             if round {
                 p.circle_stroke(r.center(), r.width().min(r.height()) * 0.47 + grow, Stroke::new(w, col));
@@ -830,10 +812,10 @@ impl App {
             let (top_y, left_x) = if nrows >= 3 { (0.86, 0.9) } else { (1.86, 1.4) };
             let treble = Rect::from_min_max(Pos2::new(ox + left_x * u, oy + (top_y - shift) * u), Pos2::new(ox + 13.6 * u, oy + (3.96 - shift) * u));
             p.rect_filled(treble, u * 0.25, rgb(look.body));
-            p.rect_stroke(treble, u * 0.25, Stroke::new(3.0, rgb(look.accent)), egui::StrokeKind::Inside);
+            p.rect_stroke(treble, u * 0.25, Stroke::new(3.0_f32, rgb(look.accent)), egui::StrokeKind::Inside);
             let bass = Rect::from_min_max(Pos2::new(ox + 2.08 * u, oy + (3.92 - shift) * u), Pos2::new(ox + 12.28 * u, oy + (4.96 - shift) * u));
             p.rect_filled(bass, u * 0.25, rgb(look.body2).linear_multiply(0.85));
-            p.rect_stroke(bass, u * 0.25, Stroke::new(3.0, rgb(look.accent)), egui::StrokeKind::Inside);
+            p.rect_stroke(bass, u * 0.25, Stroke::new(3.0_f32, rgb(look.accent)), egui::StrokeKind::Inside);
             if finish > 0 {
                 // wood: long wavy grain lines along each case
                 for (case, n) in [(treble, 22), (bass, 8)] {
@@ -849,7 +831,7 @@ impl App {
                             })
                             .collect();
                         let a = if k % 3 == 0 { 34 } else { 18 };
-                        p.add(egui::Shape::line(pts, Stroke::new(1.0, Color32::from_rgba_unmultiplied(60, 25, 8, a))));
+                        p.add(egui::Shape::line(pts, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(60, 25, 8, a))));
                     }
                 }
             }
@@ -873,7 +855,7 @@ impl App {
             let c = Pos2::new(r.center().x, r.top() + r.height() * 0.42);
             let ink2 = if on { Color32::BLACK } else { ink };
             let cr = r.height() * 0.26;
-            p.circle_stroke(c, cr, Stroke::new(1.2, ink2));
+            p.circle_stroke(c, cr, Stroke::new(1.2_f32, ink2));
             for rank in rr.ranks {
                 let d = match rank {
                     crate::reed::Rank::H => Vec2::new(0.0, -cr * 0.6),
@@ -949,7 +931,7 @@ impl App {
                     let (_, _, kp, _, ka) = spots(kr);
                     p.text(kp, ka, acc::key_label(k), FontId::monospace(u * if round { 0.13 } else { 0.16 }), ink3.linear_multiply(0.45));
                     if matches!(k, Key::F | Key::J) && !round {
-                        p.line_segment([kr.center_bottom() + Vec2::new(-u * 0.12, -u * 0.1), kr.center_bottom() + Vec2::new(u * 0.12, -u * 0.1)], Stroke::new(2.0, ink3.linear_multiply(0.6)));
+                        p.line_segment([kr.center_bottom() + Vec2::new(-u * 0.12, -u * 0.1), kr.center_bottom() + Vec2::new(u * 0.12, -u * 0.1)], Stroke::new(2.0_f32, ink3.linear_multiply(0.6)));
                     }
                     // hints: song / MIDI notes now (solid ring), next note (dashed)
                     let wants = |n: u8| -> Option<bool> {
@@ -974,14 +956,14 @@ impl App {
                                 let rr = kr.width().min(kr.height()) * 0.47 + u * 0.1;
                                 for t in 0..12 {
                                     let a0 = t as f32 / 12.0 * std::f32::consts::TAU;
-                                    p.line_segment([kr.center() + Vec2::angled(a0) * rr, kr.center() + Vec2::angled(a0 + 0.28) * rr], Stroke::new(2.5, col));
+                                    p.line_segment([kr.center() + Vec2::angled(a0) * rr, kr.center() + Vec2::angled(a0 + 0.28) * rr], Stroke::new(2.5_f32, col));
                                 }
                             }
                             for t in 0..(if round { 0 } else { 8 }) {
                                 let f0 = t as f32 / 8.0;
                                 let f1 = f0 + 0.06;
                                 for (a0, a1) in [(e.left_top(), e.right_top()), (e.left_bottom(), e.right_bottom())] {
-                                    p.line_segment([a0 + (a1 - a0) * f0, a0 + (a1 - a0) * f1], Stroke::new(2.5, col));
+                                    p.line_segment([a0 + (a1 - a0) * f0, a0 + (a1 - a0) * f1], Stroke::new(2.5_f32, col));
                                 }
                             }
                         }
@@ -1073,7 +1055,7 @@ impl App {
                 let crease = if finish == 1 { Color32::from_rgb(0xe8, 0xdc, 0xc4) } else { Color32::WHITE };
                 for k in 1..folds {
                     let x = r.left() + r.width() * k as f32 / folds as f32;
-                    p.line_segment([Pos2::new(x, r.top()), Pos2::new(x, r.bottom())], Stroke::new(if k % 2 == 0 { 2.0 } else { 1.0 }, mix(rgb(look.bellows), crease, if k % 2 == 0 { 0.35 } else { 0.12 })));
+                    p.line_segment([Pos2::new(x, r.top()), Pos2::new(x, r.bottom())], Stroke::new(if k % 2 == 0 { 2.0_f32 } else { 1.0_f32 }, mix(rgb(look.bellows), crease, if k % 2 == 0 { 0.35 } else { 0.12 })));
                 }
                 if finish == 2 {
                     // metal corners at the ends, an inlaid band top and bottom
@@ -1090,7 +1072,7 @@ impl App {
                         }
                     }
                 }
-                p.rect_stroke(r, u * 0.08, Stroke::new(4.0, dir_col), egui::StrokeKind::Inside);
+                p.rect_stroke(r, u * 0.08, Stroke::new(4.0_f32, dir_col), egui::StrokeKind::Inside);
                 p.rect_filled(Rect::from_center_size(r.center(), Vec2::new(u * 2.6, u * 0.8)), u * 0.12, dir_col);
             } else {
                 p.rect_filled(r, u * 0.14, dir_col);

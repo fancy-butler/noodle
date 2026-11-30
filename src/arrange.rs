@@ -110,7 +110,7 @@ pub fn arrange(song_in: &Song, style: ArrStyle, seed: u32) -> Arrangement {
     let bar = beat * if compound { 2.0 } else { 4.0 };
     let mut chans: Vec<(u8, Vec<N>, Option<Style>, u8)> = Vec::new(); // (ch, notes, ornaments, tonic)
     // parts that play a plain harmony first: ornaments only from this time on (unwarped)
-    let mut plain_until: Vec<(u8, f64)> = Vec::new();
+    let plain_until: Vec<(u8, f64)> = Vec::new();
     let mut parts: Vec<Part> = Vec::new();
     match style {
         ArrStyle::IrishTrio | ArrStyle::PipesFiddleHarp => {
@@ -322,7 +322,7 @@ pub fn arrange(song_in: &Song, style: ArrStyle, seed: u32) -> Arrangement {
             marks.push((*ch, pinned));
         }
     }
-    (Arrangement { song: out, written, parts, marks })
+    Arrangement { song: out, written, parts, marks }
 }
 
 /// Where a recorded instrument plays (lowest, highest key, as the sound is mapped).

@@ -149,13 +149,7 @@ impl Accordion {
     pub fn set_register(&mut self, r: Register) {
         self.treble = r;
     }
-    pub fn set_tuning(&mut self, t: Tuning) {
-        self.tuning = t;
-        self.retune();
-    }
-    pub fn set_bass_ranks(&mut self, r: &'static [Rank]) {
-        self.bass_note = r;
-    }
+
 
     /// Bellows direction. A change makes the brief dip you hear when a player reverses.
     pub fn bellows(&mut self, push: bool) {
@@ -288,9 +282,6 @@ impl Accordion {
         }
     }
 
-    pub fn sounding(&self) -> usize {
-        self.v.iter().filter(|v| v.alive).count() + self.sampled.as_ref().map(|s| s.active.len()).unwrap_or(0)
-    }
 
     pub fn render(&mut self, l: &mut [f32], r: &mut [f32]) {
         if self.sampled.is_some() {
@@ -505,5 +496,12 @@ mod live_tests {
         let peak = out.iter().fold(0f32, |m, x| m.max(x.abs()));
         println!("chanter reeds rms {rms:.3} peak {peak:.3}");
         assert!(rms > 0.02 && peak < 1.0, "{rms} {peak}");
+    }
+}
+
+#[cfg(test)]
+impl Accordion {
+    pub fn sounding(&self) -> usize {
+        self.v.iter().filter(|v| v.alive).count() + self.sampled.as_ref().map(|s| s.active.len()).unwrap_or(0)
     }
 }

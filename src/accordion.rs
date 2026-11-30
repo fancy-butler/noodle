@@ -56,6 +56,7 @@ pub enum Kind {
 pub struct Look {
     pub body: [u8; 3],
     pub body2: [u8; 3],
+    #[allow(dead_code)] // part of each instrument's look; not drawn yet
     pub grille: [u8; 3],
     pub button: [u8; 3],
     pub accent: [u8; 3],
@@ -65,6 +66,7 @@ pub struct Look {
 pub struct Instrument {
     pub name: &'static str,
     pub family: &'static str,
+    #[allow(dead_code)] // descriptive data kept with each instrument
     pub blurb: &'static str,
     pub source: &'static str,
     /// layout checked against a maker's or forum chart
@@ -73,6 +75,7 @@ pub struct Instrument {
     /// treble rows, outside row first
     pub rows: Vec<Vec<Button>>,
     /// rows that only repeat others (chromatic rows 4–5), drawn dimmer
+    #[allow(dead_code)] // descriptive data kept with each instrument
     pub dup_rows: usize,
     pub bass: Bass,
     pub registers: &'static [Register],
@@ -140,10 +143,6 @@ pub const NAMES: [&str; 12] = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", 
 pub const NAMES_FLAT: [&str; 12] = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
 pub const NAMES_SHARP: [&str; 12] = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 
-pub fn note_name(n: u8, sharps: bool) -> String {
-    let t = if sharps { NAMES_SHARP } else { NAMES };
-    format!("{}{}", t[(n % 12) as usize], n as i32 / 12 - 1)
-}
 
 /// "C#4" / "Eb5" → MIDI note.
 pub fn parse_note(s: &str) -> u8 {
@@ -454,21 +453,6 @@ pub fn instruments() -> Vec<Instrument> {
     ]
 }
 
-/// Every (row, button, direction) that sounds `note`. direction: true = push.
-pub fn find(inst: &Instrument, note: u8) -> Vec<(usize, usize, bool)> {
-    let mut out = Vec::new();
-    for (r, row) in inst.rows.iter().enumerate() {
-        for (i, b) in row.iter().enumerate() {
-            if b.push == note {
-                out.push((r, i, true));
-            }
-            if b.pull == note && (inst.kind == Kind::Diatonic) {
-                out.push((r, i, false));
-            }
-        }
-    }
-    out
-}
 
 #[cfg(test)]
 mod tests {

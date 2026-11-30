@@ -313,11 +313,6 @@ fn parent(p: &str) -> &str {
     p.rsplit_once('/').map(|x| x.0).unwrap_or("")
 }
 
-/// Sample files and #include files an SFZ refers to (relative to the SFZ's folder).
-pub fn sfz_refs(text: &str) -> (Vec<String>, Vec<String>) {
-    let mut dp = String::new();
-    sfz_refs_in(text, &mut dp)
-}
 
 /// `sfz_refs` for one file of several: `default_path` comes in from the files before it
 /// (the top .sfz's <control> applies to the regions its #includes hold) and goes out changed.
@@ -602,4 +597,11 @@ mod tests {
             assert!(inst.regions.len() >= 8);
         }
     }
+}
+
+#[cfg(test)]
+/// Sample files and #include files an SFZ refers to (relative to the SFZ's folder).
+pub fn sfz_refs(text: &str) -> (Vec<String>, Vec<String>) {
+    let mut dp = String::new();
+    sfz_refs_in(text, &mut dp)
 }

@@ -393,7 +393,7 @@ fn draw_example(p: &egui::Painter, r: Rect, steps: &[Step], speller: &theory::Sp
         t += s.ms;
         let Some(k) = s.key else {
             // a breath: a short rest stroke
-            p.line_segment([Pos2::new(x, y_of(7)), Pos2::new(x + sp, y_of(5))], Stroke::new(2.0, ink.gamma_multiply(0.7)));
+            p.line_segment([Pos2::new(x, y_of(7)), Pos2::new(x + sp, y_of(5))], Stroke::new(2.0_f32, ink.gamma_multiply(0.7)));
             last_key = None;
             continue;
         };
@@ -401,7 +401,7 @@ fn draw_example(p: &egui::Painter, r: Rect, steps: &[Step], speller: &theory::Sp
             // the same note held on (a bend through it): a line along it, dipping with the bend
             let y = y_of(theory::staff_step(speller, k).0) - s.bend * sp * 2.0;
             let xp = x0 + w * (t - s.ms) as f32 / total as f32;
-            p.line_segment([Pos2::new(xp, y), Pos2::new(x0 + w * t as f32 / total as f32, y)], Stroke::new(2.0, if at == i as i32 { YOURS } else { ink.gamma_multiply(0.6) }));
+            p.line_segment([Pos2::new(xp, y), Pos2::new(x0 + w * t as f32 / total as f32, y)], Stroke::new(2.0_f32, if at == i as i32 { YOURS } else { ink.gamma_multiply(0.6) }));
             continue;
         }
         last_key = Some(k);
@@ -415,13 +415,13 @@ fn draw_example(p: &egui::Painter, r: Rect, steps: &[Step], speller: &theory::Sp
         let mut l = 12;
         while l <= staff_st {
             let ly = cy - (l - mid_step) as f32 * half;
-            p.line_segment([Pos2::new(x - hw * 1.8, ly), Pos2::new(x + hw * 1.8, ly)], Stroke::new(1.0, ink.gamma_multiply(0.5)));
+            p.line_segment([Pos2::new(x - hw * 1.8, ly), Pos2::new(x + hw * 1.8, ly)], Stroke::new(1.0_f32, ink.gamma_multiply(0.5)));
             l += 2;
         }
         let mut l = 0;
         while l >= staff_st {
             let ly = cy - (l - mid_step) as f32 * half;
-            p.line_segment([Pos2::new(x - hw * 1.8, ly), Pos2::new(x + hw * 1.8, ly)], Stroke::new(1.0, ink.gamma_multiply(0.5)));
+            p.line_segment([Pos2::new(x - hw * 1.8, ly), Pos2::new(x + hw * 1.8, ly)], Stroke::new(1.0_f32, ink.gamma_multiply(0.5)));
             l -= 2;
         }
         if lit {
@@ -435,14 +435,14 @@ fn draw_example(p: &egui::Painter, r: Rect, steps: &[Step], speller: &theory::Sp
         if s.main {
             let up = !pipe && staff_st < mid_step;
             let (sx, y1) = if up { (x + hw - 0.6, y - sp * 3.3) } else { (x - hw + 0.6, y + sp * 3.3) };
-            p.line_segment([Pos2::new(sx, y), Pos2::new(sx, y1)], Stroke::new(1.3, c));
+            p.line_segment([Pos2::new(sx, y), Pos2::new(sx, y1)], Stroke::new(1.3_f32, c));
         } else {
             let sx = x + hw - 0.5;
             let top = y - sp * 2.4;
-            p.line_segment([Pos2::new(sx, y), Pos2::new(sx, top)], Stroke::new(1.0, c));
+            p.line_segment([Pos2::new(sx, y), Pos2::new(sx, top)], Stroke::new(1.0_f32, c));
             for f in 0..if pipe { 3 } else { 1 } {
                 let fy = top + f as f32 * sp * 0.45;
-                p.line_segment([Pos2::new(sx, fy), Pos2::new(sx + sp * 0.55, fy + sp * 0.65)], Stroke::new(1.0, c));
+                p.line_segment([Pos2::new(sx, fy), Pos2::new(sx + sp * 0.55, fy + sp * 0.65)], Stroke::new(1.0_f32, c));
             }
         }
     }

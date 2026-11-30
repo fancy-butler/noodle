@@ -57,7 +57,6 @@ struct Voice {
     hp: f32,
     hp_x: f32,
     bp: [f32; 2],
-    lp: f32,
     tune: f32,
     decay: f32,
     accent: f32,

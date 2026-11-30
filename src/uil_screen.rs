@@ -312,7 +312,7 @@ fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones
     // a turned mount (ivory-coloured) or a metal ferrule round a tube
     let ring = |x: f32, w: f32, y: f32, th: f32, col: Color32| {
         quad(x, x + w, y, th, col);
-        p.line_segment([t(x + w * 0.5, y - th / 2.0), t(x + w * 0.5, y + th / 2.0)], Stroke::new(1.0, Color32::from_black_alpha(50)));
+        p.line_segment([t(x + w * 0.5, y - th / 2.0), t(x + w * 0.5, y + th / 2.0)], Stroke::new(1.0_f32, Color32::from_black_alpha(50)));
     };
     let label = |x: f32, y: f32, txt: &str, on: bool, right: bool| {
         p.text(t(x, y), if right { Align2::LEFT_CENTER } else { Align2::RIGHT_CENTER }, txt, FontId::proportional(11.0), if on { YOURS } else { text_dim() });
@@ -343,10 +343,10 @@ fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones
     }
     outline.extend([t(57.0, 44.5), t(53.0, 48.6), t(51.0, 45.6), t(67.0, 14.5)]);
     outline.push(outline[0]);
-    p.add(egui::Shape::line(outline, Stroke::new(1.6, bag_dk)));
+    p.add(egui::Shape::line(outline, Stroke::new(1.6_f32, bag_dk)));
     // the gold cord along its top
     let cord: Vec<Pos2> = (0..=20).map(|k| { let a = -2.6 + k as f32 / 20.0 * 1.9; t(bx + (brx - 0.8) * a.cos(), by + (bry - 0.8) * a.sin()) }).collect();
-    p.add(egui::Shape::line(cord, Stroke::new(1.4, Color32::from_rgb(0xc8, 0xa8, 0x5a))));
+    p.add(egui::Shape::line(cord, Stroke::new(1.4_f32, Color32::from_rgb(0xc8, 0xa8, 0x5a))));
     p.text(t(bx + 6.0, by + 14.5), Align2::CENTER_TOP, "bag", FontId::proportional(11.0), text_dim());
 
     // ---- bellows (bottom right): two wooden boards in a rounded triangle, a black leather
@@ -365,7 +365,7 @@ fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones
         p.circle_filled(t(cx - 12.6, cy - 1.0), 0.8 * s, brass);
         p.add(egui::Shape::convex_polygon(shape(0.6, 0.8, 1.2), Color32::from_rgb(0x5a, 0x30, 0x18), Stroke::NONE));
         p.add(egui::Shape::convex_polygon(shape(0.3, 0.4, 0.6), Color32::from_rgb(0x14, 0x12, 0x12), Stroke::NONE));
-        p.add(egui::Shape::convex_polygon(shape(0.0, 0.0, 0.0), Color32::from_rgb(0x8a, 0x44, 0x22), Stroke::new(1.0, Color32::from_rgb(0x3a, 0x1c, 0x0c))));
+        p.add(egui::Shape::convex_polygon(shape(0.0, 0.0, 0.0), Color32::from_rgb(0x8a, 0x44, 0x22), Stroke::new(1.0_f32, Color32::from_rgb(0x3a, 0x1c, 0x0c))));
         let cover = vec![t(cx - 11.0, cy - 0.3), t(cx + 3.0, cy - 5.6), t(cx + 9.5, cy - 4.2), t(cx + 9.5, cy + 4.2), t(cx + 3.0, cy + 5.6)];
         p.add(egui::Shape::convex_polygon(cover.clone(), Color32::from_rgb(0x1a, 0x18, 0x18), Stroke::NONE));
         for w in cover.windows(2) {
@@ -377,7 +377,7 @@ fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones
         p.circle_filled(t(cx - 3.0, cy + 0.5), 1.3 * s, brass_dk);
         p.circle_filled(t(cx - 3.0, cy + 0.5), 0.8 * s, brass);
         p.line_segment([t(cx + 6.0, cy - 9.5), t(cx + 4.0, cy + 9.5)], Stroke::new(1.6 * s, Color32::from_rgb(0xb8, 0x7a, 0x3a)));
-        p.add(egui::Shape::rect_stroke(Rect::from_center_size(t(cx + 5.6, cy - 6.5), Vec2::splat(2.0 * s)), 1.0, Stroke::new(1.5, brass), egui::StrokeKind::Middle));
+        p.add(egui::Shape::rect_stroke(Rect::from_center_size(t(cx + 5.6, cy - 6.5), Vec2::splat(2.0 * s)), 1.0, Stroke::new(1.5_f32, brass), egui::StrokeKind::Middle));
         p.text(t(cx, cy + 9.0), Align2::CENTER_TOP, "bellows", FontId::proportional(11.0), text_dim());
     }
 
@@ -404,7 +404,7 @@ fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones
         if i < 2 {
             p.line_segment([t(x0 - 0.2, *y), t(x0 - 3.0, *y)], Stroke::new(0.5 * s, nickel));
             p.circle_filled(t(x0 - 3.4, *y), th * 0.55 * s, cream);
-            p.circle_stroke(t(x0 - 3.4, *y), th * 0.55 * s, Stroke::new(1.0, cream_dk));
+            p.circle_stroke(t(x0 - 3.4, *y), th * 0.55 * s, Stroke::new(1.0_f32, cream_dk));
         }
         if drones[i] {
             p.circle_filled(t(x0 - 2.0, *y), 2.4 * s, warm(30));
@@ -482,7 +482,7 @@ fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones
             match fing.and_then(|f| f.get(1 + k)).copied() {
                 Some(1) => {
                     p.circle_filled(c, 1.05 * s, if chanter_on { YOURS } else { cream });
-                    p.circle_stroke(c, 1.05 * s, Stroke::new(1.0, cream_dk));
+                    p.circle_stroke(c, 1.05 * s, Stroke::new(1.0_f32, cream_dk));
                 }
                 Some(2) => {
                     p.circle_filled(c, 0.55 * s, Color32::from_rgb(0x05, 0x03, 0x02));
@@ -496,7 +496,7 @@ fn draw_set(p: &egui::Painter, r: Rect, chanter_on: bool, fingered: bool, drones
         // the thumb hole, behind: shown as a ring under the chanter at the top
         if let Some(th_state) = fing.and_then(|f| f.first()).copied() {
             let c = t(x1 - 6.0, y + th * 1.3);
-            p.circle_stroke(c, 0.9 * s, Stroke::new(1.2, if th_state == 1 { YOURS } else { cream_dk }));
+            p.circle_stroke(c, 0.9 * s, Stroke::new(1.2_f32, if th_state == 1 { YOURS } else { cream_dk }));
             if th_state == 1 {
                 p.circle_filled(c, 0.6 * s, YOURS);
             }

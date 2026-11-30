@@ -145,6 +145,7 @@ pub struct Chanter {
     pub noise: f32,
     /// loudness relative to the Highland chanter
     pub level: f32,
+    #[allow(dead_code)] // documents which chanters' levels were measured
     pub measured: bool,
 }
 

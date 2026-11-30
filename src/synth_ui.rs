@@ -104,10 +104,7 @@ impl App {
             };
             let resp = ui.interact(r, ui.id().with("synth_lcd"), Sense::click()).on_hover_text("Choose a synth sound");
             let popup = ui.id().with("synth_list");
-            if resp.clicked() {
-                ui.memory_mut(|m| m.toggle_popup(popup));
-            }
-            egui::popup_below_widget(ui, popup, &resp, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+            egui::Popup::from_toggle_button_response(&resp).id(popup).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                 ui.set_min_width(300.0);
                 egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;
@@ -119,7 +116,7 @@ impl App {
                         for x in list.iter().filter(|x| x.0 == b) {
                             if App::styled_row(ui, &x.2, (x.0, x.1) == self.s.main, style) {
                                 pick = Some((x.0, x.1));
-                                ui.memory_mut(|m| m.close_popup(popup));
+                                egui::Popup::close_id(ui.ctx(), popup);
                             }
                         }
                         ui.add_space(4.0);

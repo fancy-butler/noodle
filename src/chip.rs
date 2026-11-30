@@ -137,7 +137,7 @@ const GB_WAVE: [u8; 32] = [0, 2, 4, 6, 8, 10, 12, 14, 15, 15, 15, 14, 14, 13, 13
 
 fn make_tables() -> Vec<Vec<f32>> {
     let n = 64;
-    let q8 = |v: f32| ((v.clamp(-1.0, 1.0) * 127.0).round() / 127.0);
+    let q8 = |v: f32| (v.clamp(-1.0, 1.0) * 127.0).round() / 127.0;
     let mut t = Vec::new();
     // 0: Amiga bass — square-ish with a soft corner
     t.push((0..n).map(|i| q8(if i < n / 2 { 0.9 } else { -0.9 } * (1.0 - 0.3 * ((i % 32) as f32 / 32.0)))).collect());

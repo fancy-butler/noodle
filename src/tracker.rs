@@ -26,7 +26,7 @@ impl Default for Cell {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct Pattern {
     pub rows: Vec<[Cell; CHANS]>,
 }
@@ -37,7 +37,7 @@ impl Pattern {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Song {
     pub patterns: Vec<Pattern>,
