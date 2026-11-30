@@ -164,11 +164,6 @@ impl Seq {
         }
     }
 
-    fn pattern(&self) -> Option<&Pattern> {
-        let pi = *self.song.order.get(self.order)? as usize;
-        self.song.patterns.get(pi)
-    }
-
     /// Run the sequencer over the beats [b0, b1). `bar0` is where the drum machine's bars start
     /// (None when it's stopped): a start waits for the next bar line so the two play together.
     pub fn advance(&mut self, b0: f64, b1: f64, bar0: Option<f64>) {
@@ -208,7 +203,9 @@ impl Seq {
     }
 
     fn do_tick(&mut self) {
-        let Some(pat) = self.pattern().cloned() else {
+        // a second handle on the song (no copying on the audio thread)
+        let song = self.song.clone();
+        let Some(pat) = song.order.get(self.order).and_then(|&p| song.patterns.get(p as usize)) else {
             self.playing = false;
             return;
         };
