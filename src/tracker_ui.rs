@@ -32,6 +32,22 @@ pub(super) struct TrkUi {
     step: u8,
     sent: bool,
     hist: crate::history::History<crate::tracker::Song>,
+    /// the Generate panel
+    gen_open: bool,
+    gen: crate::chipgen::Opts,
+    /// 0 the style's own scale, else an XY pad scale + 1
+    gen_scale: usize,
+    /// leave the tempo alone (when jamming with the drums)
+    gen_keep_tempo: bool,
+}
+
+const KEYS: [&str; 12] = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+
+fn fresh_seed() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1);
+    crate::chipgen::Rng::new(t ^ N.fetch_add(0x5851_F42D, Ordering::Relaxed)).next()
 }
 
 fn note_txt(c: &Cell) -> String {
@@ -83,6 +99,118 @@ impl App {
             self.trk.ord = self.trk.ord.min(self.s.tracker.order.len() - 1);
             self.trk_send();
         }
+    }
+
+    /// Roll a new song (None), or just one channel's part, keeping the rest — and any edits
+    /// to the other channels — where they are.
+    fn trk_roll(&mut self, which: Option<usize>) {
+        let g = &mut self.trk.gen;
+        g.scale = match self.trk.gen_scale {
+            0 => None,
+            i => super::xy_ui::XY_SCALES.get(i - 1).map(|x| x.1.to_vec()),
+        };
+        match which {
+            None => {
+                g.seed = fresh_seed();
+                for c in 0..CHANS {
+                    g.ch_seed[c] = fresh_seed();
+                }
+            }
+            Some(c) => g.ch_seed[c] = fresh_seed(),
+        }
+        let new = crate::chipgen::generate(g);
+        let cur = &mut self.s.tracker;
+        let same_shape = cur.patterns.len() == new.patterns.len() && cur.patterns.iter().zip(&new.patterns).all(|(a, b)| a.rows.len() == b.rows.len());
+        match which {
+            Some(c) if same_shape => {
+                for (a, b) in cur.patterns.iter_mut().zip(&new.patterns) {
+                    for (ra, rb) in a.rows.iter_mut().zip(&b.rows) {
+                        ra[c] = rb[c];
+                    }
+                }
+                self.trk_send();
+            }
+            _ => {
+                *cur = new;
+                self.trk.pat = 0;
+                self.trk.ord = 0;
+                if !self.trk.gen_keep_tempo {
+                    self.p.bpm.set(crate::chipgen::tempo(&self.trk.gen));
+                }
+                self.trk_send();
+                let _ = self.tx.send(Cmd::Tracker(TMsg::Play { order: 0, row: 0, one: false }));
+            }
+        }
+    }
+
+    pub(super) fn trk_gen_screenshot(&mut self, style: usize) {
+        self.trk.gen_open = true;
+        self.trk.gen.style = style.min(crate::chipgen::STYLES.len() - 1);
+        self.trk.gen.seed = 5;
+        self.trk.gen.ch_seed = [3, 4, 5, 6];
+        self.s.tracker = crate::chipgen::generate(&self.trk.gen);
+    }
+
+    fn trk_gen_panel(&mut self, ui: &mut egui::Ui, k: f32) {
+        use crate::chipgen::{FORMS, STYLES};
+        egui::Frame::new().fill(card_hi()).corner_radius(6.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                let g = &mut self.trk.gen;
+                ui.label(RichText::new("Style").size(11.5).color(text_dim()));
+                egui::ComboBox::from_id_salt("gen_style").selected_text(STYLES[g.style].name).show_ui(ui, |ui| {
+                    for (i, st) in STYLES.iter().enumerate() {
+                        ui.selectable_value(&mut g.style, i, st.name).on_hover_text(st.help);
+                    }
+                })
+                .response
+                .on_hover_text(STYLES[g.style].help);
+                ui.label(RichText::new("Key").size(11.5).color(text_dim()));
+                egui::ComboBox::from_id_salt("gen_key").width(48.0).selected_text(KEYS[g.key as usize % 12]).show_ui(ui, |ui| {
+                    for (i, kn) in KEYS.iter().enumerate() {
+                        ui.selectable_value(&mut g.key, i as u8, *kn);
+                    }
+                });
+                ui.label(RichText::new("Scale").size(11.5).color(text_dim()));
+                let sc = &mut self.trk.gen_scale;
+                let cur = if *sc == 0 { "Style's own" } else { super::xy_ui::XY_SCALES[(*sc - 1).min(super::xy_ui::XY_SCALES.len() - 1)].0 };
+                egui::ComboBox::from_id_salt("gen_scale").selected_text(cur).show_ui(ui, |ui| {
+                    ui.selectable_value(sc, 0, "Style's own");
+                    for (i, (n, _)) in super::xy_ui::XY_SCALES.iter().enumerate() {
+                        ui.selectable_value(sc, i + 1, *n);
+                    }
+                })
+                .response
+                .on_hover_text("The tune's notes. The XY pad's scales are here too: Hijaz on a Game Boy");
+                ui.label(RichText::new("Form").size(11.5).color(text_dim()));
+                let g = &mut self.trk.gen;
+                egui::ComboBox::from_id_salt("gen_form").selected_text(FORMS[g.form].0).show_ui(ui, |ui| {
+                    for (i, (n, h)) in FORMS.iter().enumerate() {
+                        ui.selectable_value(&mut g.form, i, *n).on_hover_text(*h);
+                    }
+                });
+            });
+            ui.horizontal_wrapped(|ui| {
+                let g = &mut self.trk.gen;
+                ui.label(RichText::new("Chaos").size(11.5).color(text_dim()));
+                ui.add(egui::Slider::new(&mut g.chaos, 0.0..=1.0).show_value(false)).on_hover_text("Left plays it safe; right leaps about and changes more the second time round");
+                ui.label(RichText::new("Busy").size(11.5).color(text_dim()));
+                ui.add(egui::Slider::new(&mut g.busy, 0.0..=1.0).show_value(false)).on_hover_text("How many notes: sparse on the left, everyone shredding on the right");
+                ui.checkbox(&mut self.trk.gen_keep_tempo, RichText::new("Keep tempo").size(11.5)).on_hover_text("Leave the tempo where it is instead of using the style's");
+            });
+            ui.horizontal_wrapped(|ui| {
+                if big_toggle(ui, false, "⚄ ROLL A NEW SONG", GOOD, Vec2::new(170.0 * k.max(1.0), 28.0)).on_hover_text("Write a whole new song in this style and play it (replaces the song; Undo brings yours back)").clicked() {
+                    self.trk_roll(None);
+                }
+                ui.add_space(6.0);
+                ui.label(RichText::new("Re-roll just").size(11.5).color(text_dim()));
+                for (c, (label, tip)) in [("Lead", "A new tune on pulse 1"), ("Chords", "New arpeggios on pulse 2"), ("Bass", "A new bassline on the triangle"), ("Drums", "New beats and fills on the noise")].into_iter().enumerate() {
+                    if ui.button(format!("↻ {label}")).on_hover_text(format!("{tip}; the other channels stay as they are")).clicked() {
+                        self.trk_roll(Some(c));
+                    }
+                }
+                ui.label(RichText::new(format!("seed {:04X}", self.trk.gen.seed & 0xFFFF)).monospace().size(10.5).color(text_dim()));
+            });
+        });
     }
 
     pub(super) fn tracker_keys(&mut self, ctx: &egui::Context) {
@@ -332,7 +460,13 @@ impl App {
                     self.trk.ord = 0;
                     self.trk_send();
                 }
+                if ui.selectable_label(self.trk.gen_open, RichText::new("⚄ Generate").size(12.0)).on_hover_text("Roll a chiptune song: pick a style and let the dice write it").clicked() {
+                    self.trk.gen_open = !self.trk.gen_open;
+                }
             });
+            if self.trk.gen_open {
+                self.trk_gen_panel(ui, k);
+            }
 
             // the grid
             let fs = 13.0 * k;

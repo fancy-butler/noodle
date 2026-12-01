@@ -13,6 +13,7 @@ mod accordion;
 mod analog;
 mod arrange;
 mod chip;
+mod chipgen;
 mod collections;
 mod controllers;
 mod audio;

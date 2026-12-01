@@ -2059,6 +2059,11 @@ impl eframe::App for App {
                 if let Some(v) = std::env::var("NOODLE_VIEW").ok().and_then(|v| v.parse().ok()) {
                     self.s.view = v;
                 }
+                if let Some(st) = std::env::var("NOODLE_GEN").ok().and_then(|v| v.parse::<usize>().ok()) {
+                    // screenshots: the tracker with its Generate panel open and a song rolled
+                    self.s.show_tracker = true;
+                    self.trk_gen_screenshot(st);
+                }
                 if let Ok(v) = std::env::var("NOODLE_PIPE_SOUND") {
                     // tests: "pipe,bank,prog" as that pipe's chanter
                     let n: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
