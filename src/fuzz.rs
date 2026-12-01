@@ -184,4 +184,50 @@ mod tests {
             run(seed * 0x2545_F491_4F6C_DD1D, 20_000);
         }
     }
+
+    /// Delete the loop while one of its synth notes is sounding: nothing may hang on.
+    /// (The synth patches are Noodle's own engines, not SoundFont voices.)
+    #[test]
+    fn clearing_the_loop_mid_note_leaves_silence() {
+        for cmd in [Cmd::LoopClear, Cmd::LoopStop, Cmd::LoopUndo] {
+            let p = Arc::new(Params::new());
+            let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
+            let (utx, _urx) = crossbeam_channel::bounded::<UiEvt>(1 << 12);
+            let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
+            let Some(sf) = ["/tmp/gu/GU.sf2", "/usr/share/sounds/sf2/TimGM6mb.sf2"].iter().find(|f| std::path::Path::new(f).exists()) else { return };
+            let l = crate::sounds::load_soundfont(std::path::Path::new(sf), 48000).unwrap();
+            tx.send(Cmd::Synths(l.synths)).unwrap();
+            p.bpm.set(120.0);
+            let pad = crate::analog::PATCHES[0];
+            tx.send(Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(crate::native::InstDef::Analog(pad))) }).unwrap();
+            let (mut a, mut b) = (vec![0.0f32; 480], vec![0.0f32; 480]);
+            let mut run = |eng: &mut Engine, blocks: usize| -> f32 {
+                let mut peak = 0.0f32;
+                for _ in 0..blocks {
+                    a.fill(0.0);
+                    b.fill(0.0);
+                    eng.process(&mut a, &mut b);
+                    peak = a.iter().chain(b.iter()).fold(peak, |m, &x| m.max(x.abs()));
+                }
+                peak
+            };
+            run(&mut eng, 10);
+            // record a 4-beat loop (2 s at 120): a note held for most of it
+            tx.send(Cmd::LoopButton).unwrap();
+            run(&mut eng, 5);
+            tx.send(Cmd::Midi([0x90, 60, 110])).unwrap();
+            run(&mut eng, 150); // 1.5 s
+            tx.send(Cmd::Midi([0x80, 60, 0])).unwrap();
+            run(&mut eng, 45);
+            tx.send(Cmd::LoopButton).unwrap();
+            // the loop plays round: its note comes back on, and mid-note, delete
+            run(&mut eng, 60);
+            let sounding = run(&mut eng, 5);
+            assert!(sounding > 0.01, "the loop is playing its note ({sounding})");
+            tx.send(cmd).unwrap();
+            run(&mut eng, 300); // 3 s for the release to finish
+            let tail = run(&mut eng, 50);
+            assert!(tail < 1e-3, "a note hung on after the loop was deleted: {tail}");
+        }
+    }
 }

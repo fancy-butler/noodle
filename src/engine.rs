@@ -2447,15 +2447,25 @@ impl Engine {
         self.lp_cursor = self.lp_evs.partition_point(|e| e.t < self.lp_pos);
     }
 
+    /// Silence one looper channel, whatever is playing on it: a SoundFont voice or one of
+    /// Noodle's own engines (the synth patches, chips, samplers). Releases, not hard cuts.
+    fn lp_chan_off(&mut self, c: u8) {
+        self.msg(c as i32, 0xB0, 64, 0);
+        if let Some(n) = self.native.get_mut(c as usize).and_then(|n| n.as_mut()) {
+            n.all_off(false);
+        }
+        if let Some(s) = self.synths.as_mut() {
+            s.main.note_off_all_channel(c as i32, false);
+        }
+    }
+
     fn lp_all_off(&mut self) {
         for (a, b) in PASS_CH {
             for c in [a, b] {
-                self.msg(c as i32, 0xB0, 64, 0);
-                if let Some(s) = self.synths.as_mut() {
-                    s.main.note_off_all_channel(c as i32, false);
-                }
+                self.lp_chan_off(c);
             }
         }
+        self.lp_active = [[false; 128]; 16];
         let _ = self.tx.try_send(UiEvt::AllOff { src: src::LOOP });
     }
 
@@ -2541,10 +2551,7 @@ impl Engine {
                 self.lp_cursor = self.lp_evs.partition_point(|e| e.t < self.lp_pos);
                 let (a, b) = PASS_CH[self.lp_pass];
                 for c in [a, b] {
-                    self.msg(c as i32, 0xB0, 64, 0);
-                    if let Some(s) = self.synths.as_mut() {
-                        s.main.note_off_all_channel(c as i32, false);
-                    }
+                    self.lp_chan_off(c);
                 }
                 self.lp_pass -= 1;
                 let _ = self.tx.try_send(UiEvt::AllOff { src: src::LOOP });
