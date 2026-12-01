@@ -230,6 +230,10 @@ pub struct Params {
     /// incremented by the sound card callback; the watchdog checks it
     pub audio_beats: AtomicU64,
     pub audio_ok: AtomicBool,
+    /// the sound card reported an error (the stream may have stopped)
+    pub audio_err: AtomicBool,
+    /// times the engine hit a bug and the audio thread recovered
+    pub engine_panics: AtomicU32,
     /// frames per sound-card callback (for the latency readout)
     pub audio_frames: AtomicU32,
     // drones (bagpipes / shruti): absolute pitch in cents (MIDI note × 100), i32::MIN = off
@@ -367,6 +371,8 @@ impl Params {
             breath_locked: AtomicU8::new(0),
             audio_beats: AtomicU64::new(0),
             audio_ok: AtomicBool::new(true),
+            audio_err: AtomicBool::new(false),
+            engine_panics: AtomicU32::new(0),
             audio_frames: AtomicU32::new(0),
             drone_on: AtomicBool::new(false),
             drone_cents: std::array::from_fn(|_| AtomicI32::new(i32::MIN)),
@@ -1995,6 +2001,14 @@ impl Engine {
         }
     }
 
+    /// After a bug in the middle of processing: every note off, so nothing is left hanging.
+    pub fn recover(&mut self) {
+        self.panic();
+        self.arp_n = 0;
+        self.arp_cur_n = 0;
+        self.arp_phys = 0;
+    }
+
     fn panic(&mut self) {
         for n in self.native.iter_mut().flatten() {
             n.all_off(true);
@@ -2842,6 +2856,14 @@ impl Engine {
 
     /// Render `n` stereo frames into `out_l`/`out_r`.
     pub fn process(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
+        // NOODLE_TEST_PANIC: one deliberate panic, to test that the audio thread recovers
+        static TEST_PANIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+        if TEST_PANIC.load(Relaxed) && self.beat > 8.0 {
+            TEST_PANIC.store(false, Relaxed);
+            if std::env::var_os("NOODLE_TEST_PANIC").is_some() {
+                panic!("NOODLE_TEST_PANIC: a deliberate engine panic");
+            }
+        }
         let start = std::time::Instant::now();
         let n = out_l.len();
         self.drain();

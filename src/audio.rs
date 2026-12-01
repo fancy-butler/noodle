@@ -192,8 +192,12 @@ pub fn spawn_watchdog(engine: SharedEngine, p: Arc<Params>, rate: u32) {
                 if silent {
                     {
                         let mut e = engine.lock().unwrap_or_else(|x| x.into_inner());
-                        e.process(&mut l, &mut r);
+                        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| e.process(&mut l, &mut r))).is_err() {
+                            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| e.recover()));
+                            p.engine_panics.fetch_add(1, Relaxed);
+                        }
                     }
+                    engine.clear_poison();
                     next += dur;
                     let now = Instant::now();
                     if next > now {
@@ -214,6 +218,7 @@ where
     T: SizedSample + FromSample<f32>,
 {
     let channels = cfg.channels as usize;
+    let p_err = p.clone();
     let mut l = vec![0.0f32; CHUNK];
     let mut r = vec![0.0f32; CHUNK];
     device
@@ -222,28 +227,50 @@ where
             move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
                 p.audio_beats.fetch_add(1, Relaxed);
                 p.audio_frames.store((data.len() / channels.max(1)) as u32, Relaxed);
-                let Ok(mut e) = engine.try_lock() else {
+                let mut e = match engine.try_lock() {
+                    Ok(e) => e,
+                    // a panic once left the lock poisoned: take it back rather than go silent for good
+                    Err(std::sync::TryLockError::Poisoned(g)) => {
+                        engine.clear_poison();
+                        g.into_inner()
+                    }
+                    Err(std::sync::TryLockError::WouldBlock) => {
+                        for s in data.iter_mut() {
+                            *s = T::from_sample(0.0);
+                        }
+                        return;
+                    }
+                };
+                let frames = data.len() / channels.max(1);
+                // a bug in the engine must not take the sound down: catch it, log it (the panic
+                // hook writes noodle-errors.log), silence this buffer, reset the notes, carry on
+                let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let mut done = 0;
+                    while done < frames {
+                        let n = (frames - done).min(CHUNK);
+                        e.process(&mut l[..n], &mut r[..n]);
+                        for i in 0..n {
+                            let base = (done + i) * channels;
+                            for c in 0..channels {
+                                let v = if c % 2 == 0 { l[i] } else { r[i] };
+                                data[base + c] = T::from_sample(v);
+                            }
+                        }
+                        done += n;
+                    }
+                }));
+                if ok.is_err() {
                     for s in data.iter_mut() {
                         *s = T::from_sample(0.0);
                     }
-                    return;
-                };
-                let frames = data.len() / channels.max(1);
-                let mut done = 0;
-                while done < frames {
-                    let n = (frames - done).min(CHUNK);
-                    e.process(&mut l[..n], &mut r[..n]);
-                    for i in 0..n {
-                        let base = (done + i) * channels;
-                        for c in 0..channels {
-                            let v = if c % 2 == 0 { l[i] } else { r[i] };
-                            data[base + c] = T::from_sample(v);
-                        }
-                    }
-                    done += n;
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| e.recover()));
+                    p.engine_panics.fetch_add(1, Relaxed);
                 }
             },
-            |err| eprintln!("noodle: audio error: {err}"),
+            move |err| {
+                eprintln!("noodle: audio error: {err}");
+                p_err.audio_err.store(true, Relaxed);
+            },
             None,
         )
         .map_err(|e| e.to_string())

@@ -1,0 +1,185 @@
+// Noodle — shake the engine: thousands of random things a player does at once (the arpeggiator
+// in every mode, XY-pad legato, drums in odd meters, pad recording, kit and sound changes, the
+// tape, the tracker, odd audio block sizes) — and the engine must never panic.
+// Copyright (C) 2026 Fancy Butler. GPL-3.0-or-later.
+
+#[cfg(test)]
+mod tests {
+    use crate::engine::{Cmd, Engine, Params, UiEvt, DRUM_SLOTS};
+    use std::sync::atomic::Ordering::Relaxed;
+    use std::sync::Arc;
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        fn below(&mut self, n: u64) -> u64 {
+            self.next() % n.max(1)
+        }
+        fn f(&mut self) -> f32 {
+            (self.next() % 10_000) as f32 / 10_000.0
+        }
+    }
+
+    fn run(seed: u64, steps: usize) {
+        let p = Arc::new(Params::new());
+        let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 16);
+        let (utx, urx) = crossbeam_channel::bounded::<UiEvt>(1 << 16);
+        let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 8192);
+        if let Some(sf) = ["/tmp/gu/GU.sf2", "/usr/share/sounds/sf2/TimGM6mb.sf2", "/usr/share/sounds/sf2/FluidR3_GM.sf2"].iter().find(|f| std::path::Path::new(f).exists()) {
+            let l = crate::sounds::load_soundfont(std::path::Path::new(sf), 48000).unwrap();
+            tx.send(Cmd::Synths(l.synths)).unwrap();
+        } else {
+            return;
+        }
+        let mut r = Rng(seed | 1);
+        let mut held: Vec<u8> = Vec::new();
+        let mut xy: Option<u8> = None;
+        let (mut l, mut rr) = (vec![0.0f32; 8192], vec![0.0f32; 8192]);
+        let mut worst = (0.0f64, 0usize);
+        for step in 0..steps {
+            match r.below(30) {
+                0 => {
+                    // a sound: analog / chip / FM / SoundFont
+                    let banks = crate::analog::BANKS;
+                    let inst = match r.below(4) {
+                        0 => {
+                            let b = &banks[r.below(banks.len() as u64) as usize];
+                            Some(Arc::new(crate::native::InstDef::Analog(b[r.below(b.len() as u64) as usize])))
+                        }
+                        1 => Some(Arc::new(crate::native::InstDef::Chip(crate::chip::PATCHES[r.below(crate::chip::PATCHES.len() as u64) as usize]))),
+                        2 => {
+                            let f = crate::fm::patches();
+                            f.get(r.below(f.len() as u64) as usize).map(|x| Arc::new(crate::native::InstDef::Fm(x.patch.clone(), x.gain)))
+                        }
+                        _ => None,
+                    };
+                    let _ = tx.send(Cmd::Program { layer: r.below(4) == 0, bank: 0, prog: r.below(128) as i32, inst });
+                }
+                1 => {
+                    let kit = match r.below(4) {
+                        0 => None,
+                        1 => Some(Arc::new(crate::native::InstDef::ChipDrums(r.below(6) as usize))),
+                        _ => Some(Arc::new(crate::native::InstDef::TrDrums(r.below(crate::tr::MODELS.len() as u64) as usize))),
+                    };
+                    let _ = tx.send(Cmd::DrumInst(kit));
+                }
+                2 => p.arp_on.store(r.below(3) != 0, Relaxed),
+                3 => {
+                    p.arp_mode.store(r.below(5) as u8, Relaxed);
+                    p.arp_rate.store(r.below(8) as u8, Relaxed);
+                    p.arp_oct.store(1 + r.below(4) as u8, Relaxed);
+                    p.arp_latch.store(r.below(3) == 0, Relaxed);
+                    p.arp_notes.store(r.below(3) as u8, Relaxed);
+                    p.arp_gate.set(r.f());
+                }
+                4 => p.drums_on.store(r.below(4) != 0, Relaxed),
+                5 => {
+                    // a drum slot: random pattern, length, grid
+                    let s = r.below(DRUM_SLOTS as u64) as usize;
+                    for row in 0..crate::engine::DRUM_ROWS {
+                        p.drum_bank[s][row].store(r.next() as u16, Relaxed);
+                    }
+                    p.drum_bank_len[s].store(1 + r.below(16) as u8, Relaxed);
+                    p.drum_eighth[s].store(r.below(2) == 0, Relaxed);
+                    p.drum_accent[s].store(r.next() as u16, Relaxed);
+                    p.drum_queue.store(s as u8, Relaxed);
+                }
+                6 => p.bpm.set(40.0 + r.f() * 220.0),
+                7 => p.swing.set(r.f()),
+                8 => p.cutoff.set(r.f()),
+                9 => p.tape_on.store(r.below(2) == 0, Relaxed),
+                10 => {
+                    for i in 0..5 {
+                        p.tape[i].set(r.f());
+                    }
+                }
+                11 => p.drum_rec.store(r.below(2) == 0, Relaxed),
+                12 => p.drum_fill.store(true, Relaxed),
+                13 => p.scale_mask.store(r.next() as u16 & 0xFFF, Relaxed),
+                14 => {
+                    let _ = tx.send(Cmd::Tracker(crate::tracker::Msg::Song(Arc::new(crate::tracker::demo()))));
+                    let _ = tx.send(Cmd::Tracker(if r.below(2) == 0 { crate::tracker::Msg::Play { order: r.below(4) as usize, row: 0, one: r.below(2) == 0 } } else { crate::tracker::Msg::Stop }));
+                }
+                15 => {
+                    let _ = tx.send(Cmd::Midi([0x99, 35 + r.below(25) as u8, r.below(128) as u8]));
+                }
+                16 => {
+                    let _ = tx.send(Cmd::Midi([0xB0, r.below(128) as u8, r.below(128) as u8]));
+                }
+                17 => {
+                    let v = r.below(16384) as u16;
+                    let _ = tx.send(Cmd::Midi([0xE0, (v & 127) as u8, (v >> 7) as u8]));
+                }
+                18 => {
+                    let _ = tx.send(Cmd::Panic);
+                    held.clear();
+                    xy = None;
+                }
+                19 => p.mode.store(r.below(3) as u8, Relaxed),
+                20 => p.transpose.store(r.below(73) as i32 - 36, Relaxed),
+                21..=24 => {
+                    // the XY pad: the new note, then the old one off
+                    let n = 20 + r.below(100) as u8;
+                    let _ = tx.send(Cmd::Midi([0x90, n, 100]));
+                    if let Some(o) = xy.replace(n) {
+                        let _ = tx.send(Cmd::Midi([0x80, o, 0]));
+                    }
+                }
+                25 => {
+                    if let Some(o) = xy.take() {
+                        let _ = tx.send(Cmd::Midi([0x80, o, 0]));
+                    }
+                }
+                26 | 27 => {
+                    let n = r.below(128) as u8;
+                    let _ = tx.send(Cmd::Midi([0x90, n, 1 + r.below(127) as u8]));
+                    held.push(n);
+                }
+                _ => {
+                    if !held.is_empty() {
+                        let i = r.below(held.len() as u64) as usize;
+                        let n = held.swap_remove(i);
+                        let _ = tx.send(Cmd::Midi([0x80, n, 0]));
+                    }
+                }
+            }
+            // audio: odd block sizes, as sound cards really ask
+            let n = [1usize, 7, 64, 128, 256, 441, 512, 1024, 4096][r.below(9) as usize];
+            let t0 = std::time::Instant::now();
+            eng.process(&mut l[..n], &mut rr[..n]);
+            if n >= 256 {
+                let load = t0.elapsed().as_secs_f64() / (n as f64 / 48000.0);
+                if load > worst.0 {
+                    worst = (load, step);
+                }
+            }
+            for x in l[..n].iter().chain(rr[..n].iter()) {
+                assert!(x.is_finite(), "seed {seed} step {step}: not a number in the output");
+            }
+            while urx.try_recv().is_ok() {}
+        }
+        // how close the busiest moment came to not keeping up (1.0 = just in time)
+        println!("seed {seed:x}: worst block used {:.0}% of its time (step {})", worst.0 * 100.0, worst.1);
+    }
+
+    #[test]
+    fn the_engine_survives_a_storm() {
+        for seed in 1..=6u64 {
+            run(seed * 0x9E37_79B9_7F4A_7C15, 6000);
+        }
+    }
+
+    /// longer: `cargo test --release engine_storm_long -- --ignored`
+    #[test]
+    #[ignore]
+    fn engine_storm_long() {
+        for seed in 1..=60u64 {
+            run(seed * 0x2545_F491_4F6C_DD1D, 20_000);
+        }
+    }
+}

@@ -219,6 +219,12 @@ pub struct App {
     /// a recorded drum kit being fetched, to switch to when it arrives
     kit_pending: Option<usize>,
     pads: Arc<crate::gamepad::Shared>,
+    /// keeping the sound going: since when it's been silent, the last reconnect, bugs seen
+    audio_bad_since: Option<f64>,
+    last_audio_restart: f64,
+    panics_seen: u32,
+    /// a short notice over whatever page is up: the text, until when, and its colour
+    toast: Option<(String, f64, Color32)>,
     egui_ctx: egui::Context,
     dl_seen: std::collections::HashSet<&'static str>,
     /// "Download all": packs waiting their turn (two download at a time)
@@ -916,6 +922,10 @@ impl App {
             fing_auto_key: String::new(),
             dl: Default::default(),
             kit_pending: None,
+            audio_bad_since: None,
+            last_audio_restart: 0.0,
+            panics_seen: 0,
+            toast: None,
             egui_ctx: cc.egui_ctx.clone(),
             dl_seen: Default::default(),
             dl_queue: Default::default(),
@@ -1057,6 +1067,68 @@ impl App {
         app.p.metro_vol.set(app.s.metro_vol);
         app.rebuild_walk();
         app
+    }
+
+    /// If the sound card stops (a driver hiccup, the device dropping out), reconnect it — the
+    /// watchdog keeps the screen alive, but only a new stream brings the sound back. And say so
+    /// if the engine hit a bug and recovered.
+    fn audio_guard(&mut self) {
+        let now = now_s(&self.t0);
+        let panics = self.p.engine_panics.load(Relaxed);
+        if panics > self.panics_seen {
+            self.panics_seen = panics;
+            self.notice(format!("⚠ The sound engine hit a bug and recovered (all notes off). Details are in {} — please send it to Fancy Butler.", crate::sounds::user_dir().join("noodle-errors.log").display()), BAD, 12.0);
+        }
+        if self.audio.is_none() {
+            self.audio_bad_since = None;
+            return;
+        }
+        let err = self.p.audio_err.swap(false, Relaxed);
+        let ok = self.p.audio_ok.load(Relaxed) && !err;
+        if ok {
+            self.audio_bad_since = None;
+            return;
+        }
+        let since = *self.audio_bad_since.get_or_insert(now);
+        if (err || now - since > 1.5) && now - self.last_audio_restart > 5.0 {
+            self.last_audio_restart = now;
+            self.audio_bad_since = None;
+            eprintln!("noodle: the sound card stopped — reconnecting");
+            let frames = self.s.latency;
+            self.restart_audio(frames);
+            self.notice("🔊 The sound card stopped — reconnected it.".into(), GOOD, 6.0);
+        }
+        ctx_repaint_soon(&self.egui_ctx);
+    }
+
+    /// A short notice over whatever page is up.
+    pub(super) fn notice(&mut self, text: String, col: Color32, secs: f64) {
+        self.toast = Some((text, now_s(&self.t0) + secs, col));
+    }
+
+    fn draw_toast(&mut self, ctx: &egui::Context) {
+        let Some((text, until, col)) = self.toast.clone() else { return };
+        let now = now_s(&self.t0);
+        if now > until {
+            self.toast = None;
+            return;
+        }
+        let mut close = false;
+        egui::Area::new(egui::Id::new("toast")).anchor(Align2::CENTER_TOP, Vec2::new(0.0, 96.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+            egui::Frame::new().fill(card_hi()).stroke(Stroke::new(1.5_f32, col)).corner_radius(8.0).inner_margin(egui::Margin::symmetric(14, 10)).show(ui, |ui| {
+                ui.set_max_width(640.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&text).size(14.0).color(fg()));
+                    if ui.small_button("✕").clicked() {
+                        close = true;
+                    }
+                });
+            });
+        });
+        if close {
+            self.toast = None;
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(500));
     }
 
     fn restart_audio(&mut self, frames: u32) {
@@ -1925,6 +1997,8 @@ impl eframe::App for App {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.gamepad_sync();
+        self.audio_guard();
+        self.draw_toast(ctx);
         let want_light = match self.s.theme {
             1 => true,
             2 => ctx.system_theme() == Some(egui::Theme::Light),
@@ -2292,4 +2366,9 @@ pub(crate) fn is_klezmer(rhythm: &str, title: &str) -> bool {
     ["freylekh", "freilach", "frailach", "bulgar", "bulgarish", "hora", "zhok", "doina", "doyne", "terkish", "sher", "khosidl", "hasapiko", "kolomeyke", "nigun", "niggun", "klezmer", "skotshne", "volekh", "taksim", "mazltov", "kale bazetsn", "mekhutonim"]
         .iter()
         .any(|w| r.contains(w))
+}
+
+/// Check back soon (a problem is being watched).
+fn ctx_repaint_soon(ctx: &egui::Context) {
+    ctx.request_repaint_after(std::time::Duration::from_millis(250));
 }

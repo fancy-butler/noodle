@@ -46,6 +46,7 @@ mod tracker;
 mod history;
 mod lofi;
 mod gamepad;
+mod fuzz;
 mod ui;
 mod update;
 
@@ -56,6 +57,19 @@ use std::sync::{Arc, Mutex};
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() {
+    // any panic, on any thread: printed as usual, and kept in noodle-errors.log (with where it
+    // happened) so a stall or a crash can be reported and found
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        default_hook(info);
+        let path = sounds::user_dir().join("noodle-errors.log");
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+            use std::io::Write;
+            let when = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let th = std::thread::current().name().unwrap_or("?").to_string();
+            let _ = writeln!(f, "--- Noodle {VERSION} · unix time {when} · thread {th}\n{info}\n{}", std::backtrace::Backtrace::force_capture());
+        }
+    }));
     let args: Vec<String> = std::env::args().collect();
     if let Some(i) = args.iter().position(|a| a == "--arrange-demo") {
         // --arrange-demo out.wav tune.abc [trio|solo|scottish|klezmer]: an arrangement, rendered

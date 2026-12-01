@@ -18,7 +18,7 @@ impl App {
         }
         let hello = self.pads.status.lock().ok().and_then(|mut s| s.hello.take());
         if let Some(name) = hello {
-            self.song_note = Some(format!("🎮 {name} is ready: left stick plays notes, A B X Y drums, d-pad chords (Setup › Controllers has the map)"));
+            self.notice(format!("🎮 {name} is ready: left stick plays notes, A B X Y drums, d-pad chords (Setup › Controllers has the map)"), GOOD, 8.0);
         }
     }
 

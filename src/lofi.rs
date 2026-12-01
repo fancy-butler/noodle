@@ -22,6 +22,17 @@ pub fn cozy(c: f32) -> Knobs {
 
 const BUF: usize = 4096;
 
+/// Where to read the delay line, `d` samples behind the write head at `pos`: the two samples
+/// either side and how far between them. (In f64, and wrapped again after rounding: a read a
+/// hair before the start of the buffer once rounded to exactly its length — one past the end —
+/// and stopped the sound.)
+fn read_at(pos: usize, d: f32) -> (usize, usize, f32) {
+    let rp = (pos as f64 - d as f64).rem_euclid(BUF as f64);
+    let i0 = (rp.floor() as usize) % BUF;
+    let fr = (rp - rp.floor()) as f32;
+    (i0, (i0 + 1) % BUF, fr)
+}
+
 pub struct Tape {
     sr: f32,
     buf: [Vec<f32>; 2],
@@ -100,10 +111,7 @@ impl Tape {
         for c in 0..2 {
             self.buf[c][self.pos] = x[c];
         }
-        let rp = (self.pos as f32 - d).rem_euclid(BUF as f32);
-        let i0 = rp as usize;
-        let fr = rp - i0 as f32;
-        let i1 = (i0 + 1) % BUF;
+        let (i0, i1, fr) = read_at(self.pos, d);
         let mut y = [0.0f32; 2];
         for c in 0..2 {
             let a = self.buf[c][i0];
@@ -163,6 +171,15 @@ impl Tape {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reading_just_before_the_start_stays_in_the_buffer() {
+        // the read that stopped the sound: a hair behind the write head at the buffer's start
+        for (pos, d) in [(0usize, 1e-5f32), (287, 287.00002), (5, 5.0000005), (0, 4095.99999), (4095, 0.0)] {
+            let (a, b, fr) = read_at(pos, d);
+            assert!(a < BUF && b < BUF && (0.0..1.0).contains(&fr), "pos {pos} d {d}: {a} {b} {fr}");
+        }
+    }
 
     #[test]
     fn the_tape_stays_sane() {
