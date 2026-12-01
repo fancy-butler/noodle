@@ -7,8 +7,22 @@ use super::*;
 
 impl App {
     /// Fingering panel: follows the sound (auto), always shown, or off.
+    /// Playing as a real instrument (Play as), here. The Synth view is free play whatever the
+    /// Keyboard view was set to: no range limit, no fingerings, its own sound — and the setting
+    /// is still there when you go back.
+    pub(super) fn real_instrument(&self) -> bool {
+        self.s.kb_inst.is_some() && !self.synth_view()
+    }
+
+    pub(super) fn synth_view(&self) -> bool {
+        self.s.page == 0 && self.s.play_view == 5
+    }
+
     pub(super) fn fingering_visible(&mut self) -> bool {
-        if self.s.kb_inst.is_some() && !self.acc_mode && !self.oc_mode && !self.game_mode {
+        if self.synth_view() {
+            return false;
+        }
+        if self.real_instrument() && !self.acc_mode && !self.oc_mode && !self.game_mode {
             return true;
         }
         match self.s.fing_mode {
@@ -203,7 +217,7 @@ impl App {
     /// Free play vs real range: which instrument range to show on the keys and refuse outside of.
     pub(super) fn apply_range(&mut self) {
         let chart = if self.oc_mode || (!self.acc_mode && !self.game_mode && self.fingering_visible()) { Some(self.s.fing_idx) } else { None };
-        let real = if self.oc_mode { self.s.real_range } else { self.s.kb_inst.is_some() };
+        let real = if self.oc_mode { self.s.real_range } else { self.real_instrument() };
         self.inst_range = match chart {
             Some(c) if self.oc_mode || real => Some(self.chart_range(c)),
             _ => None,
