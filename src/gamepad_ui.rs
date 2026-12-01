@@ -61,15 +61,27 @@ impl App {
                     ("LT", "sustain"),
                     ("RT (hold)", "arpeggiator"),
                     ("Right stick", "up/down the filter, sideways vibrato"),
-                    ("Start", "drums play / stop"),
-                    ("Back", "looper (record, play, overdub)"),
-                    ("L3 (click)", "all notes off"),
+                    ("Start (+)", "drums play / stop"),
+                    ("Back (−)", "stop everything: all notes off, arpeggiator off"),
                 ] {
                     ui.label(RichText::new(k).strong());
                     ui.label(RichText::new(v).color(text_dim()));
                     ui.end_row();
                 }
             });
+        });
+        // the input monitor: what the pad is really sending (if a button does the wrong thing,
+        // this says what it arrived as)
+        ui.collapsing("Input monitor (what your controller is sending)", |ui| {
+            for id in &st.ids {
+                ui.label(RichText::new(id).monospace().size(11.0).color(text_dim()));
+            }
+            if st.log.is_empty() {
+                ui.label(RichText::new("Press something on the controller…").color(text_dim()));
+            }
+            for l in st.log.iter().rev() {
+                ui.label(RichText::new(l).monospace().size(12.0));
+            }
         });
         if !st.pads.is_empty() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(30));

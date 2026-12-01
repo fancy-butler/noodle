@@ -7,7 +7,7 @@
 //   d-pad        chords: up I, left IV, right V, down vi
 //   LB / RB      octave down / up          LT  sustain      RT (hold)  arpeggiator
 //   right stick  up/down the filter, sideways vibrato
-//   Start        drums play/stop           Back  looper     L3  all notes off
+//   Start        drums play/stop           Back (−)  stop everything (notes off, arp off)
 // Copyright (C) 2026 Fancy Butler. GPL-3.0-or-later.
 
 use crate::engine::{Cmd, Params};
@@ -47,6 +47,9 @@ pub struct Status {
     pub octave_shift: i8,
     /// gilrs couldn't start (no controller support on this system)
     pub error: Option<String>,
+    /// the last few raw inputs, newest last (the input monitor), and how each pad was identified
+    pub log: std::collections::VecDeque<String>,
+    pub ids: Vec<String>,
 }
 
 pub struct Shared {
@@ -106,8 +109,10 @@ fn run(tx: Sender<Cmd>, p: Arc<Params>, sh: Arc<Shared>) {
         }
     };
     let names = |g: &Gilrs| g.gamepads().map(|(_, gp)| gp.name().to_string()).collect::<Vec<_>>();
+    let ids = |g: &Gilrs| g.gamepads().map(|(_, gp)| format!("{} · as \"{}\" · mapping: {:?} · {}", gp.name(), gp.os_name(), gp.mapping_source(), gp.uuid().iter().map(|b| format!("{b:02x}")).collect::<String>())).collect::<Vec<_>>();
     if let Ok(mut s) = sh.status.lock() {
         s.pads = names(&g);
+        s.ids = ids(&g);
     }
     let midi = |m: [u8; 3]| {
         let _ = tx.send(Cmd::Midi(m));
@@ -120,8 +125,32 @@ fn run(tx: Sender<Cmd>, p: Arc<Params>, sh: Arc<Shared>) {
     let mut saved_cut: Option<f32> = None;
     let mut arp_was: Option<bool> = None;
     let mut sustain = false;
+    // a stick or trigger only counts once it's been seen at rest: a pad that reports one as pushed
+    // while nobody's touching it (some modes of some pads do) must not set off notes
+    let mut rested = [false; 6];
     loop {
         let Some(ev) = g.next_event_blocking(Some(std::time::Duration::from_millis(100))) else { continue };
+        // the input monitor
+        let line = match ev.event {
+            EventType::ButtonPressed(b, c) => Some(format!("{b:?} pressed  (code {c})")),
+            EventType::ButtonReleased(b, c) => Some(format!("{b:?} released  (code {c})")),
+            EventType::ButtonChanged(b, v, c) => Some(format!("{b:?} = {v:.2}  (code {c})")),
+            EventType::AxisChanged(a, v, c) => Some(format!("{a:?} = {v:+.2}  (code {c})")),
+            EventType::Connected => Some(format!("connected: {}", g.gamepad(ev.id).name())),
+            EventType::Disconnected => Some("disconnected".into()),
+            _ => None,
+        };
+        if let (Some(line), Ok(mut s)) = (line, sh.status.lock()) {
+            // a stick sends a stream: only the newest of a run of the same control is kept
+            let key = line.split(' ').next().unwrap_or("").to_string();
+            if s.log.back().is_some_and(|l| l.split(' ').next() == Some(key.as_str()) && line.contains('=')) {
+                s.log.pop_back();
+            }
+            s.log.push_back(line);
+            while s.log.len() > 14 {
+                s.log.pop_front();
+            }
+        }
         let cfg = sh.cfg.lock().map(|c| c.clone()).unwrap_or_default();
         if !cfg.on {
             continue;
@@ -135,7 +164,9 @@ fn run(tx: Sender<Cmd>, p: Arc<Params>, sh: Arc<Shared>) {
                         s.hello = Some(g.gamepad(ev.id).name().to_string());
                     }
                     s.pads = list;
+                    s.ids = ids(&g);
                 }
+                rested = [false; 6];
                 if matches!(ev.event, EventType::Disconnected) {
                     // nothing left hanging
                     if let Some(n) = note.take() {
@@ -178,12 +209,18 @@ fn run(tx: Sender<Cmd>, p: Arc<Params>, sh: Arc<Shared>) {
                         p.drums_on.store(on, Relaxed);
                     }
                     Button::Select => {
-                        let _ = tx.send(Cmd::LoopButton);
-                    }
-                    Button::LeftThumb => {
+                        // stop everything: an easy button to hit, so it only ever makes things quieter
                         let _ = tx.send(Cmd::Panic);
                         note = None;
                         chord_on = None;
+                        if let Some(w) = arp_was.take() {
+                            p.arp_on.store(w, Relaxed);
+                        }
+                        p.arp_on.store(false, Relaxed);
+                        if sustain {
+                            sustain = false;
+                            midi([0xB0, 64, 0]);
+                        }
                     }
                     _ => {}
                 }
@@ -203,7 +240,10 @@ fn run(tx: Sender<Cmd>, p: Arc<Params>, sh: Arc<Shared>) {
             EventType::ButtonChanged(b, v, _) => match b {
                 // the analog triggers: LT sustains, RT (held) turns the arpeggiator on
                 Button::LeftTrigger2 => {
-                    let on = v > 0.35;
+                    if v < 0.1 {
+                        rested[4] = true;
+                    }
+                    let on = v > 0.35 && rested[4];
                     if on != sustain {
                         sustain = on;
                         midi([0xB0, 64, if on { 127 } else { 0 }]);
@@ -213,7 +253,10 @@ fn run(tx: Sender<Cmd>, p: Arc<Params>, sh: Arc<Shared>) {
                     }
                 }
                 Button::RightTrigger2 => {
-                    if v > 0.35 && arp_was.is_none() {
+                    if v < 0.1 {
+                        rested[5] = true;
+                    }
+                    if v > 0.35 && rested[5] && arp_was.is_none() {
                         arp_was = Some(p.arp_on.load(Relaxed));
                         p.arp_on.store(true, Relaxed);
                     } else if v < 0.2 {
@@ -228,6 +271,18 @@ fn run(tx: Sender<Cmd>, p: Arc<Params>, sh: Arc<Shared>) {
                 _ => {}
             },
             EventType::AxisChanged(a, v, _) => {
+                let i = match a {
+                    Axis::LeftStickX => 0,
+                    Axis::LeftStickY => 1,
+                    Axis::RightStickX => 2,
+                    Axis::RightStickY => 3,
+                    _ => 9,
+                };
+                if i < 4 && v.abs() < 0.2 {
+                    rested[i] = true;
+                }
+                // not seen at rest yet: as if centred
+                let v = if i < 4 && !rested[i] { 0.0 } else { v };
                 match a {
                     Axis::LeftStickX => l.0 = v,
                     Axis::LeftStickY => l.1 = v,
