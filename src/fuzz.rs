@@ -97,6 +97,8 @@ mod tests {
                     for i in 0..5 {
                         p.tape[i].set(r.f());
                     }
+                    p.tape_drums.store(r.below(2) == 0, Relaxed);
+                    p.drum_filter.set(r.f());
                 }
                 11 => p.drum_rec.store(r.below(2) == 0, Relaxed),
                 12 => p.drum_fill.store(true, Relaxed),

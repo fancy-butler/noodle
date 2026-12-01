@@ -121,6 +121,9 @@ pub struct Settings {
     /// play with game controllers
     pub gamepad_on: bool,
     pub tape_on: bool,
+    pub tape_drums: bool,
+    /// the drums' own filter (0.5 open)
+    pub drum_filter: f32,
     pub tape_cozy: f32,
     pub tape_knobs: [f32; 5],
     /// the tracker's song
@@ -355,6 +358,8 @@ impl Default for Settings {
             show_tape: true,
             gamepad_on: true,
             tape_on: false,
+            tape_drums: true,
+            drum_filter: 0.5,
             tape_cozy: 0.6,
             tape_knobs: [0.42, 0.33, 0.24, 0.51, 0.36],
             tracker: crate::tracker::demo(),
@@ -547,6 +552,8 @@ impl Settings {
             crate::tr::set(&crate::tr::DECAY[r], self.drum_decay[r]);
         }
         p.tape_on.store(self.tape_on, Relaxed);
+        p.tape_drums.store(self.tape_drums, Relaxed);
+        p.drum_filter.set(self.drum_filter);
         for (i, v) in self.tape_knobs.iter().enumerate() {
             p.tape[i].set(*v);
         }

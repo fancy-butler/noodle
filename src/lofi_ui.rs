@@ -10,6 +10,7 @@ impl App {
     /// Push the tape's settings to the engine.
     pub(super) fn tape_apply(&self) {
         self.p.tape_on.store(self.s.tape_on, Relaxed);
+        self.p.tape_drums.store(self.s.tape_drums, Relaxed);
         for (i, v) in self.s.tape_knobs.iter().enumerate() {
             self.p.tape[i].set(*v);
         }
@@ -117,7 +118,10 @@ impl App {
                     }
                 }
             });
-            ui.label(RichText::new("Wow · noise · crunch · warmth · pump: the tape on the whole mix. Lo-fi sounds and the Dusty kit sound their best through it.").size(11.0).color(text_dim()));
+            ui.horizontal_wrapped(|ui| {
+                ui.checkbox(&mut self.s.tape_drums, "Tape on the drums too").on_hover_text("Off: the tape is on the music only, and the drums stay as they are");
+                ui.label(RichText::new("Wow · noise · crunch · warmth · pump. Lo-fi sounds and kits sound their best through it.").size(11.0).color(text_dim()));
+            });
         });
         self.tape_apply();
     }

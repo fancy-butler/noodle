@@ -169,6 +169,10 @@ pub struct Params {
     pub trk_vol: AF32,
     /// the lo-fi tape on the whole mix: on, and wow, noise, crunch, warmth, pump
     pub tape_on: AtomicBool,
+    /// the tape on the drums too (off: it's on the music only)
+    pub tape_drums: AtomicBool,
+    /// the drums' own filter: 0.5 open, below a low-pass sweeping down, above a high-pass
+    pub drum_filter: AF32,
     pub tape: [AF32; 5],
     /// slot playing now (engine writes while playing; UI sets it when stopped)
     pub drum_cur: AtomicU8,
@@ -324,6 +328,8 @@ impl Params {
             trk_playing: AtomicBool::new(false),
             trk_vol: AF32::new(0.8),
             tape_on: AtomicBool::new(false),
+            tape_drums: AtomicBool::new(true),
+            drum_filter: AF32::new(0.5),
             tape: std::array::from_fn(|_| AF32::new(0.0)),
             drum_cur: AtomicU8::new(0),
             drum_queue: AtomicU8::new(255),
@@ -699,6 +705,9 @@ pub struct Engine {
     drum_inst: Option<Arc<crate::native::InstDef>>,
     trk: crate::tracker::Seq,
     tape: crate::lofi::Tape,
+    /// the drum bus filter's state (per channel) and its smoothed setting
+    dfilt: [[f32; 2]; 2],
+    dfilt_s: f32,
     // looper
     lp_evs: Vec<LoopEv>,
     lp_sorted: usize,
@@ -858,6 +867,8 @@ impl Engine {
             drum_inst: None,
             trk: crate::tracker::Seq::new(sr),
             tape: crate::lofi::Tape::new(sr),
+            dfilt: [[0.0; 2]; 2],
+            dfilt_s: 0.5,
             lp_evs: Vec::with_capacity(LOOP_CAP),
             lp_sorted: 0,
             lp_state: lstate::EMPTY,
@@ -3001,6 +3012,18 @@ impl Engine {
             let dcomp = 1.0 / (1.0 + drive * 2.5);
             let master = self.p.master.get();
             let tape_on = self.p.tape_on.load(Relaxed);
+            let tape_drums = tape_on && self.p.tape_drums.load(Relaxed);
+            // the drums' own filter (DJ style): one knob, low-pass to the left, high-pass to the right
+            self.dfilt_s += (self.p.drum_filter.get().clamp(0.0, 1.0) - self.dfilt_s) * 0.3;
+            let df = self.dfilt_s;
+            let dfilt_on = (df - 0.5).abs() > 0.01;
+            let (dlow, dfc) = if df < 0.5 { (true, 20000.0 * (150.0f32 / 20000.0).powf((0.5 - df) * 2.0)) } else { (false, 20.0 * (6000.0f32 / 20.0).powf((df - 0.5) * 2.0)) };
+            let dfg = (std::f32::consts::PI * (dfc / sr).min(0.49)).tan();
+            let dk = 1.3;
+            let (da1, da2, da3) = {
+                let a1 = 1.0 / (1.0 + dfg * (dfg + dk));
+                (a1, dfg * a1, dfg * dfg * a1)
+            };
             let tk = crate::lofi::Knobs { wow: self.p.tape[0].get(), noise: self.p.tape[1].get(), crunch: self.p.tape[2].get(), warmth: self.p.tape[3].get(), pump: self.p.tape[4].get() };
             // filter
             let mut target = self.p.cutoff.get().clamp(0.0, 1.0);
@@ -3075,10 +3098,28 @@ impl Engine {
                 };
                 // the music (pumped by the kick when the tape's on), then the drums, then the tape
                 let pg = if tape_on { self.tape.pump_gain(&tk) } else { 1.0 };
-                let d = if tape_on { self.tape.drums([self.xl[i], self.xr[i]], &tk) } else { [self.xl[i], self.xr[i]] };
+                let mut d = [self.xl[i], self.xr[i]];
+                if dfilt_on {
+                    for c in 0..2 {
+                        let s = &mut self.dfilt[c];
+                        let v3 = d[c] - s[1];
+                        let v1 = da1 * s[0] + da2 * v3;
+                        let v2 = s[1] + da2 * s[0] + da3 * v3;
+                        s[0] = 2.0 * v1 - s[0];
+                        s[1] = 2.0 * v2 - s[1];
+                        d[c] = if dlow { v2 } else { d[c] - dk * v1 - v2 };
+                    }
+                }
+                let d = if tape_drums { self.tape.drums(d, &tk) } else { d };
                 let mut m = [(x[0] + rl * dmix) * pg + d[0], (x[1] + rr * dmix) * pg + d[1]];
                 if tape_on {
-                    m = self.tape.process(m, &tk);
+                    if tape_drums {
+                        m = self.tape.process(m, &tk);
+                    } else {
+                        // the tape on the music only: the drums join after it
+                        let music = self.tape.process([m[0] - d[0], m[1] - d[1]], &tk);
+                        m = [music[0] + d[0], music[1] + d[1]];
+                    }
                 }
                 let pre_l = hpf(0, m[0] * master * 1.6);
                 let pre_r = hpf(1, m[1] * master * 1.6);

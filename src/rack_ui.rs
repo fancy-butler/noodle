@@ -272,7 +272,7 @@ impl App {
             if ui.button("↺ Clean").on_hover_text("Effects off: a little reverb, the filter open, no drive, no delay").clicked() {
                 self.fx_set(Self::FX_CLEAN);
             }
-            ui.label(RichText::new(if self.s.play_view == 5 { "The Synth view's own effects: your instruments keep theirs." } else { "Your instruments' effects: the Synth view keeps its own." }).size(10.5).color(text_dim()));
+            ui.label(RichText::new(if self.s.play_view == 5 { "The Synth view's own effects, on the instrument only — the drums have their own level and filter." } else { "Your instruments' effects: the Synth view keeps its own." }).size(10.5).color(text_dim()));
         });
     }
 
@@ -1029,6 +1029,14 @@ impl App {
                     let mut dv = p.drum_vol.get();
                     if knob(ui, "Level", &mut dv, 0.8, GOOD, pct) {
                         p.drum_vol.set(dv);
+                    }
+                    // the drums' own filter: the Effects panel is the instrument's and doesn't touch them
+                    let mut df = p.drum_filter.get();
+                    if knob(ui, "Filter", &mut df, 0.5, Color32::from_rgb(0x40, 0xd0, 0xff), |v| {
+                        if (v - 0.5).abs() < 0.01 { "open".into() } else if v < 0.5 { format!("low-pass {:.0}%", (0.5 - v) * 200.0) } else { format!("high-pass {:.0}%", (v - 0.5) * 200.0) }
+                    }) {
+                        self.s.drum_filter = df;
+                        p.drum_filter.set(df);
                     }
                 });
             });
