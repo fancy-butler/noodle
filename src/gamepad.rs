@@ -50,6 +50,8 @@ pub struct Status {
     /// the last few raw inputs, newest last (the input monitor), and how each pad was identified
     pub log: std::collections::VecDeque<String>,
     pub ids: Vec<String>,
+    /// the sticks, triggers and d-pad hat as they read right now
+    pub raw: String,
 }
 
 pub struct Shared {
@@ -97,6 +99,259 @@ pub fn start(tx: Sender<Cmd>, p: Arc<Params>) -> Arc<Shared> {
     shared
 }
 
+/// What the player is doing with the pad right now (read from its state, not from events).
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Held {
+    btn: [bool; ALL.len()],
+    l: (f32, f32),
+    r: (f32, f32),
+    lt: f32,
+    rt: f32,
+}
+
+fn idx(b: Button) -> usize {
+    ALL.iter().position(|x| *x == b).unwrap_or(0)
+}
+
+/// Read the pad's state as it is now. The d-pad counts whether the pad reports it as buttons or
+/// as a hat (an axis); a trigger whether it reports a value or only pressed / not.
+fn read(gp: &gilrs::Gamepad) -> Held {
+    let mut h = Held::default();
+    for (i, b) in ALL.iter().enumerate() {
+        h.btn[i] = gp.is_pressed(*b);
+    }
+    let (hx, hy) = (gp.value(Axis::DPadX), gp.value(Axis::DPadY));
+    h.btn[idx(Button::DPadLeft)] |= hx < -0.5;
+    h.btn[idx(Button::DPadRight)] |= hx > 0.5;
+    h.btn[idx(Button::DPadUp)] |= hy > 0.5;
+    h.btn[idx(Button::DPadDown)] |= hy < -0.5;
+    h.l = (gp.value(Axis::LeftStickX), gp.value(Axis::LeftStickY));
+    h.r = (gp.value(Axis::RightStickX), gp.value(Axis::RightStickY));
+    let trig = |b: Button| gp.button_data(b).map(|d| d.value()).unwrap_or(0.0).max(if gp.is_pressed(b) { 1.0 } else { 0.0 });
+    h.lt = trig(Button::LeftTrigger2);
+    h.rt = trig(Button::RightTrigger2);
+    h
+}
+
+/// What comes out of a step: MIDI to play, or "stop everything".
+#[derive(Debug, PartialEq, Clone, Copy)]
+enum Out {
+    Midi([u8; 3]),
+    Panic,
+}
+
+/// The pad's brain: given what's held right now, what to play. Kept apart from the reading so the
+/// rules can be tested without a controller.
+#[derive(Default)]
+struct Brain {
+    note: Option<u8>,
+    chord_on: Option<[u8; 3]>,
+    drums_down: [bool; 4],
+    sustain: bool,
+    arp_was: Option<bool>,
+    saved_cut: Option<f32>,
+    oct: i8,
+    prev: Held,
+    rested: [bool; 6],
+    /// who's holding each key (the stick, a chord): it sounds while anyone is
+    held_by: Vec<u8>,
+}
+
+impl Brain {
+    fn key_on(&mut self, k: u8, v: u8, out: &mut Vec<Out>) {
+        if self.held_by.len() < 128 {
+            self.held_by = vec![0; 128];
+        }
+        let c = &mut self.held_by[k as usize & 127];
+        if *c == 0 {
+            out.push(Out::Midi([0x90, k, v]));
+        }
+        *c = c.saturating_add(1);
+    }
+
+    fn key_off(&mut self, k: u8, out: &mut Vec<Out>) {
+        if self.held_by.len() < 128 {
+            return;
+        }
+        let c = &mut self.held_by[k as usize & 127];
+        if *c == 1 {
+            out.push(Out::Midi([0x80, k, 0]));
+        }
+        *c = c.saturating_sub(1);
+    }
+
+    /// Let go of everything the pad is holding.
+    fn release_all(&mut self, out: &mut Vec<Out>, p: &Params) {
+        self.note = None;
+        self.chord_on = None;
+        for k in 0..self.held_by.len() {
+            if self.held_by[k] > 0 {
+                self.held_by[k] = 0;
+                out.push(Out::Midi([0x80, k as u8, 0]));
+            }
+        }
+        for (i, d) in DRUMS.iter().enumerate() {
+            if self.drums_down[i] {
+                out.push(Out::Midi([0x89, d.1, 0]));
+                self.drums_down[i] = false;
+            }
+        }
+        if self.sustain {
+            self.sustain = false;
+            out.push(Out::Midi([0xB0, 64, 0]));
+        }
+        if let Some(w) = self.arp_was.take() {
+            p.arp_on.store(w, Relaxed);
+        }
+        if let Some(c) = self.saved_cut.take() {
+            p.cutoff.set(c);
+        }
+    }
+
+    /// A new pad (or the same one plugged back in): nothing has been seen at rest yet.
+    fn reset(&mut self, out: &mut Vec<Out>, p: &Params) {
+        self.release_all(out, p);
+        self.prev = Held::default();
+        self.rested = [false; 6];
+    }
+
+    fn step(&mut self, mut h: Held, cfg: &Cfg, p: &Params) -> Vec<Out> {
+        let mut out = Vec::new();
+        // a stick or trigger only counts once it's been seen at rest: a pad that reports one as
+        // pushed while nobody's touching it must not set off notes
+        for (i, v) in [h.l.0, h.l.1, h.r.0, h.r.1].into_iter().enumerate() {
+            if v.abs() < 0.2 {
+                self.rested[i] = true;
+            }
+        }
+        if h.lt < 0.1 {
+            self.rested[4] = true;
+        }
+        if h.rt < 0.1 {
+            self.rested[5] = true;
+        }
+        let r = self.rested;
+        if !r[0] {
+            h.l.0 = 0.0;
+        }
+        if !r[1] {
+            h.l.1 = 0.0;
+        }
+        if !r[2] {
+            h.r.0 = 0.0;
+        }
+        if !r[3] {
+            h.r.1 = 0.0;
+        }
+        if !r[4] {
+            h.lt = 0.0;
+        }
+        if !r[5] {
+            h.rt = 0.0;
+        }
+        let prev = self.prev;
+        let down = |b: Button| h.btn[idx(b)] && !prev.btn[idx(b)];
+        let up = |b: Button| !h.btn[idx(b)] && prev.btn[idx(b)];
+        if down(Button::Select) {
+            // stop everything: an easy button to hit, so it only ever makes things quieter
+            self.release_all(&mut out, p);
+            out.push(Out::Panic);
+            p.arp_on.store(false, Relaxed);
+            self.prev = h;
+            return out;
+        }
+        if down(Button::LeftTrigger) {
+            self.oct = (self.oct - 1).max(-3);
+        }
+        if down(Button::RightTrigger) {
+            self.oct = (self.oct + 1).min(3);
+        }
+        let base = 12 * (cfg.octave as i32 + 1) + cfg.key as i32 + 12 * self.oct as i32;
+        // drums: down plays, up lets go
+        for (i, (b, n)) in DRUMS.iter().enumerate() {
+            if down(*b) {
+                out.push(Out::Midi([0x99, *n, 110]));
+                self.drums_down[i] = true;
+            } else if up(*b) && self.drums_down[i] {
+                out.push(Out::Midi([0x89, *n, 0]));
+                self.drums_down[i] = false;
+            }
+        }
+        // d-pad chords: the newest press wins; the chord stops when no direction is held
+        for (b, n) in [(Button::DPadUp, 0), (Button::DPadLeft, 3), (Button::DPadRight, 4), (Button::DPadDown, 5)] {
+            if down(b) {
+                // from one chord to the next: a note the two share keeps sounding (struck twice and
+                // let go once, it would ring for ever), the rest change
+                let c = chord(base - 12, &cfg.scale, n);
+                let old = self.chord_on.replace(c);
+                for k in c {
+                    self.key_on(k, 96, &mut out);
+                }
+                for k in old.into_iter().flatten() {
+                    self.key_off(k, &mut out);
+                }
+            }
+        }
+        let any_dpad = [Button::DPadUp, Button::DPadLeft, Button::DPadRight, Button::DPadDown].iter().any(|b| h.btn[idx(*b)]);
+        if !any_dpad {
+            if let Some(c) = self.chord_on.take() {
+                for k in c {
+                    self.key_off(k, &mut out);
+                }
+            }
+        }
+        if down(Button::Start) {
+            let on = !p.drums_on.load(Relaxed);
+            p.drums_on.store(on, Relaxed);
+        }
+        // triggers: LT sustains, RT (held) turns the arpeggiator on
+        let sus = h.lt > 0.35;
+        if sus != self.sustain {
+            self.sustain = sus;
+            out.push(Out::Midi([0xB0, 64, if sus { 127 } else { 0 }]));
+        }
+        if h.rt > 0.35 && self.arp_was.is_none() {
+            self.arp_was = Some(p.arp_on.load(Relaxed));
+            p.arp_on.store(true, Relaxed);
+        } else if h.rt < 0.2 {
+            if let Some(w) = self.arp_was.take() {
+                p.arp_on.store(w, Relaxed);
+            }
+        }
+        // left stick: push past half way to play, back near the middle to stop
+        let mag = (h.l.0 * h.l.0 + h.l.1 * h.l.1).sqrt();
+        if mag > 0.55 {
+            let n = stick_note(h.l.0, h.l.1, base, &cfg.scale);
+            if self.note != Some(n) {
+                // the new note first, then the old one off: a smooth change
+                self.key_on(n, 100, &mut out);
+                if let Some(o) = self.note {
+                    self.key_off(o, &mut out);
+                }
+                self.note = Some(n);
+            }
+        } else if mag < 0.35 {
+            if let Some(o) = self.note.take() {
+                self.key_off(o, &mut out);
+            }
+        }
+        // right stick: up/down the filter (back where it was when let go), sideways vibrato
+        if h.r != prev.r {
+            if h.r.1.abs() > 0.15 {
+                if self.saved_cut.is_none() {
+                    self.saved_cut = Some(p.cutoff.get());
+                }
+                p.cutoff.set(0.62 + h.r.1 * 0.38);
+            } else if let Some(c) = self.saved_cut.take() {
+                p.cutoff.set(c);
+            }
+            out.push(Out::Midi([0xB0, 1, (h.r.0.abs().min(1.0) * 127.0) as u8]));
+        }
+        self.prev = h;
+        out
+    }
+}
+
 fn run(tx: Sender<Cmd>, p: Arc<Params>, sh: Arc<Shared>) {
     let mut g = match Gilrs::new() {
         Ok(g) => g,
@@ -114,223 +369,101 @@ fn run(tx: Sender<Cmd>, p: Arc<Params>, sh: Arc<Shared>) {
         s.pads = names(&g);
         s.ids = ids(&g);
     }
-    let midi = |m: [u8; 3]| {
-        let _ = tx.send(Cmd::Midi(m));
+    let send = |out: Vec<Out>| {
+        for o in out {
+            let _ = tx.send(match o {
+                Out::Midi(m) => Cmd::Midi(m),
+                Out::Panic => Cmd::Panic,
+            });
+        }
     };
-    let mut note: Option<u8> = None;
-    let mut chord_on: Option<[u8; 3]> = None;
-    let mut oct: i8 = 0;
-    let mut l = (0.0f32, 0.0f32);
-    let mut r = (0.0f32, 0.0f32);
-    let mut saved_cut: Option<f32> = None;
-    let mut arp_was: Option<bool> = None;
-    let mut sustain = false;
-    // a stick or trigger only counts once it's been seen at rest: a pad that reports one as pushed
-    // while nobody's touching it (some modes of some pads do) must not set off notes
-    let mut rested = [false; 6];
+    let mut brain = Brain::default();
+    let mut active: Option<gilrs::GamepadId> = g.gamepads().next().map(|(id, _)| id);
+    let mut was_on = true;
+    let mut last_shown = Held::default();
     loop {
-        let Some(ev) = g.next_event_blocking(Some(std::time::Duration::from_millis(100))) else { continue };
-        // the input monitor
-        let line = match ev.event {
-            EventType::ButtonPressed(b, c) => Some(format!("{b:?} pressed  (code {c})")),
-            EventType::ButtonReleased(b, c) => Some(format!("{b:?} released  (code {c})")),
-            EventType::ButtonChanged(b, v, c) => Some(format!("{b:?} = {v:.2}  (code {c})")),
-            EventType::AxisChanged(a, v, c) => Some(format!("{a:?} = {v:+.2}  (code {c})")),
-            EventType::Connected => Some(format!("connected: {}", g.gamepad(ev.id).name())),
-            EventType::Disconnected => Some("disconnected".into()),
-            _ => None,
-        };
-        if let (Some(line), Ok(mut s)) = (line, sh.status.lock()) {
-            // a stick sends a stream: only the newest of a run of the same control is kept
-            let key = line.split(' ').next().unwrap_or("").to_string();
-            if s.log.back().is_some_and(|l| l.split(' ').next() == Some(key.as_str()) && line.contains('=')) {
-                s.log.pop_back();
+        // take in what's happened (it keeps the pads' state current), log the buttons
+        while let Some(ev) = g.next_event() {
+            let btn_line = match ev.event {
+                EventType::ButtonPressed(b, c) => Some(format!("{b:?} pressed  (code {c})")),
+                EventType::ButtonReleased(b, c) => Some(format!("{b:?} released  (code {c})")),
+                EventType::Connected => Some(format!("connected: {}", g.gamepad(ev.id).name())),
+                EventType::Disconnected => Some("disconnected".into()),
+                _ => None,
+            };
+            if let (Some(line), Ok(mut s)) = (btn_line, sh.status.lock()) {
+                s.log.push_back(line);
+                while s.log.len() > 10 {
+                    s.log.pop_front();
+                }
             }
-            s.log.push_back(line);
-            while s.log.len() > 14 {
-                s.log.pop_front();
+            match ev.event {
+                EventType::Connected => {
+                    active = Some(ev.id);
+                    let mut out = Vec::new();
+                    brain.reset(&mut out, &p);
+                    send(out);
+                    if let Ok(mut s) = sh.status.lock() {
+                        s.hello = Some(g.gamepad(ev.id).name().to_string());
+                        s.pads = names(&g);
+                        s.ids = ids(&g);
+                    }
+                }
+                EventType::Disconnected => {
+                    if let Ok(mut s) = sh.status.lock() {
+                        s.pads = names(&g);
+                        s.ids = ids(&g);
+                    }
+                    if active == Some(ev.id) {
+                        let mut out = Vec::new();
+                        brain.reset(&mut out, &p);
+                        send(out);
+                        active = g.gamepads().next().map(|(id, _)| id);
+                    }
+                }
+                EventType::ButtonPressed(..) => active = Some(ev.id),
+                _ => {}
             }
         }
+        // 250 times a second: what's really held, so nothing can be left stuck
+        std::thread::sleep(std::time::Duration::from_millis(4));
         let cfg = sh.cfg.lock().map(|c| c.clone()).unwrap_or_default();
+        let Some(id) = active.filter(|id| g.connected_gamepad(*id).is_some()) else { continue };
         if !cfg.on {
+            if was_on {
+                let mut out = Vec::new();
+                brain.release_all(&mut out, &p);
+                send(out);
+                was_on = false;
+            }
             continue;
         }
-        let base = 12 * (cfg.octave as i32 + 1) + cfg.key as i32 + 12 * oct as i32;
-        match ev.event {
-            EventType::Connected | EventType::Disconnected => {
-                let list = names(&g);
-                if let Ok(mut s) = sh.status.lock() {
-                    if matches!(ev.event, EventType::Connected) {
-                        s.hello = Some(g.gamepad(ev.id).name().to_string());
-                    }
-                    s.pads = list;
-                    s.ids = ids(&g);
-                }
-                rested = [false; 6];
-                if matches!(ev.event, EventType::Disconnected) {
-                    // nothing left hanging
-                    if let Some(n) = note.take() {
-                        midi([0x80, n, 0]);
-                    }
-                    if let Some(c) = chord_on.take() {
-                        for n in c {
-                            midi([0x80, n, 0]);
-                        }
-                    }
-                }
+        was_on = true;
+        let h = read(&g.gamepad(id));
+        send(brain.step(h, &cfg, &p));
+        if h != last_shown {
+            last_shown = h;
+            if let Ok(mut s) = sh.status.lock() {
+                s.held = ALL.iter().copied().filter(|b| h.btn[idx(*b)]).collect();
+                s.lstick = brain.prev.l;
+                s.rstick = brain.prev.r;
+                s.lt = brain.prev.lt;
+                s.rt = brain.prev.rt;
+                s.note = brain.note;
+                s.octave_shift = brain.oct;
+                let gp = g.gamepad(id);
+                s.raw = format!(
+                    "left stick {:+.2} {:+.2} · right stick {:+.2} {:+.2} · LT {:.2} · RT {:.2} · d-pad hat {:+.0} {:+.0}",
+                    gp.value(Axis::LeftStickX),
+                    gp.value(Axis::LeftStickY),
+                    gp.value(Axis::RightStickX),
+                    gp.value(Axis::RightStickY),
+                    gp.button_data(Button::LeftTrigger2).map(|d| d.value()).unwrap_or(0.0),
+                    gp.button_data(Button::RightTrigger2).map(|d| d.value()).unwrap_or(0.0),
+                    gp.value(Axis::DPadX),
+                    gp.value(Axis::DPadY)
+                );
             }
-            EventType::ButtonPressed(b, _) => {
-                if let Some((_, n)) = DRUMS.iter().find(|d| d.0 == b) {
-                    midi([0x99, *n, 110]);
-                }
-                match b {
-                    Button::LeftTrigger => oct = (oct - 1).max(-3),
-                    Button::RightTrigger => oct = (oct + 1).min(3),
-                    Button::DPadUp | Button::DPadLeft | Button::DPadRight | Button::DPadDown => {
-                        let n = match b {
-                            Button::DPadUp => 0,
-                            Button::DPadLeft => 3,
-                            Button::DPadRight => 4,
-                            _ => 5,
-                        };
-                        if let Some(c) = chord_on.take() {
-                            for k in c {
-                                midi([0x80, k, 0]);
-                            }
-                        }
-                        let c = chord(base - 12, &cfg.scale, n);
-                        for k in c {
-                            midi([0x90, k, 96]);
-                        }
-                        chord_on = Some(c);
-                    }
-                    Button::Start => {
-                        let on = !p.drums_on.load(Relaxed);
-                        p.drums_on.store(on, Relaxed);
-                    }
-                    Button::Select => {
-                        // stop everything: an easy button to hit, so it only ever makes things quieter
-                        let _ = tx.send(Cmd::Panic);
-                        note = None;
-                        chord_on = None;
-                        if let Some(w) = arp_was.take() {
-                            p.arp_on.store(w, Relaxed);
-                        }
-                        p.arp_on.store(false, Relaxed);
-                        if sustain {
-                            sustain = false;
-                            midi([0xB0, 64, 0]);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            EventType::ButtonReleased(b, _) => {
-                if let Some((_, n)) = DRUMS.iter().find(|d| d.0 == b) {
-                    midi([0x89, *n, 0]);
-                }
-                if matches!(b, Button::DPadUp | Button::DPadLeft | Button::DPadRight | Button::DPadDown) {
-                    if let Some(c) = chord_on.take() {
-                        for k in c {
-                            midi([0x80, k, 0]);
-                        }
-                    }
-                }
-            }
-            EventType::ButtonChanged(b, v, _) => match b {
-                // the analog triggers: LT sustains, RT (held) turns the arpeggiator on
-                Button::LeftTrigger2 => {
-                    if v < 0.1 {
-                        rested[4] = true;
-                    }
-                    let on = v > 0.35 && rested[4];
-                    if on != sustain {
-                        sustain = on;
-                        midi([0xB0, 64, if on { 127 } else { 0 }]);
-                    }
-                    if let Ok(mut s) = sh.status.lock() {
-                        s.lt = v;
-                    }
-                }
-                Button::RightTrigger2 => {
-                    if v < 0.1 {
-                        rested[5] = true;
-                    }
-                    if v > 0.35 && rested[5] && arp_was.is_none() {
-                        arp_was = Some(p.arp_on.load(Relaxed));
-                        p.arp_on.store(true, Relaxed);
-                    } else if v < 0.2 {
-                        if let Some(w) = arp_was.take() {
-                            p.arp_on.store(w, Relaxed);
-                        }
-                    }
-                    if let Ok(mut s) = sh.status.lock() {
-                        s.rt = v;
-                    }
-                }
-                _ => {}
-            },
-            EventType::AxisChanged(a, v, _) => {
-                let i = match a {
-                    Axis::LeftStickX => 0,
-                    Axis::LeftStickY => 1,
-                    Axis::RightStickX => 2,
-                    Axis::RightStickY => 3,
-                    _ => 9,
-                };
-                if i < 4 && v.abs() < 0.2 {
-                    rested[i] = true;
-                }
-                // not seen at rest yet: as if centred
-                let v = if i < 4 && !rested[i] { 0.0 } else { v };
-                match a {
-                    Axis::LeftStickX => l.0 = v,
-                    Axis::LeftStickY => l.1 = v,
-                    Axis::RightStickX => r.0 = v,
-                    Axis::RightStickY => r.1 = v,
-                    _ => {}
-                }
-                if matches!(a, Axis::LeftStickX | Axis::LeftStickY) {
-                    // push past half way to play; back near the middle to stop
-                    let mag = (l.0 * l.0 + l.1 * l.1).sqrt();
-                    if mag > 0.55 {
-                        let n = stick_note(l.0, l.1, base, &cfg.scale);
-                        if note != Some(n) {
-                            // the new note first, then the old one off: a smooth change
-                            midi([0x90, n, 100]);
-                            if let Some(o) = note {
-                                midi([0x80, o, 0]);
-                            }
-                            note = Some(n);
-                        }
-                    } else if mag < 0.35 {
-                        if let Some(o) = note.take() {
-                            midi([0x80, o, 0]);
-                        }
-                    }
-                }
-                if matches!(a, Axis::RightStickX | Axis::RightStickY) {
-                    // up/down the filter (back where it was when the stick's let go), sideways vibrato
-                    if r.1.abs() > 0.15 {
-                        if saved_cut.is_none() {
-                            saved_cut = Some(p.cutoff.get());
-                        }
-                        p.cutoff.set(0.62 + r.1 * 0.38);
-                    } else if let Some(c) = saved_cut.take() {
-                        p.cutoff.set(c);
-                    }
-                    midi([0xB0, 1, (r.0.abs().min(1.0) * 127.0) as u8]);
-                }
-            }
-            _ => {}
-        }
-        if let Ok(mut s) = sh.status.lock() {
-            let gp = g.gamepad(ev.id);
-            s.held = ALL.iter().copied().filter(|b| gp.is_pressed(*b)).collect();
-            s.lstick = l;
-            s.rstick = r;
-            s.note = note;
-            s.octave_shift = oct;
         }
     }
 }
@@ -359,5 +492,108 @@ mod tests {
         assert_eq!(chord(48, &s, 3), [53, 57, 60]);
         assert_eq!(chord(48, &s, 4), [55, 59, 62]);
         assert_eq!(chord(48, &s, 5), [57, 60, 64]);
+    }
+
+    fn held(btns: &[Button]) -> Held {
+        let mut h = Held::default();
+        for b in btns {
+            h.btn[idx(*b)] = true;
+        }
+        h
+    }
+
+    fn offs_balance(outs: &[Out]) -> i32 {
+        // every note on is matched by an off
+        let mut n = 0;
+        for o in outs {
+            if let Out::Midi([st, _, v]) = o {
+                match st & 0xF0 {
+                    0x90 if *v > 0 => n += 1,
+                    0x80 => n -= 1,
+                    _ => {}
+                }
+            }
+        }
+        n
+    }
+
+    #[test]
+    fn nothing_is_left_sounding() {
+        let p = Params::new();
+        let cfg = Cfg { key: 0, octave: 3, scale: vec![0, 2, 4, 5, 7, 9, 11], on: true };
+        let mut b = Brain::default();
+        let mut all = Vec::new();
+        let rest = Held::default();
+        all.extend(b.step(rest, &cfg, &p));
+        // drums: press and release each face button
+        for x in [Button::South, Button::East, Button::West, Button::North] {
+            all.extend(b.step(held(&[x]), &cfg, &p));
+            all.extend(b.step(rest, &cfg, &p));
+        }
+        // d-pad: up, slide to right without letting go, let go
+        all.extend(b.step(held(&[Button::DPadUp]), &cfg, &p));
+        all.extend(b.step(held(&[Button::DPadUp, Button::DPadRight]), &cfg, &p));
+        all.extend(b.step(held(&[Button::DPadRight]), &cfg, &p));
+        all.extend(b.step(rest, &cfg, &p));
+        // stick: push up, sweep round, let go
+        for (x, y) in [(0.0, 1.0), (0.7, 0.7), (1.0, 0.0), (0.0, -1.0), (0.1, 0.1)] {
+            all.extend(b.step(Held { l: (x, y), ..rest }, &cfg, &p));
+        }
+        assert_eq!(offs_balance(&all), 0, "{all:?}");
+        assert!(b.note.is_none() && b.chord_on.is_none());
+        // the stick played up the scale: C, then D (up-right), E (right) … and G (down)
+        let ons: Vec<u8> = all.iter().filter_map(|o| if let Out::Midi([0x90, n, v]) = o { (*v == 100).then_some(*n) } else { None }).collect();
+        assert_eq!(ons, vec![48, 50, 52, 55]);
+    }
+
+    #[test]
+    fn a_note_held_by_the_stick_and_a_chord_sounds_once() {
+        let p = Params::new();
+        let cfg = Cfg { key: 0, octave: 3, scale: vec![0, 2, 4, 5, 7, 9, 11], on: true };
+        let mut b = Brain::default();
+        let rest = Held::default();
+        let mut all = b.step(rest, &cfg, &p);
+        // chord I (C E G, an octave down) and the stick on G (down), then the chord let go first
+        all.extend(b.step(Held { l: (0.0, -1.0), ..held(&[Button::DPadUp]) }, &cfg, &p));
+        all.extend(b.step(Held { l: (0.0, -1.0), ..rest }, &cfg, &p));
+        all.extend(b.step(rest, &cfg, &p));
+        assert_eq!(offs_balance(&all), 0, "{all:?}");
+        // the ledger itself: held twice, one note on; let go twice, one note off — on the second
+        let mut out = Vec::new();
+        b.key_on(55, 100, &mut out);
+        b.key_on(55, 96, &mut out);
+        assert_eq!(out, vec![Out::Midi([0x90, 55, 100])]);
+        b.key_off(55, &mut out);
+        assert_eq!(out.len(), 1);
+        b.key_off(55, &mut out);
+        assert_eq!(out.last(), Some(&Out::Midi([0x80, 55, 0])));
+    }
+
+    #[test]
+    fn back_stops_everything() {
+        let p = Params::new();
+        let cfg = Cfg::default();
+        let mut b = Brain::default();
+        let rest = Held::default();
+        let mut all = b.step(rest, &cfg, &p);
+        all.extend(b.step(Held { l: (0.0, 1.0), lt: 1.0, ..held(&[Button::DPadUp, Button::South]) }, &cfg, &p));
+        let stop = b.step(Held { l: (0.0, 1.0), lt: 1.0, ..held(&[Button::DPadUp, Button::South, Button::Select]) }, &cfg, &p);
+        assert!(stop.contains(&Out::Panic));
+        all.extend(stop);
+        assert_eq!(offs_balance(&all), 0);
+        assert!(!b.sustain);
+    }
+
+    #[test]
+    fn a_trigger_or_stick_pushed_at_rest_does_nothing() {
+        // a pad whose trigger and stick read pressed from the start, untouched
+        let p = Params::new();
+        let cfg = Cfg::default();
+        let mut b = Brain::default();
+        for _ in 0..50 {
+            let out = b.step(Held { l: (0.0, 1.0), lt: 0.45, rt: 0.6, ..Held::default() }, &cfg, &p);
+            assert!(out.is_empty(), "{out:?}");
+        }
+        assert!(!p.arp_on.load(Relaxed));
     }
 }

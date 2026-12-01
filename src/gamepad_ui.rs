@@ -76,8 +76,10 @@ impl App {
             for id in &st.ids {
                 ui.label(RichText::new(id).monospace().size(11.0).color(text_dim()));
             }
+            ui.label(RichText::new(if st.raw.is_empty() { "Move a stick…".to_string() } else { st.raw.clone() }).monospace().size(12.0).color(Color32::from_rgb(0x6c, 0xd8, 0xff)));
+            ui.label(RichText::new("Buttons, newest first:").size(11.0).color(text_dim()));
             if st.log.is_empty() {
-                ui.label(RichText::new("Press something on the controller…").color(text_dim()));
+                ui.label(RichText::new("Press a button on the controller…").color(text_dim()));
             }
             for l in st.log.iter().rev() {
                 ui.label(RichText::new(l).monospace().size(12.0));
