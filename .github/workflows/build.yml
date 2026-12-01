@@ -75,6 +75,8 @@ jobs:
 
   macos:
     runs-on: macos-latest
+    # GitHub's Mac runners are sometimes at capacity: a missing Mac build mustn't fail the release
+    continue-on-error: true
     needs: [linux]
     steps:
       - uses: actions/checkout@v4
