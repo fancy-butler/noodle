@@ -77,15 +77,18 @@ impl App {
             // as many columns of cards as fit (a card wants ~620 px)
             let avail = ui.available_width();
             let cols = ((avail / 640.0).floor() as usize).max(1);
-            let card_w = avail / cols as f32 - 36.0;
+            let card_w = avail / cols as f32 - 48.0;
             for g in &groups {
                 if !self.s.scales_group.is_empty() && *g != self.s.scales_group {
                     continue;
                 }
                 ui.add_space(6.0);
                 ui.label(RichText::new(*g).size(17.0).strong().color(YOURS));
-                ui.horizontal_wrapped(|ui| {
-            for (i, sc) in SCALES.iter().enumerate().filter(|(_, sc)| sc.group == *g) {
+                let idx: Vec<usize> = SCALES.iter().enumerate().filter(|(_, sc)| sc.group == *g).map(|(i, _)| i).collect();
+                for row in idx.chunks(cols) {
+                ui.horizontal_top(|ui| {
+            for &i in row {
+                let sc = &SCALES[i];
                 let id = PLAY_ID + i as i32;
                 let speller = theory::Speller::for_scale(root, sc);
                 let steps = scale_steps(root_pc, sc.steps, 320);
@@ -146,6 +149,8 @@ impl App {
                 });
             }
                 });
+                ui.add_space(6.0);
+                }
             }
         });
         if let Some((id, steps)) = play {

@@ -189,6 +189,12 @@ pub struct Settings {
     pub learn_chart: Option<usize>,
     /// Learn: which version of a transposing instrument (B♭ / A clarinet…)
     pub learn_tr: usize,
+    /// Learn › Chords and the chord drill: genre, progression, key (None = the genre's usual), speed, times through
+    pub chords_genre: usize,
+    pub chords_prog: usize,
+    pub chords_key: Option<u8>,
+    pub chords_speed: f32,
+    pub chords_times: u8,
     /// the tuner's input and reference pitch
     pub mic_name: Option<String>,
     pub a4: f32,
@@ -421,6 +427,11 @@ impl Default for Settings {
             scales_group: String::new(),
             learn_chart: None,
             learn_tr: 0,
+            chords_genre: 0,
+            chords_prog: 0,
+            chords_key: None,
+            chords_speed: 1.0,
+            chords_times: 2,
             mic_name: None,
             a4: 440.0,
             g_best: Default::default(),

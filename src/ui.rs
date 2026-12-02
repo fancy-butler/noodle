@@ -32,6 +32,8 @@ mod pages;
 mod scales_ui;
 #[path = "tuner_ui.rs"]
 mod tuner_ui;
+#[path = "chords_ui.rs"]
+mod chords_ui;
 #[path = "synth_ui.rs"]
 mod synth_ui;
 #[path = "xy_ui.rs"]
@@ -2074,6 +2076,13 @@ impl eframe::App for App {
                 }
                 if let Some(c) = std::env::var("NOODLE_CHART").ok().and_then(|v| v.parse().ok()) {
                     self.s.learn_chart = Some(c);
+                }
+                if let Some(g) = std::env::var("NOODLE_GENRE").ok().and_then(|v| v.parse().ok()) {
+                    self.s.chords_genre = g;
+                }
+                if std::env::var("NOODLE_CHORD_GAME").is_ok() {
+                    let g = self.s.chords_genre;
+                    self.start_chord_drill(g, 0);
                 }
                 if let Some(t) = std::env::var("NOODLE_AIM").ok().and_then(|v| v.parse().ok()) {
                     self.tune_target = Some(t);

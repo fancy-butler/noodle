@@ -73,6 +73,8 @@ impl App {
                 self.menu_drill(ui);
                 ui.add_space(16.0);
                 ui.vertical(|ui| {
+                    panel_card(ui, "CHORD DRILL", |ui| self.menu_chords(ui));
+                    ui.add_space(16.0);
                     self.menu_tune(ui);
                     ui.add_space(16.0);
                     self.menu_bests(ui);

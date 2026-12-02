@@ -62,6 +62,22 @@ impl App {
         let _ = self.tx.send(Cmd::SongPlay(true));
     }
 
+    /// Start the game on a chart made here (the chord drill): visible on small keyboards,
+    /// heard or not per "Hear the targets", from the top.
+    pub(super) fn start_game_chart(&mut self, chart: Arc<crate::song::Song>, name: String) {
+        self.show_results = false;
+        if let (Some(lo), Some(hi)) = (chart.notes.iter().map(|n| n.key).min(), chart.notes.iter().map(|n| n.key).max()) {
+            if self.s.kb_size < 88 && (lo < self.range().0 || hi > self.range().1) && hi - lo < self.s.kb_size {
+                self.s.kb_lo = (lo / 12) * 12;
+            }
+        }
+        self.set_song(Some(chart.clone()), if self.s.g_hear { 0 } else { 1 });
+        self.p.song_wait.store(false, Relaxed);
+        self.song_wait = false;
+        self.game = Some(Game::new(chart, 1, self.s.g_any_octave, name));
+        let _ = self.tx.send(Cmd::SongPlay(true));
+    }
+
     pub(super) fn game_tick(&mut self) {
         let now = now_s(&self.t0);
         let pos = self.p.song_pos.get();

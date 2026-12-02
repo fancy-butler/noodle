@@ -205,6 +205,44 @@ pub fn make_drill(cfg: &DrillCfg, scale: &Scale, name: &str) -> Song {
     Song { name: name.to_string(), notes, evs, dur, channels: 1, programs, notes_per_ch: npc, own_sound: true, qpm: 120.0, bars: Vec::new(), compound: None, rhythm: String::new() }
 }
 
+/// A chord drill: each chord of the progression held for its beats, all its notes at once,
+/// `times` times through, after a bar of clicks.
+pub fn make_chords(voicings: &[Vec<u8>], beats: f64, bpm: f32, times: usize, bank: i32, program: i32, name: &str) -> Song {
+    let spb = 60.0 / bpm.clamp(30.0, 300.0) as f64;
+    let lead = 4.0;
+    let mut notes = Vec::new();
+    let mut evs = vec![SongEv { t: 0.0, ch: 0, st: 0xB0, d1: 0, d2: bank.clamp(0, 127) as u8 }, SongEv { t: 0.0, ch: 0, st: 0xC0, d1: program.clamp(0, 127) as u8, d2: 0 }];
+    let mut beat = lead;
+    for _ in 0..times.max(1) {
+        for v in voicings {
+            let start = beat * spb;
+            let end = start + (beats * spb * 0.92).max(0.1);
+            for &k in v {
+                notes.push(SongNote { start, end, key: k, vel: 90, ch: 0 });
+                evs.push(SongEv { t: start, ch: 0, st: 0x90, d1: k, d2: 90 });
+                evs.push(SongEv { t: end, ch: 0, st: 0x80, d1: k, d2: 0 });
+            }
+            beat += beats;
+        }
+    }
+    let end_beat = beat.ceil() + 1.0;
+    let mut b = 0.0;
+    while b < end_beat {
+        let accent = (b as i64) % 4 == 0;
+        let t = b * spb;
+        let k = if accent { 76 } else { 77 };
+        evs.push(SongEv { t, ch: 9, st: 0x90, d1: k, d2: if accent { 110 } else { 80 } });
+        evs.push(SongEv { t: t + 0.05, ch: 9, st: 0x80, d1: k, d2: 0 });
+        b += 1.0;
+    }
+    evs.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap());
+    let mut programs = [-1i16; 16];
+    programs[0] = program as i16;
+    let mut npc = [0u32; 16];
+    npc[0] = notes.len() as u32;
+    Song { name: name.to_string(), notes, evs, dur: end_beat * spb + 0.3, channels: 1, programs, notes_per_ch: npc, own_sound: true, qpm: bpm, bars: Vec::new(), compound: None, rhythm: String::new() }
+}
+
 pub struct Popup {
     pub text: &'static str,
     pub key: u8,
