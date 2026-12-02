@@ -191,6 +191,8 @@ pub struct Settings {
     /// Learn › Scales: root and group shown
     pub scales_root: usize,
     pub scales_group: String,
+    /// Learn › Scales: piano fingering under each scale
+    pub scales_piano: bool,
     /// Learn › Fingering charts: the chart you're looking at (your instrument's if none)
     pub learn_chart: Option<usize>,
     /// Learn: which version of a transposing instrument (B♭ / A clarinet…)
@@ -439,6 +441,7 @@ impl Default for Settings {
             prac_speed: 1.0,
             scales_root: 2,
             scales_group: String::new(),
+            scales_piano: false,
             learn_chart: None,
             learn_tr: 0,
             chords_genre: 0,

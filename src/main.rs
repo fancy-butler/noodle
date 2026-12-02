@@ -18,6 +18,7 @@ mod tuner;
 mod progressions;
 mod fretboard;
 mod stretch;
+mod piano_fing;
 mod collections;
 mod controllers;
 mod audio;

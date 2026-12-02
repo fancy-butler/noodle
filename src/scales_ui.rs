@@ -37,6 +37,7 @@ impl App {
                 }
             }
             ui.toggle_value(&mut self.orn_help_loop, "🔁 Loop").on_hover_text("Play it over and over");
+            ui.toggle_value(&mut self.s.scales_piano, "🖐 Piano fingering").on_hover_text("Right- and left-hand fingers under each scale (1 = thumb … 5 = little finger), going up; come down with the same fingers in reverse");
             if ui.button("■").on_hover_text("Stop").clicked() {
                 self.orn_play.gen.fetch_add(1, Relaxed);
                 self.orn_play.ex.store(-1, Relaxed);
@@ -121,7 +122,8 @@ impl App {
                     let (r, _) = ui.allocate_exact_size(Vec2::new(w, 124.0), Sense::hover());
                     draw_example(ui.painter(), r, &steps, &speller, ink_col(self.s.score_dark), false, if playing == id { at } else { -1 }, self.s.score_dark, self.music_font);
                     // the note names and degrees under the notes going up (same x as the staff)
-                    let (nr, _) = ui.allocate_exact_size(Vec2::new(w, 34.0), Sense::hover());
+                    let piano = self.s.scales_piano.then(|| crate::piano_fing::fingering(root_pc, sc.steps));
+                    let (nr, _) = ui.allocate_exact_size(Vec2::new(w, if piano.is_some() { 72.0 } else { 34.0 }), Sense::hover());
                     let sp = 9.0f32;
                     let x0 = r.left() + 10.0 + sp * 5.0;
                     let span = r.right() - 16.0 - x0;
@@ -136,6 +138,24 @@ impl App {
                         ui.painter().text(Pos2::new(x, nr.top() + 8.0), Align2::CENTER_CENTER, speller.name(key % 12), FontId::proportional(13.0), col);
                         let deg = if k + 1 == up { "8" } else { theory::degree_name(sc.steps, iv) };
                         ui.painter().text(Pos2::new(x, nr.top() + 25.0), Align2::CENTER_CENTER, deg, FontId::proportional(11.5), text_dim());
+                        if let Some(pf) = &piano {
+                            let rh = pf.right.get(k).copied().unwrap_or(0);
+                            let lh = pf.left.get(k).copied().unwrap_or(0);
+                            ui.painter().text(Pos2::new(x, nr.top() + 44.0), Align2::CENTER_CENTER, rh.to_string(), FontId::proportional(13.0), LIVE);
+                            ui.painter().text(Pos2::new(x, nr.top() + 62.0), Align2::CENTER_CENTER, lh.to_string(), FontId::proportional(13.0), ARP);
+                        }
+                    }
+                    if let Some(pf) = &piano {
+                        ui.painter().text(Pos2::new(nr.left() + 6.0, nr.top() + 44.0), Align2::LEFT_CENTER, "RH", FontId::proportional(11.0), LIVE);
+                        ui.painter().text(Pos2::new(nr.left() + 6.0, nr.top() + 62.0), Align2::LEFT_CENTER, "LH", FontId::proportional(11.0), ARP);
+                        let x_end = x0 + span * up as f32 / n + 10.0;
+                        ui.painter().text(
+                            Pos2::new(x_end, nr.top() + 53.0),
+                            Align2::LEFT_CENTER,
+                            if pf.standard { "standard fingering" } else { "suggested: no standard for this scale — thumb off the black keys" },
+                            FontId::proportional(11.0),
+                            text_dim(),
+                        );
                     }
                     ui.add(egui::Label::new(RichText::new(sc.hint).size(13.0)).wrap());
                     let d = theory::describe(sc.steps);

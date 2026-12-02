@@ -2112,6 +2112,9 @@ impl eframe::App for App {
                 if let Some(k) = std::env::var("NOODLE_HOLD").ok().and_then(|v| v.parse::<usize>().ok()) {
                     self.held[0][k.min(127)] = 100;
                 }
+                if std::env::var("NOODLE_PIANO_FING").is_ok() {
+                    self.s.scales_piano = true;
+                }
                 if std::env::var("NOODLE_SCALE_ON").is_ok() {
                     self.scale_on = true;
                 }
