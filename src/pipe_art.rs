@@ -491,7 +491,7 @@ fn chart_layout(chart: &crate::fingering::Chart) -> (f32, Vec<Spot>, Vec<f32>, V
         ];
         return (0.5, v, vec![0.48], vec![]);
     }
-    if chart.name.starts_with("Clarinet") {
+    if chart.name.starts_with("Clarinet") || chart.name.starts_with("Bass clarinet") {
         // clarinet chart: register key + thumb hole left, A and G♯ keys at the top right,
         // LH 1-2-3, the LH pinky cluster, side E♭ key, RH 1-2-3 with the B sliver, RH pinky cluster
         let v = vec![
@@ -516,6 +516,11 @@ fn chart_layout(chart: &crate::fingering::Chart) -> (f32, Vec<Spot>, Vec<f32>, V
             sp(0.70, 0.93, 0.13, 0.07, Tag, "F♯"),
             sp(0.84, 0.93, 0.13, 0.07, Tag, "G♯"),
         ];
+        let mut v = v;
+        if chart.name.starts_with("Bass clarinet") {
+            // the low E♭ key, by the right little finger
+            v.push(sp(0.30, 0.90, 0.16, 0.07, Tag, "lo E♭"));
+        }
         return (0.5, v, vec![0.48], vec![]);
     }
     if chart.name.starts_with("Ocarina") {

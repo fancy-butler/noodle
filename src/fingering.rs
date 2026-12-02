@@ -480,7 +480,7 @@ pub const CHARTS: &[Chart] = &[
     },
     Chart {
         name: "Clarinet (Boehm)",
-        source: "Woodwind Fingering Guide (wfg.woodwind.org, Timothy Reichard et al.), basic fingering chart for Boehm-system clarinet",
+        source: "Woodwind Fingering Guide (wfg.woodwind.org, Timothy Reichard et al.), basic fingering chart for Boehm-system clarinet; checked against clarinetfingeringchart.com from E3 to E6",
         holes: &[
             (Key, "register key"),
             (Thumb, "thumb hole"),
@@ -526,6 +526,7 @@ pub const CHARTS: &[Chart] = &[
             f(68, "OOOCOOOOOOOOOOOOOOOO"), // G#4  G#---|---
             f(69, "OOCOOOOOOOOOOOOOOOOO"), // A4  A---|---
             f(70, "COCOOOOOOOOOOOOOOOOO"), // Bb4  R A---|---
+            a(70, "COCOOOOOOOOCOOOOOOOO"), // Bb4  R A + side key (resonance)
             f(71, "CCOOCCCCOOOOCCCOOOOO"), // B4  RT 123E|123
             f(72, "CCOOCCCOOOOOCCCOOCOO"), // C5  RT 123|123F
             f(73, "CCOOCCCOOCOOCCCOOOOO"), // C#5  RT 123F#|123
@@ -542,7 +543,7 @@ pub const CHARTS: &[Chart] = &[
             f(84, "CCOOOOOOOOOOOOOOOOOO"), // C6  RT ---|---
             f(85, "CCOOOCCOOOOOCCOOOOOO"), // C#6  RT -23|12-
             f(86, "CCOOOCCOOOOOCOOOOOOC"), // D6  RT -23|1--G#
-            q(87, "CCOOOCCOOOOOCOOCOOOC"), // D#6  RT -23|1-B-G#
+            f(87, "CCOOOCCOOOOOCOOCOOOC"), // D#6  RT -23|1-B-G#
             f(88, "CCOOOCCOOOOOOOOOOOOC"), // E6  RT -23|---G#
             f(89, "CCOOOCCOOOCOOOOOOOOC"), // F6  RT -23C#|---G#
             f(90, "CCOOOCOOOOOOOOOOOOOC"), // F#6  RT -2-|---G#
@@ -851,6 +852,80 @@ pub const CHARTS: &[Chart] = &[
             f(91, "C CCCO C CCCC O"),
         ],
     },
+    Chart {
+        name: "Bass clarinet (to low E♭)",
+        source: "Bass Clarinet/Alto Clarinet/Contralto Clarinet Fingering Chart (W33F); checked against W26CLB and the Valanzola Master Bass Clarinet chart",
+        holes: &[
+            (Key, "register key"),
+            (Thumb, "thumb hole"),
+            (Key, "A key"),
+            (Key, "G♯ key"),
+            (Front, "LH 1st"),
+            (Front, "LH 2nd"),
+            (Front, "LH 3rd"),
+            (Key, "LH pinky E/B"),
+            (Key, "LH pinky F/C"),
+            (Key, "LH pinky F♯/C♯"),
+            (Key, "LH pinky C♯/G♯"),
+            (Key, "side key E♭/B♭"),
+            (Front, "RH 1st"),
+            (Front, "RH 2nd"),
+            (Front, "RH 3rd"),
+            (Small, "B/F♯ sliver"),
+            (Key, "RH pinky E/B"),
+            (Key, "RH pinky F/C"),
+            (Key, "RH pinky F♯/C♯"),
+            (Key, "RH pinky G♯/D♯"),
+            (Key, "low E♭ (RH pinky)"),
+        ],
+        breaks: &[12],
+        note: "Written pitch, treble clef: sounds a major ninth lower. The same fingerings as the soprano clarinet up to G6, plus the low E♭ key; where a note has a left or right little-finger choice, the first one the W33F chart shows. The chart's harmonic fingerings for the top notes aren't shown.",
+        trans: &[("Bass clarinet (B♭), treble clef", -14), ("Written pitch", 0)],
+        fings: &[
+            f(51, "OCOOCCCCOOOOCCCOOOOOC"), // Eb3  T 123E|123 + low Eb
+            f(52, "OCOOCCCCOOOOCCCOOOOOO"), // E3  T 123E|123
+            f(53, "OCOOCCCOOOOOCCCOOCOOO"), // F3  T 123|123F
+            f(54, "OCOOCCCOOOOOCCCOOOCOO"), // F#3  T 123|123 + RH F#
+            f(55, "OCOOCCCOOOOOCCCOOOOOO"), // G3  T 123|123
+            f(56, "OCOOCCCOOOOOCCCOOOOCO"), // G#3  T 123|123G#
+            f(57, "OCOOCCCOOOOOCCOOOOOOO"), // A3  T 123|12-
+            f(58, "OCOOCCCOOOOOCOOOOOOOO"), // Bb3  T 123|1--
+            f(59, "OCOOCCCOOOOOOCOOOOOOO"), // B3  T 123|-2-
+            f(60, "OCOOCCCOOOOOOOOOOOOOO"), // C4  T 123|---
+            f(61, "OCOOCCCOOOCOOOOOOOOOO"), // C#4  T 123C#|---
+            f(62, "OCOOCCOOOOOOOOOOOOOOO"), // D4  T 12-|---
+            f(63, "OCOOCCOOOOOCOOOOOOOOO"), // D#4  T 12-|4---
+            f(64, "OCOOCOOOOOOOOOOOOOOOO"), // E4  T 1--|---
+            f(65, "OCOOOOOOOOOOOOOOOOOOO"), // F4  T ---|---
+            f(66, "OOOOCOOOOOOOOOOOOOOOO"), // F#4  1--|---
+            f(67, "OOOOOOOOOOOOOOOOOOOOO"), // G4  ---|---
+            f(68, "OOOCOOOOOOOOOOOOOOOOO"), // G#4  G#---|---
+            f(69, "OOCOOOOOOOOOOOOOOOOOO"), // A4  A---|---
+            f(70, "COCOOOOOOOOOOOOOOOOOO"), // Bb4  R A---|---
+            a(70, "COCOOOOOOOOCOOOOOOOOO"), // Bb4  R A + side key (resonance)
+            f(71, "CCOOCCCCOOOOCCCOOOOOO"), // B4  RT 123E|123
+            f(72, "CCOOCCCOOOOOCCCOOCOOO"), // C5  RT 123|123F
+            f(73, "CCOOCCCOOOOOCCCOOOCOO"), // C#5  RT 123|123 + RH C#
+            f(74, "CCOOCCCOOOOOCCCOOOOOO"), // D5  RT 123|123
+            f(75, "CCOOCCCOOOOOCCCOOOOCO"), // D#5  RT 123|123G#
+            f(76, "CCOOCCCOOOOOCCOOOOOOO"), // E5  RT 123|12-
+            f(77, "CCOOCCCOOOOOCOOOOOOOO"), // F5  RT 123|1--
+            f(78, "CCOOCCCOOOOOOCOOOOOOO"), // F#5  RT 123|-2-
+            f(79, "CCOOCCCOOOOOOOOOOOOOO"), // G5  RT 123|---
+            f(80, "CCOOCCCOOOCOOOOOOOOOO"), // G#5  RT 123C#|---
+            f(81, "CCOOCCOOOOOOOOOOOOOOO"), // A5  RT 12-|---
+            f(82, "CCOOCCOOOOOCOOOOOOOOO"), // Bb5  RT 12-|4---
+            f(83, "CCOOCOOOOOOOOOOOOOOOO"), // B5  RT 1--|---
+            f(84, "CCOOOOOOOOOOOOOOOOOOO"), // C6  RT ---|---
+            f(85, "CCOOOCCOOOOOCCOOOOOOO"), // C#6  RT -23|12-
+            f(86, "CCOOOCCOOOOOCOOOOOOCO"), // D6  RT -23|1--G#
+            f(87, "CCOOOCCOOOOOCOOCOOOCO"), // D#6  RT -23|1-B-G#
+            f(88, "CCOOOCCOOOOOOOOOOOOCO"), // E6  RT -23|---G#
+            f(89, "CCOOOCCOOOCOOOOOOOOCO"), // F6  RT -23C#|---G#
+            f(90, "CCOOOCOOOOOOOOOOOOOCO"), // F#6  RT -2-|---G#
+            f(91, "CCOOOCOOOOOOCCOOOOOCO"), // G6  RT -2-|12-G#
+        ],
+    },
 ];
 
 /// Parsed states (0 open, 1 closed, 2 half) for a chart entry.
@@ -917,6 +992,12 @@ pub fn chart_for_sound(name: &str) -> Option<(usize, usize)> {
         let c = find("Trumpet")?;
         let t = if n.contains(" c ") || n.ends_with(" c") { 1 } else { 0 };
         return Some((c, t));
+    }
+    if n.contains("clarinet") && n.contains("bass") {
+        return find("Bass clarinet").map(|c| (c, 0));
+    }
+    if n.contains("fife") {
+        return find("Fife").map(|c| (c, 0));
     }
     if n.contains("clarinet") {
         let c = find("Clarinet")?;
