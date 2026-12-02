@@ -23,12 +23,72 @@ impl App {
         }
         self.uil_prev = Some((self.s.drone_mode, self.s.pipe_idx, self.s.kb_octave, self.s.fing_idx, self.s.scale_root));
         self.uil_mode = true;
-        self.s.pipe_idx = 3;
+        // the chanter you had last in Bagpipes (the uilleann set the first time)
+        let pipe = self.s.bag_pipe.min(crate::pipes::PIPES.len() - 1);
+        self.select_pipe(pipe);
         self.set_drone_mode(1);
-        self.s.fing_idx = self.uil_chart();
         self.s.fing_tr = 0;
         // computer key A on the chanter's bottom D's octave (C4)
         self.s.kb_octave = 4;
+    }
+
+    /// Bagpipes mode's chanter picker, across the top.
+    pub(super) fn bag_row(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("Chanter").color(text_dim()));
+            for (i, pp) in crate::pipes::PIPES.iter().enumerate() {
+                let on = self.s.pipe_idx == i;
+                let b = egui::Button::new(RichText::new(pp.name).size(13.5).color(if on { Color32::BLACK } else { fg() })).fill(if on { LIVE } else { card_bg() }).corner_radius(6.0);
+                if ui.add(b).clicked() && !on {
+                    self.s.bag_pipe = i;
+                    self.select_pipe(i);
+                    self.set_drone_mode(1);
+                }
+            }
+        });
+    }
+
+    /// Bagpipes mode for every chanter but the uilleann: its picture, the note's fingering big
+    /// (where Noodle has a chart for it), and the pipes' controls beside.
+    pub(super) fn bag_screen(&mut self, ui: &mut egui::Ui, rect: Rect) {
+        let pipe = self.s.pipe_idx.min(crate::pipes::PIPES.len() - 1);
+        let pp = &crate::pipes::PIPES[pipe];
+        let side_w = (rect.width() * 0.36).clamp(320.0, 460.0);
+        let pic_r = Rect::from_min_max(rect.min, Pos2::new(rect.right() - side_w - 10.0, rect.bottom()));
+        let side = Rect::from_min_max(Pos2::new(rect.right() - side_w, rect.top()), rect.max);
+        let p = ui.painter_at(pic_r);
+        p.rect_filled(pic_r, 16.0, card_bg());
+        p.text(Pos2::new(pic_r.left() + 18.0, pic_r.top() + 12.0), Align2::LEFT_TOP, pp.name, FontId::proportional(22.0), fg());
+        let held = (0..128u8).rev().find(|k| self.held[0][*k as usize] > 0);
+        let now_key = held.or_else(|| self.song_playing_note());
+        let chart = crate::fingering::chart_for_pipe(pipe);
+        // the picture on the left, the fingering big on the right
+        let body = Rect::from_min_max(Pos2::new(pic_r.left() + 14.0, pic_r.top() + 50.0), Pos2::new(pic_r.right() - 14.0, pic_r.bottom() - 14.0));
+        let split = if chart.is_some() { body.left() + body.width() * 0.5 } else { body.right() };
+        let art = Rect::from_min_max(body.min, Pos2::new(split - 10.0, body.bottom()));
+        crate::pipe_art::draw(&p, art.shrink(10.0), pipe);
+        if let Some(c) = chart {
+            let fr = Rect::from_min_max(Pos2::new(split + 10.0, body.top() + 30.0), Pos2::new(body.right(), body.bottom() - 20.0));
+            let ch = &CHARTS[c];
+            let hit = now_key.and_then(|k| lookup(ch, k, true, 0));
+            match hit {
+                Some((e, exact)) => {
+                    let st = parse(e.states);
+                    let label = format!("{}{}", theory::note_name_oct(e.midi), if exact { "" } else { " (8va)" });
+                    let fw = (fr.height() * 0.42).min(fr.width());
+                    let cell = Rect::from_center_size(fr.center(), Vec2::new(fw, fr.height()));
+                    crate::pipe_art::draw_fingering(&p, cell, ch, Some(&st), &label, false, YOURS);
+                }
+                None => {
+                    p.text(fr.center(), Align2::CENTER_CENTER, "Play a note:\nits fingering shows here", FontId::proportional(16.0), text_dim());
+                }
+            }
+            p.text(Pos2::new(fr.center().x, body.top() + 8.0), Align2::CENTER_TOP, format!("Fingering · {}", ch.name), FontId::proportional(13.0), text_dim());
+        } else {
+            p.text(Pos2::new(pic_r.center().x, pic_r.bottom() - 30.0), Align2::CENTER_CENTER, "No fingering chart for this chanter yet — send one and it goes in.", FontId::proportional(12.5), text_dim());
+        }
+        let mut c = ui.new_child(UiBuilder::new().max_rect(side));
+        egui::ScrollArea::vertical().id_salt("bag_side").show(&mut c, |ui| self.drone_card(ui));
     }
 
     pub(super) fn exit_uilleann(&mut self) {

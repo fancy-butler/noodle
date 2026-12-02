@@ -2069,7 +2069,15 @@ impl eframe::App for App {
                             (1, Some(&t)) => self.s.tunes_lib = t == 0,
                             (2, Some(&t)) => self.s.learn_tab = t,
                             (3, Some(&t)) => self.s.setup_tab = t,
-                            (0, Some(&t)) => self.s.play_view = t,
+                            (0, Some(&t)) => {
+                                self.s.play_view = t;
+                                if matches!(t, 1 | 3 | 4) {
+                                    if let Some(pi) = std::env::var("NOODLE_PIPE").ok().and_then(|v| v.parse().ok()) {
+                                        self.s.bag_pipe = pi;
+                                    }
+                                    self.set_mode(t as usize);
+                                }
+                            }
                             _ => {}
                         }
                         self.s.page = pg;
@@ -2087,6 +2095,12 @@ impl eframe::App for App {
                 if let Some(i) = std::env::var("NOODLE_SHAPES").ok().and_then(|v| v.parse().ok()) {
                     self.s.chords_shapes = Some(i);
                     self.s.strung = i;
+                }
+                if let Some(pi) = std::env::var("NOODLE_PIPE").ok().and_then(|v| v.parse().ok()) {
+                    self.s.bag_pipe = pi;
+                }
+                if let Some(k) = std::env::var("NOODLE_HOLD").ok().and_then(|v| v.parse::<usize>().ok()) {
+                    self.held[0][k.min(127)] = 100;
                 }
                 if std::env::var("NOODLE_SCALE_ON").is_ok() {
                     self.scale_on = true;
@@ -2290,9 +2304,16 @@ impl eframe::App for App {
                     return;
                 }
                 if self.uil_mode {
+                    // Bagpipes: the chanter picker, then the uilleann set or any other pipe
+                    self.bag_row(ui);
+                    ui.add_space(4.0);
                     let rect = ui.available_rect_before_wrap();
                     ui.allocate_rect(rect, Sense::hover());
-                    self.uil_screen(ui, rect);
+                    if self.s.pipe_idx == 3 {
+                        self.uil_screen(ui, rect);
+                    } else {
+                        self.bag_screen(ui, rect);
+                    }
                     return;
                 }
                 if synth_rack {

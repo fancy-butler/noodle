@@ -53,7 +53,7 @@ impl App {
                 (5, "🕹 Synth", "The fun stuff: drums, arpeggiator, filter and effects, retro and chip sounds"),
                 (1, "Accordion", "Turn Noodle into a button accordion: Irish, Scottish, French, English diatonics, C-griff, B-griff, bayan, Finnish. Space is the bellows."),
                 (3, "Ocarina", "A big 12-hole ocarina that shows which holes to cover for every note you play, and the next one in a song"),
-                (4, "Uilleann", "A full set of uilleann pipes: chanter, drones and regulators, recorded or modelled, all in one place"),
+                (4, "Bagpipes", "Bagpipes, all in one place: pick a chanter — Highland, smallpipes, uilleann (with its regulators), Border, Northumbrian, gaitas, gaida… — with its drones and live fingering"),
             ] {
                 let on = cur == i;
                 let b = egui::Button::new(RichText::new(n).size(14.0).color(if on { Color32::BLACK } else { fg() })).fill(if on { LIVE } else { Color32::TRANSPARENT }).min_size(Vec2::new(0.0, 26.0));
