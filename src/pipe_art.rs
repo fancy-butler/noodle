@@ -727,7 +727,10 @@ pub fn draw_ocarina(p: &Painter, area: Rect, states: Option<&[u8]>, a: f32, glaz
         hole(oc_pt(ub, *x, *y), r * ub.width() / 785.0, st(if j == 0 { 0 } else { 5 }));
     }
     let fs = (bh * 0.045).clamp(9.0, 18.0);
-    p.text(oc_pt(ub, 20.0, 330.0), Align2::RIGHT_CENTER, "underneath:\nthumb holes", FontId::proportional(fs), paper.gamma_multiply(0.75));
+    // the label only where it fits (not in a chart's little cells, where it ran into the next one)
+    if bh > 160.0 {
+        p.text(oc_pt(ub, 20.0, 330.0), Align2::RIGHT_CENTER, "underneath:\nthumb holes", FontId::proportional(fs), paper.gamma_multiply(0.75));
+    }
     if bh > 110.0 {
         p.text(oc_pt(ub, 330.0, 250.0) - Vec2::new(0.0, 26.0 * ub.width() / 785.0 + fs * 0.2), Align2::CENTER_BOTTOM, "L", FontId::proportional(fs), paper.gamma_multiply(0.8));
         p.text(oc_pt(ub, 470.0, 290.0) - Vec2::new(0.0, 26.0 * ub.width() / 785.0 + fs * 0.2), Align2::CENTER_BOTTOM, "R", FontId::proportional(fs), paper.gamma_multiply(0.8));

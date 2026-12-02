@@ -199,16 +199,22 @@ impl App {
                         }
                     });
                     ui.label(RichText::new("Click a fingering to hear its note.").size(12.0).color(text_dim()));
+                    if chart.name.starts_with("Ocarina") {
+                        ui.label(RichText::new("The small view under each one is the underside: the two thumb holes.").size(12.0).color(text_dim()));
+                    }
                 });
             }
             ui.label(RichText::new(format!("Transcribed from: {}.  ? = hard to read on that chart, please confirm.", chart.source)).size(11.0).color(text_dim()));
-            let per_row = ((ui.available_width() / 78.0) as usize).clamp(6, 16);
+            // a wide instrument (the ocarina, seen from above) gets wide cells
+            let cw = if chart.name.starts_with("Ocarina") { 156.0 } else { 78.0 };
+            let ch = if chart.name.starts_with("Ocarina") { 170.0 } else { 230.0 };
+            let per_row = ((ui.available_width() / cw) as usize).clamp(4, 16);
             let tr = chart.trans.first().map(|t| t.1).unwrap_or(0) as i32;
             egui::ScrollArea::vertical().max_height(ui.ctx().content_rect().height() - 160.0).show(ui, |ui| {
             for row in chart.fings.chunks(per_row) {
-                let (r, resp) = ui.allocate_exact_size(Vec2::new(78.0 * per_row as f32, 230.0), Sense::click());
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(cw * per_row as f32, ch), Sense::click());
                 for (i, e) in row.iter().enumerate() {
-                    let cell = Rect::from_min_size(r.min + Vec2::new(i as f32 * 78.0, 0.0), Vec2::new(76.0, 230.0));
+                    let cell = Rect::from_min_size(r.min + Vec2::new(i as f32 * cw, 0.0), Vec2::new(cw - 2.0, ch));
                     let st = parse(e.states);
                     let label = format!("{}{}", theory::note_name_oct(e.midi), if e.check { " ?" } else { "" });
                     let label = if chart.name.starts_with("Sax") { format!("{label} wr.") } else { label };

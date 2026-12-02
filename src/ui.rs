@@ -2061,6 +2061,9 @@ impl eframe::App for App {
                 if let Some(v) = std::env::var("NOODLE_VIEW").ok().and_then(|v| v.parse().ok()) {
                     self.s.view = v;
                 }
+                if let Some(c) = std::env::var("NOODLE_CHART").ok().and_then(|v| v.parse().ok()) {
+                    self.s.learn_chart = Some(c);
+                }
                 if std::env::var("NOODLE_LIVE_DEMO").is_ok() {
                     // screenshots: chords (pressed a few ms apart, like hands do), then single notes
                     let t = now_s(&self.t0);
