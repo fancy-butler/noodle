@@ -29,16 +29,30 @@ impl App {
             self.s.tunes_lib = false;
         }
         self.lib_song = now;
-        let cur = if self.s.tunes_lib { 0 } else { 1 };
+        let cur = if self.tunes_prac { 2 } else if self.s.tunes_lib { 0 } else { 1 };
         let pick = sub_tabs(
             ui,
             cur,
-            &[(0, "📚 Library", "Your files, The Session, the klezmer collection, sets, or paste ABC"), (1, "🎼 Tune", "The loaded tune: score, transport, Feel, ornaments, Arrange, mix")],
+            &[
+                (0, "📚 Library", "Your files, The Session, the klezmer collection, sets, or paste ABC"),
+                (1, "🎼 Tune", "The loaded tune: score, transport, Feel, ornaments, Arrange, mix"),
+                (2, "🎧 Practice", "Learn from a recording: slow it down without changing the pitch, loop a passage, play along"),
+            ],
         );
         if pick != cur {
-            self.s.tunes_lib = pick == 0;
+            self.tunes_prac = pick == 2;
+            if pick != 2 {
+                self.s.tunes_lib = pick == 0;
+            }
         }
         ui.add_space(2.0);
+        if self.tunes_prac {
+            let r = ui.available_rect_before_wrap();
+            ui.allocate_rect(r, Sense::hover());
+            let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+            egui::ScrollArea::vertical().id_salt("practice").auto_shrink([false, false]).show(&mut c, |ui| self.practice_page(ui));
+            return;
+        }
         if self.s.tunes_lib || self.song.is_none() && self.score_pending.is_none() {
             let r = ui.available_rect_before_wrap();
             ui.allocate_rect(r, Sense::hover());

@@ -11,6 +11,16 @@ use rustysynth::Synthesizer;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU16, AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
 use std::sync::Arc;
 
+/// The practice player's messages.
+pub enum Prac {
+    Load(Arc<crate::stretch::Track>),
+    Play(bool),
+    Seek(f64),
+    Speed(f32),
+    Loop(Option<(f64, f64)>),
+    Unload,
+}
+
 pub struct AF32(AtomicU32);
 impl AF32 {
     pub fn new(v: f32) -> Self {
@@ -166,6 +176,10 @@ pub struct Params {
     /// the tracker: where it is (order << 16 | row), whether it's playing, its level
     pub trk_pos: AtomicU32,
     pub trk_playing: AtomicBool,
+    /// the practice player: where it is (s), playing, its level
+    pub prac_pos: AF32,
+    pub prac_playing: AtomicBool,
+    pub prac_vol: AF32,
     pub trk_vol: AF32,
     /// the lo-fi tape on the whole mix: on, and wow, noise, crunch, warmth, pump
     pub tape_on: AtomicBool,
@@ -326,6 +340,9 @@ impl Params {
             drum_rec: AtomicBool::new(false),
             trk_pos: AtomicU32::new(0),
             trk_playing: AtomicBool::new(false),
+            prac_pos: AF32::new(0.0),
+            prac_playing: AtomicBool::new(false),
+            prac_vol: AF32::new(0.8),
             trk_vol: AF32::new(0.8),
             tape_on: AtomicBool::new(false),
             tape_drums: AtomicBool::new(true),
@@ -438,6 +455,7 @@ pub enum Cmd {
     /// a chip drum kit on the drum channel (None = back to the SoundFont kit)
     DrumInst(Option<Arc<crate::native::InstDef>>),
     Tracker(crate::tracker::Msg),
+    Practice(Prac),
     SongPlay(bool),
     SongSeek(f64),
     Acc(AccMsg),
@@ -704,6 +722,8 @@ pub struct Engine {
     chain_b: u32,
     drum_inst: Option<Arc<crate::native::InstDef>>,
     trk: crate::tracker::Seq,
+    prac: Option<crate::stretch::Stretcher>,
+    prac_play: bool,
     tape: crate::lofi::Tape,
     /// the drum bus filter's state (per channel) and its smoothed setting
     dfilt: [[f32; 2]; 2],
@@ -866,6 +886,8 @@ impl Engine {
             chain_b: 0,
             drum_inst: None,
             trk: crate::tracker::Seq::new(sr),
+            prac: None,
+            prac_play: false,
             tape: crate::lofi::Tape::new(sr),
             dfilt: [[0.0; 2]; 2],
             dfilt_s: 0.5,
@@ -2404,6 +2426,45 @@ impl Engine {
         }
     }
 
+    // ---------- practice player ----------
+    fn prac_msg(&mut self, m: Prac) {
+        match m {
+            Prac::Load(t) => {
+                self.prac = Some(crate::stretch::Stretcher::new(t));
+                self.prac_play = false;
+            }
+            Prac::Unload => {
+                self.prac = None;
+                self.prac_play = false;
+            }
+            Prac::Play(on) => {
+                if let Some(p) = self.prac.as_mut() {
+                    if on && p.finished() {
+                        p.seek(0.0);
+                    }
+                    self.prac_play = on;
+                }
+            }
+            Prac::Seek(secs) => {
+                if let Some(p) = self.prac.as_mut() {
+                    let sr = p.track.sr as f64;
+                    p.seek(secs * sr);
+                }
+            }
+            Prac::Speed(v) => {
+                if let Some(p) = self.prac.as_mut() {
+                    p.speed = (v as f64).clamp(0.2, 2.0);
+                }
+            }
+            Prac::Loop(ab) => {
+                if let Some(p) = self.prac.as_mut() {
+                    let sr = p.track.sr as f64;
+                    p.looping = ab.map(|(a, b)| (a * sr, b * sr)).filter(|(a, b)| b > a);
+                }
+            }
+        }
+    }
+
     // ---------- looper ----------
     fn lp_set_pass_programs(&mut self) {
         let (a, b) = PASS_CH[self.lp_pass];
@@ -2858,6 +2919,7 @@ impl Engine {
                     self.dplay = Default::default();
                 }
                 Cmd::Tracker(m) => self.trk.msg(m),
+                Cmd::Practice(m) => self.prac_msg(m),
                 Cmd::DrumInst(i) => {
                     self.drum_inst = i.clone();
                     if let Some(n) = self.native[DRUM_CH as usize].as_mut() {
@@ -2950,6 +3012,18 @@ impl Engine {
                 self.p.trk_pos.store(((self.trk.order as u32) << 16) | self.trk.row as u32, Relaxed);
                 self.p.trk_playing.store(self.trk.playing, Relaxed);
             }
+            // the practice player: a recording, slowed or not, on the dry bus
+            if let Some(pr) = self.prac.as_mut() {
+                if self.prac_play {
+                    let g = self.p.prac_vol.get();
+                    pr.render(&mut self.xl[..len], &mut self.xr[..len], g);
+                    if pr.finished() {
+                        self.prac_play = false;
+                    }
+                }
+                self.p.prac_pos.set(pr.secs() as f32);
+            }
+            self.p.prac_playing.store(self.prac_play, Relaxed);
             let have_song = self.song.is_some();
             if have_song {
                 synths.song.render(&mut self.sl[..len], &mut self.srr[..len]);

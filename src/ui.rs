@@ -36,6 +36,8 @@ mod tuner_ui;
 mod chords_ui;
 #[path = "strings_ui.rs"]
 mod strings_ui;
+#[path = "practice_ui.rs"]
+mod practice_ui;
 #[path = "synth_ui.rs"]
 mod synth_ui;
 #[path = "xy_ui.rs"]
@@ -170,6 +172,9 @@ pub struct Handles {
 }
 
 pub struct App {
+    /// Tunes › Practice: the recording player
+    prac: practice_ui::PracUi,
+    tunes_prac: bool,
     /// the mic tuner: what it hears, the open mic, the note you're aiming for, since when in tune
     heard: Arc<crate::tuner::Heard>,
     mic: Option<crate::tuner::Listening>,
@@ -985,6 +990,8 @@ impl App {
             orn_help: false,
             orn_help_hl: 0,
             heard: Default::default(),
+            prac: Default::default(),
+            tunes_prac: false,
             mic: None,
             tune_target: None,
             tune_since: None,
@@ -2098,6 +2105,9 @@ impl eframe::App for App {
                 }
                 if let Some(pi) = std::env::var("NOODLE_PIPE").ok().and_then(|v| v.parse().ok()) {
                     self.s.bag_pipe = pi;
+                }
+                if let Ok(f) = std::env::var("NOODLE_PRACTICE") {
+                    self.prac_open(std::path::PathBuf::from(f));
                 }
                 if let Some(k) = std::env::var("NOODLE_HOLD").ok().and_then(|v| v.parse::<usize>().ok()) {
                     self.held[0][k.min(127)] = 100;

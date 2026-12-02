@@ -186,6 +186,8 @@ pub struct Settings {
     pub g_mic: bool,
     /// Bagpipes mode: the chanter you had last (uilleann at first)
     pub bag_pipe: usize,
+    /// Tunes › Practice: playback speed (the pitch stays)
+    pub prac_speed: f32,
     /// Learn › Scales: root and group shown
     pub scales_root: usize,
     pub scales_group: String,
@@ -434,6 +436,7 @@ impl Default for Settings {
             g_staff: true,
             g_mic: false,
             bag_pipe: 3,
+            prac_speed: 1.0,
             scales_root: 2,
             scales_group: String::new(),
             learn_chart: None,

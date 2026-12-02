@@ -41,7 +41,26 @@ mod tests {
         let mut xy: Option<u8> = None;
         let (mut l, mut rr) = (vec![0.0f32; 8192], vec![0.0f32; 8192]);
         let mut worst = (0.0f64, 0usize);
+        // a practice recording to throw around too
+        let prac = {
+            let n = 48000 * 3;
+            let l: Vec<f32> = (0..n).map(|i| (i as f32 * 0.03).sin() * 0.3).collect();
+            Arc::new(crate::stretch::Track::new(l.clone(), l, 44100.0, 48000.0, "fuzz".into()))
+        };
         for step in 0..steps {
+            if r.below(40) == 0 {
+                use crate::engine::Prac;
+                let m = match r.below(7) {
+                    0 => Prac::Load(prac.clone()),
+                    1 => Prac::Play(r.below(3) != 0),
+                    2 => Prac::Seek(r.f() as f64 * 4.0 - 0.5),
+                    3 => Prac::Speed(0.1 + r.f() * 2.2),
+                    4 => Prac::Loop(Some((r.f() as f64 * 3.0, r.f() as f64 * 3.5))),
+                    5 => Prac::Loop(None),
+                    _ => Prac::Unload,
+                };
+                let _ = tx.send(Cmd::Practice(m));
+            }
             match r.below(30) {
                 0 => {
                     // a sound: analog / chip / FM / SoundFont
