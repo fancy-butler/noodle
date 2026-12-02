@@ -183,24 +183,38 @@ impl App {
         }
         // on the Learn page you can look at any chart without changing what you play
         let learn = self.docked(3);
+        // your instrument: what you play as (Play › Real instrument), or the piano itself
+        let yours = self.s.kb_inst.clone();
+        let your_name = yours.clone().unwrap_or_else(|| "Piano / keyboard".into());
+        let piano_view = learn && self.s.learn_chart.is_none() && yours.is_none();
         let idx = if learn { self.s.learn_chart.unwrap_or(self.s.fing_idx) } else { self.s.fing_idx }.min(CHARTS.len() - 1);
         let chart = &CHARTS[idx];
+        let title = if piano_view { "Piano — scale fingering".to_string() } else { format!("{} — every note", chart.name) };
         let mut open = true;
         let mut hear: Option<u8> = None;
         let mut aim: Option<u8> = None;
         let tr = chart.trans.get(self.s.learn_tr.min(chart.trans.len().saturating_sub(1))).map(|t| t.1).unwrap_or(0) as i32;
-        self.dockable(egui::Window::new(format!("{} — every note", chart.name)).open(&mut open).collapsible(false).resizable(true).default_width(980.0), 3).show(ctx, |ui| {
+        self.dockable(egui::Window::new(title).open(&mut open).collapsible(false).resizable(true).default_width(980.0), 3).show(ctx, |ui| {
             if learn {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("Instrument").color(text_dim()));
-                    egui::ComboBox::from_id_salt("learn_chart").selected_text(RichText::new(chart.name).size(15.0)).width(280.0).show_ui(ui, |ui| {
+                    let shown = if piano_view { format!("🎹 {your_name} (yours)") } else if self.s.learn_chart.is_none() { format!("{} (yours)", chart.name) } else { chart.name.to_string() };
+                    egui::ComboBox::from_id_salt("learn_chart").selected_text(RichText::new(shown).size(15.0)).width(300.0).show_ui(ui, |ui| {
+                        // yours first, always
+                        if ui.selectable_label(self.s.learn_chart.is_none(), RichText::new(format!("↩ {your_name} — your instrument")).strong()).clicked() {
+                            self.s.learn_chart = None;
+                        }
+                        ui.separator();
                         for (i, c) in CHARTS.iter().enumerate() {
-                            if ui.selectable_label(i == idx, c.name).clicked() {
+                            if ui.selectable_label(self.s.learn_chart == Some(i), c.name).clicked() {
                                 self.s.learn_chart = Some(i);
                             }
                         }
                     });
-                    if !chart.trans.is_empty() {
+                    if self.s.learn_chart.is_some() && ui.button(RichText::new(format!("↩ Back to {your_name}")).size(14.0)).on_hover_text("Your instrument (set in Play › Real instrument; piano if none)").clicked() {
+                        self.s.learn_chart = None;
+                    }
+                    if !piano_view && !chart.trans.is_empty() {
                         let ti = self.s.learn_tr.min(chart.trans.len() - 1);
                         egui::ComboBox::from_id_salt("learn_tr").selected_text(chart.trans[ti].0).show_ui(ui, |ui| {
                             for (i, t) in chart.trans.iter().enumerate() {
@@ -211,6 +225,10 @@ impl App {
                     ui.separator();
                     self.mic_row(ui);
                 });
+                if piano_view {
+                    self.piano_chart(ui);
+                    return;
+                }
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(if self.mic.is_some() { "Click a fingering to aim for it (and hear it); play, and the chart lights up the note you're on." } else { "Click a fingering to hear its note." }).size(12.0).color(text_dim()));
                     if chart.name.starts_with("Ocarina") {
@@ -271,6 +289,98 @@ impl App {
         if !open {
             self.show_chart = false;
         }
+    }
+
+    /// Fingering charts when your instrument is the piano: the scale on a keyboard with the
+    /// right hand's fingers above the keys and the left's below.
+    fn piano_chart(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("Scale").color(text_dim()));
+            for (i, r) in ROOTS.iter().enumerate() {
+                if ui.selectable_label(self.s.scale_root == i, r.0).clicked() {
+                    self.s.scale_root = i;
+                    self.rebuild_walk();
+                }
+            }
+            let cur = SCALES[self.s.scale_idx.min(SCALES.len() - 1)].name;
+            let mut pick = None;
+            egui::ComboBox::from_id_salt("piano_scale").selected_text(cur).width(220.0).show_ui(ui, |ui| {
+                for (i, sc) in SCALES.iter().enumerate() {
+                    if ui.selectable_label(self.s.scale_idx == i, sc.name).clicked() {
+                        pick = Some(i);
+                    }
+                }
+            });
+            if let Some(i) = pick {
+                self.s.scale_idx = i;
+                self.rebuild_walk();
+            }
+            if ui.button("♯ All scales…").on_hover_text("Learn › Scales: every scale on a staff, with fingering").clicked() {
+                self.s.scales_piano = true;
+                self.s.learn_tab = 4;
+            }
+        });
+        let ri = self.s.scale_root.min(ROOTS.len() - 1);
+        let sc = &SCALES[self.s.scale_idx.min(SCALES.len() - 1)];
+        let root_pc = ROOTS[ri].1;
+        let fg_ = crate::piano_fing::fingering(root_pc, sc.steps);
+        let speller = theory::Speller::for_scale(ri, sc);
+        let base = 60 + root_pc;
+        let mut keys: Vec<u8> = sc.steps.iter().map(|s| base + s).collect();
+        keys.push(base + 12);
+        // a keyboard from the C at or below the root to the B past the top
+        let lo = base - root_pc;
+        let hi = base + 12 + (11 - root_pc);
+        let whites: Vec<u8> = (lo..=hi).filter(|k| !crate::piano_fing::is_black(*k)).collect();
+        let w = (ui.available_width() - 40.0).min(1100.0);
+        let ww = w / whites.len() as f32;
+        let (r, _) = ui.allocate_exact_size(Vec2::new(w, 300.0), Sense::hover());
+        let p = ui.painter_at(r);
+        let top = r.top() + 50.0;
+        let kh = 170.0;
+        let x_white = |k: u8| r.left() + whites.iter().position(|x| *x == k).unwrap_or(0) as f32 * ww;
+        let center = |k: u8| if crate::piano_fing::is_black(k) { x_white(k - 1) + ww } else { x_white(k) + ww / 2.0 };
+        for &k in &whites {
+            let on = keys.contains(&k);
+            let rect = Rect::from_min_size(Pos2::new(x_white(k), top), Vec2::new(ww - 2.0, kh));
+            p.rect_filled(rect, 4.0, if on { Color32::from_rgb(0xff, 0xe2, 0xb0) } else { Color32::from_gray(235) });
+            p.rect_stroke(rect, 4.0, Stroke::new(1.0_f32, Color32::from_gray(90)), egui::StrokeKind::Inside);
+        }
+        for k in lo..=hi {
+            if crate::piano_fing::is_black(k) {
+                let on = keys.contains(&k);
+                let rect = Rect::from_min_size(Pos2::new(center(k) - ww * 0.3, top), Vec2::new(ww * 0.6, kh * 0.62));
+                p.rect_filled(rect, 3.0, if on { Color32::from_rgb(0xd9, 0x7a, 0x1e) } else { Color32::from_gray(25) });
+            }
+        }
+        // the fingers: right hand above, left hand below; note names on the keys
+        for (i, &k) in keys.iter().enumerate() {
+            let x = center(k);
+            let ny = if crate::piano_fing::is_black(k) { top + kh * 0.62 - 14.0 } else { top + kh - 16.0 };
+            p.text(Pos2::new(x, ny), Align2::CENTER_CENTER, speller.name(k % 12), FontId::proportional(13.0), if crate::piano_fing::is_black(k) { Color32::WHITE } else { Color32::from_gray(30) });
+            if let Some(f) = fg_.right.get(i) {
+                p.circle_filled(Pos2::new(x, top - 22.0), 13.0, LIVE);
+                p.text(Pos2::new(x, top - 22.0), Align2::CENTER_CENTER, f.to_string(), FontId::proportional(15.0), Color32::BLACK);
+            }
+            if let Some(f) = fg_.left.get(i) {
+                p.circle_filled(Pos2::new(x, top + kh + 22.0), 13.0, ARP);
+                p.text(Pos2::new(x, top + kh + 22.0), Align2::CENTER_CENTER, f.to_string(), FontId::proportional(15.0), Color32::BLACK);
+            }
+        }
+        p.text(Pos2::new(r.left(), top - 22.0), Align2::RIGHT_CENTER, "RH ", FontId::proportional(13.0), LIVE);
+        p.text(Pos2::new(r.left(), top + kh + 22.0), Align2::RIGHT_CENTER, "LH ", FontId::proportional(13.0), ARP);
+        ui.label(
+            RichText::new(format!(
+                "{} {} going up: right hand's fingers above the keys, left hand's below (1 = thumb … 5 = little finger). Come down with the same fingers in reverse. {}",
+                speller.name(root_pc),
+                sc.name,
+                if fg_.standard { "This is the standard fingering." } else { "There's no standard fingering for this scale; this one follows the usual rules (thumb off the black keys)." }
+            ))
+            .size(12.5)
+            .color(text_dim()),
+        );
+        ui.label(RichText::new("Learning another instrument? Pick it above — ↩ brings you back here.").size(12.0).color(text_dim()));
     }
 
     /// The chart's range, sounding pitch (lowest..highest fingering + transposition).
