@@ -187,6 +187,11 @@ pub struct Settings {
     pub scales_group: String,
     /// Learn › Fingering charts: the chart you're looking at (your instrument's if none)
     pub learn_chart: Option<usize>,
+    /// Learn: which version of a transposing instrument (B♭ / A clarinet…)
+    pub learn_tr: usize,
+    /// the tuner's input and reference pitch
+    pub mic_name: Option<String>,
+    pub a4: f32,
     pub g_best: std::collections::HashMap<String, (f64, String)>,
     pub drone_mode: u8, // 0 off, 1 bagpipes, 2 shruti box, 3 harmonium
     pub pipe_idx: usize,
@@ -415,6 +420,9 @@ impl Default for Settings {
             scales_root: 2,
             scales_group: String::new(),
             learn_chart: None,
+            learn_tr: 0,
+            mic_name: None,
+            a4: 440.0,
             g_best: Default::default(),
             drone_mode: 0,
             pipe_idx: 0,

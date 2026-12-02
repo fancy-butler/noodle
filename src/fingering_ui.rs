@@ -187,6 +187,8 @@ impl App {
         let chart = &CHARTS[idx];
         let mut open = true;
         let mut hear: Option<u8> = None;
+        let mut aim: Option<u8> = None;
+        let tr = chart.trans.get(self.s.learn_tr.min(chart.trans.len().saturating_sub(1))).map(|t| t.1).unwrap_or(0) as i32;
         self.dockable(egui::Window::new(format!("{} — every note", chart.name)).open(&mut open).collapsible(false).resizable(true).default_width(980.0), 3).show(ctx, |ui| {
             if learn {
                 ui.horizontal_wrapped(|ui| {
@@ -198,18 +200,34 @@ impl App {
                             }
                         }
                     });
-                    ui.label(RichText::new("Click a fingering to hear its note.").size(12.0).color(text_dim()));
+                    if !chart.trans.is_empty() {
+                        let ti = self.s.learn_tr.min(chart.trans.len() - 1);
+                        egui::ComboBox::from_id_salt("learn_tr").selected_text(chart.trans[ti].0).show_ui(ui, |ui| {
+                            for (i, t) in chart.trans.iter().enumerate() {
+                                ui.selectable_value(&mut self.s.learn_tr, i, t.0);
+                            }
+                        });
+                    }
+                    ui.separator();
+                    self.mic_row(ui);
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(if self.mic.is_some() { "Click a fingering to aim for it (and hear it); play, and the chart lights up the note you're on." } else { "Click a fingering to hear its note." }).size(12.0).color(text_dim()));
                     if chart.name.starts_with("Ocarina") {
                         ui.label(RichText::new("The small view under each one is the underside: the two thumb holes.").size(12.0).color(text_dim()));
                     }
                 });
             }
             ui.label(RichText::new(format!("Transcribed from: {}.  ? = hard to read on that chart, please confirm.", chart.source)).size(11.0).color(text_dim()));
+            if learn && (self.mic.is_some() || self.tune_target.is_some() || std::env::var("NOODLE_FAKE_HZ").is_ok()) {
+                self.tuner_panel(ui, chart, tr);
+                ui.add_space(6.0);
+            }
+            let heard = if learn { self.reading(tr).map(|r| r.written.round() as i32) } else { None };
             // a wide instrument (the ocarina, seen from above) gets wide cells
             let cw = if chart.name.starts_with("Ocarina") { 156.0 } else { 78.0 };
             let ch = if chart.name.starts_with("Ocarina") { 170.0 } else { 230.0 };
             let per_row = ((ui.available_width() / cw) as usize).clamp(4, 16);
-            let tr = chart.trans.first().map(|t| t.1).unwrap_or(0) as i32;
             egui::ScrollArea::vertical().max_height(ui.ctx().content_rect().height() - 160.0).show(ui, |ui| {
             for row in chart.fings.chunks(per_row) {
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(cw * per_row as f32, ch), Sense::click());
@@ -221,14 +239,27 @@ impl App {
                     if resp.hovered() && resp.hover_pos().map(|p| cell.contains(p)).unwrap_or(false) {
                         ui.painter().rect_filled(cell, 6.0, LIVE.gamma_multiply(0.12));
                     }
+                    // the note you're aiming for, and the one you're playing
+                    if self.tune_target == Some(e.midi) {
+                        ui.painter().rect_stroke(cell, 6.0, Stroke::new(2.0_f32, YOURS), egui::StrokeKind::Inside);
+                    }
+                    if heard == Some(e.midi as i32) {
+                        let ok = self.tune_target.map(|t| t == e.midi).unwrap_or(true);
+                        ui.painter().rect_filled(cell, 6.0, if ok { GOOD } else { BAD }.gamma_multiply(0.22));
+                    }
                     crate::pipe_art::draw_fingering(ui.painter(), cell, chart, Some(&st), &label, false, if e.check { YOURS } else { fg() });
                     if resp.clicked() && resp.interact_pointer_pos().map(|p| cell.contains(p)).unwrap_or(false) {
                         hear = Some((e.midi as i32 + tr).clamp(0, 127) as u8);
+                        aim = Some(e.midi);
                     }
                 }
             }
             });
         });
+        if let Some(a) = aim {
+            // click the note you're aiming for again to stop aiming
+            self.tune_target = if self.tune_target == Some(a) { None } else { Some(a) };
+        }
         if let Some(k) = hear {
             let tx = self.tx.clone();
             let _ = tx.send(Cmd::RawNote { key: k, vel: 96 });

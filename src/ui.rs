@@ -30,6 +30,8 @@ mod arr_ui;
 mod pages;
 #[path = "scales_ui.rs"]
 mod scales_ui;
+#[path = "tuner_ui.rs"]
+mod tuner_ui;
 #[path = "synth_ui.rs"]
 mod synth_ui;
 #[path = "xy_ui.rs"]
@@ -164,6 +166,11 @@ pub struct Handles {
 }
 
 pub struct App {
+    /// the mic tuner: what it hears, the open mic, the note you're aiming for, since when in tune
+    heard: Arc<crate::tuner::Heard>,
+    mic: Option<crate::tuner::Listening>,
+    tune_target: Option<u8>,
+    tune_since: Option<f64>,
     p: Arc<Params>,
     tx: Sender<Cmd>,
     rx: Receiver<UiEvt>,
@@ -970,6 +977,10 @@ impl App {
             orn_marks: Vec::new(),
             orn_help: false,
             orn_help_hl: 0,
+            heard: Default::default(),
+            mic: None,
+            tune_target: None,
+            tune_since: None,
             orn_help_speed: 1.0,
             orn_help_loop: false,
             orn_play: Arc::new(orn_help::HelpPlay::default()),
@@ -2063,6 +2074,9 @@ impl eframe::App for App {
                 }
                 if let Some(c) = std::env::var("NOODLE_CHART").ok().and_then(|v| v.parse().ok()) {
                     self.s.learn_chart = Some(c);
+                }
+                if let Some(t) = std::env::var("NOODLE_AIM").ok().and_then(|v| v.parse().ok()) {
+                    self.tune_target = Some(t);
                 }
                 if std::env::var("NOODLE_LIVE_DEMO").is_ok() {
                     // screenshots: chords (pressed a few ms apart, like hands do), then single notes
