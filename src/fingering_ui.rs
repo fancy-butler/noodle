@@ -234,7 +234,7 @@ impl App {
                 for (i, e) in row.iter().enumerate() {
                     let cell = Rect::from_min_size(r.min + Vec2::new(i as f32 * cw, 0.0), Vec2::new(cw - 2.0, ch));
                     let st = parse(e.states);
-                    let label = format!("{}{}", theory::note_name_oct(e.midi), if e.check { " ?" } else { "" });
+                    let label = format!("{}{}{}", theory::note_name_oct(e.midi), if e.alt { " alt" } else { "" }, if e.check { " ?" } else { "" });
                     let label = if chart.name.starts_with("Sax") { format!("{label} wr.") } else { label };
                     if resp.hovered() && resp.hover_pos().map(|p| cell.contains(p)).unwrap_or(false) {
                         ui.painter().rect_filled(cell, 6.0, LIVE.gamma_multiply(0.12));

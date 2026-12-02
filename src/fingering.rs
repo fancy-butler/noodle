@@ -28,6 +28,8 @@ pub struct Fing {
     pub midi: u8,
     pub states: &'static str,
     pub check: bool,
+    /// an alternate fingering for a note that has a usual one before it in the chart
+    pub alt: bool,
 }
 
 pub struct Chart {
@@ -44,10 +46,14 @@ pub struct Chart {
 }
 
 const fn f(midi: u8, states: &'static str) -> Fing {
-    Fing { midi, states, check: false }
+    Fing { midi, states, check: false, alt: false }
 }
 const fn q(midi: u8, states: &'static str) -> Fing {
-    Fing { midi, states, check: true }
+    Fing { midi, states, check: true, alt: false }
+}
+/// an alternate fingering (shown after the usual one, labelled "alt")
+const fn a(midi: u8, states: &'static str) -> Fing {
+    Fing { midi, states, check: false, alt: true }
 }
 
 use Hole::*;
@@ -296,7 +302,7 @@ pub const CHARTS: &[Chart] = &[
     },
     Chart {
         name: "Flute (Boehm, B foot)",
-        source: "Flute fingering chart (Dummies-style key diagram)",
+        source: "Flute fingering chart (Dummies-style key diagram); checked against the QMG and Yamaha flute charts (A♯6, B6 and the alternates from Yamaha)",
         holes: &[
             (Thumb, "B thumb"),
             (Key, "B♭ thumb lever"),
@@ -317,7 +323,7 @@ pub const CHARTS: &[Chart] = &[
             (Key, "gizmo"),
         ],
         breaks: &[6],
-        note: "A♯/B♭ shown as thumb + 1 + RH 1. The chart's alternatives: B♭ thumb lever + 1, or 1 + side lever.",
+        note: "A♯/B♭: thumb + 1 + RH 1, or (alt) the B♭ thumb lever + 1, or (alt) 1 + the side lever.",
         trans: &[],
         fings: &[
             f(59, "CO CCC O COOCOC OCCCO"),
@@ -332,6 +338,8 @@ pub const CHARTS: &[Chart] = &[
             f(68, "CO CCC C OOOOOO COOOO"),
             f(69, "CO CCO O OOOOOO COOOO"),
             f(70, "CO COO O COOOOO COOOO"),
+            a(70, "OC COO O OOOOOO COOOO"),
+            a(70, "CO COO O OCOOOO COOOO"),
             f(71, "CO COO O OOOOOO COOOO"),
             f(72, "OO COO O OOOOOO COOOO"),
             f(73, "OO OOO O OOOOOO COOOO"),
@@ -344,6 +352,8 @@ pub const CHARTS: &[Chart] = &[
             f(80, "CO CCC C OOOOOO COOOO"),
             f(81, "CO CCO O OOOOOO COOOO"),
             f(82, "CO COO O COOOOO COOOO"),
+            a(82, "OC COO O OOOOOO COOOO"),
+            a(82, "CO COO O OCOOOO COOOO"),
             f(83, "CO COO O OOOOOO COOOO"),
             f(84, "OO COO O OOOOOO COOOO"),
             f(85, "OO OOO O OOOOOO COOOO"),
@@ -354,9 +364,10 @@ pub const CHARTS: &[Chart] = &[
             f(90, "CO COC O OOOOOC COOOO"),
             f(91, "OO CCC O OOOOOO COOOO"),
             f(92, "OO OCC C OOOOOO COOOO"),
+            a(92, "OO OCC C OOOCOC COOOO"),
             f(93, "CO OCO O COOOOO COOOO"),
-            f(94, "CO OOO O COCOOO COOOO"),
-            f(95, "CO COC O OOOOCO COOOO"),
+            f(94, "CO OOO O COCOOO OOOOO"),
+            f(95, "CO COC O OOOOCO OOOOO"),
             f(96, "OO CCC C COOOOO OOOOC"),
             q(97, "OO OCO O COOOOO OCCOO"),
             q(98, "CO OOC O COOCOO OCCOO"),
@@ -709,6 +720,137 @@ pub const CHARTS: &[Chart] = &[
             f(89, "OOOOO OOOOO OO"),
         ],
     },
+    Chart {
+        name: "Recorder (soprano, Baroque)",
+        source: "Yamaha soprano recorder (Baroque) fingering chart",
+        holes: &[(Thumb, "Thumb"), (Front, "1"), (Front, "2"), (Front, "3"), (Front, "4"), (Front, "5"), (Double, "6"), (Double, "7")],
+        breaks: &[4],
+        note: "Baroque (English) fingering: F is forked (4 open, 6 and 7 closed). H on the thumb = pinch it half open for the top octave.",
+        trans: &[],
+        fings: &[
+            f(72, "C CCCCC C C"),
+            f(73, "C CCCCC C H"),
+            f(74, "C CCCCC C O"),
+            f(75, "C CCCCC H O"),
+            f(76, "C CCCCC O O"),
+            f(77, "C CCCCO C C"),
+            f(78, "C CCCOC C O"),
+            f(79, "C CCCOO O O"),
+            f(80, "C CCOCC H O"),
+            f(81, "C CCOOO O O"),
+            f(82, "C COCCO O O"),
+            f(83, "C COOOO O O"),
+            a(83, "C OCCOO O O"),
+            f(84, "C OCOOO O O"),
+            f(85, "O CCOOO O O"),
+            a(85, "C OOOOO O O"),
+            f(86, "O OCOOO O O"),
+            f(87, "O OCCCC C O"),
+            f(88, "H CCCCC O O"),
+            f(89, "H CCCCO C O"),
+            f(90, "H CCCOC O O"),
+            f(91, "H CCCOO O O"),
+            f(92, "H CCOCO O O"),
+            f(93, "H CCOOO O O"),
+            f(94, "H CCOCC C O"),
+            f(95, "H CCOCC O O"),
+            a(95, "H COOOC C C"),
+            f(96, "H COOCC O O"),
+            f(97, "H COCCC O C"),
+        ],
+    },
+    Chart {
+        name: "Fife (Yamaha, in C)",
+        source: "Yamaha fife fingering chart (The Whistle Shop)",
+        holes: &[(Thumb, "LH thumb"), (Front, "LH index"), (Front, "LH middle"), (Front, "LH third"), (Front, "RH index"), (Front, "RH middle"), (Front, "RH third"), (Front, "RH little")],
+        breaks: &[4],
+        note: "Yamaha's 8-hole fife: half-holes where the chart shows a half-filled circle. Written an octave below where it sounds, like a piccolo.",
+        trans: &[("Fife (sounds an octave up)", 12), ("Written pitch", 0)],
+        fings: &[
+            f(60, "C CCC CCCC"),
+            f(61, "C CCC CCCH"),
+            f(62, "C CCC CCCO"),
+            f(63, "C CCC CCHO"),
+            f(64, "C CCC CCOC"),
+            f(65, "C CCC COOC"),
+            f(66, "C CCC OCCC"),
+            f(67, "C CCC OOOC"),
+            f(68, "C CCO CCCC"),
+            f(69, "C CCO OOOC"),
+            f(70, "C COC CCOC"),
+            f(71, "C COO OOOC"),
+            f(72, "O COO OOOC"),
+            f(73, "O OOO OOOC"),
+            f(74, "C OCC CCCO"),
+            f(75, "C CCC CCHO"),
+            f(76, "C CCC CCOC"),
+            f(77, "C CCC COOC"),
+            q(78, "C CCC OCOC"),
+            f(79, "C CCC OOOC"),
+            q(80, "C CCO COOC"),
+            f(81, "C CCO OOOC"),
+            f(82, "C COC OOOC"),
+            f(83, "C COO OOOC"),
+            f(84, "O COO OOOC"),
+            f(85, "O OOO OOOC"),
+            f(86, "O OCC OOOC"),
+            q(88, "O CCC CCOC"),
+        ],
+    },
+    Chart {
+        name: "Sopilka (chromatic, in C)",
+        source: "Standard fingering chart (10 holes) for Chromatic Sopilka Prima in C",
+        holes: &[
+            (Thumb, "Upper thumb"),
+            (Front, "1"),
+            (Front, "2"),
+            (Front, "3"),
+            (Front, "4"),
+            (Thumb, "Lower thumb"),
+            (Front, "5"),
+            (Front, "6"),
+            (Front, "7"),
+            (Front, "8"),
+            (End, "Bottom end (×)"),
+        ],
+        breaks: &[5],
+        note: "10-hole chromatic sopilka in C. Written an octave below where it sounds. The low and middle octaves share fingerings (overblow); this chart never closes the bottom end — the Kyiv chart (Sopilka (prima)) does for some top notes.",
+        trans: &[],
+        fings: &[
+            f(60, "C CCCC C CCCC O"),
+            f(61, "C CCCC C CCCO O"),
+            f(62, "C CCCC C CCOO O"),
+            f(63, "C CCCC O CCOO O"),
+            f(64, "C CCCC C COOO O"),
+            f(65, "C CCCC C OOOO O"),
+            f(66, "C CCCO C OOOO O"),
+            f(67, "C CCOO C OOOO O"),
+            f(68, "C COCC C CCCC O"),
+            f(69, "C COOO C OOOO O"),
+            f(70, "O COOO C CCCC O"),
+            f(71, "C OOOO C CCCC O"),
+            f(72, "C CCCC C CCCC O"),
+            f(73, "C CCCC C CCCO O"),
+            f(74, "C CCCC C CCOO O"),
+            f(75, "C CCCC O CCOO O"),
+            f(76, "C CCCC C COOO O"),
+            f(77, "C CCCC C OOOO O"),
+            f(78, "C CCCO C OOOO O"),
+            f(79, "C CCOO C OOOO O"),
+            f(80, "C COCC C OOOO O"),
+            f(81, "C COOO C OOOO O"),
+            f(82, "O COOO C CCCC O"),
+            f(83, "C OOOO C CCCC O"),
+            f(84, "C CCCC C CCCC O"),
+            f(85, "C CCCC C CCCO O"),
+            f(86, "C CCCO C CCOO O"),
+            f(87, "C COCO C OCCO O"),
+            f(88, "C CCCC C CCCC O"),
+            f(89, "C CCCC C OOOC O"),
+            f(90, "C CCCO C OOCO O"),
+            f(91, "C CCCO C CCCC O"),
+        ],
+    },
 ];
 
 /// Parsed states (0 open, 1 closed, 2 half) for a chart entry.
@@ -839,10 +981,17 @@ mod tests {
             for e in c.fings {
                 assert_eq!(parse(e.states).len(), c.holes.len(), "{} midi {}", c.name, e.midi);
             }
-            let mut m: Vec<u8> = c.fings.iter().map(|e| e.midi).collect();
+            // each note once, plus alternates — which come right after the usual fingering
+            let mut m: Vec<u8> = c.fings.iter().filter(|e| !e.alt).map(|e| e.midi).collect();
             let n = m.len();
             m.dedup();
             assert_eq!(m.len(), n, "{}: duplicate notes", c.name);
+            for w in c.fings.windows(2) {
+                if w[1].alt {
+                    assert_eq!(w[0].midi, w[1].midi, "{}: alternate {} not after its note", c.name, w[1].midi);
+                }
+            }
+            assert!(c.fings.first().map(|e| !e.alt).unwrap_or(true));
         }
         let ghb = &CHARTS[0];
         assert_eq!(parse(lookup(ghb, 81, false, 0).unwrap().0.states), vec![0, 0, 0, 1, 1, 1, 1, 0]);
