@@ -360,8 +360,9 @@ impl App {
             let best = V.iter().min_by(|a, c| (b / a.0).ln().abs().partial_cmp(&(b / c.0).ln().abs()).unwrap()).unwrap();
             (best.1, best.2, best.3)
         };
-        // beam: Some((stem up, stem tip y)) = part of a beamed group: that stem, no flags
-        let draw_note = |key: u8, x: f32, x_end: f32, col: Color32, tail: bool, beats: Option<f32>, beam: Option<(bool, f32)>| {
+        // beam: Some((stem up, stem tip y, flags)) = part of a beamed group or a chord: its stem goes
+        // to that tip; flags only on the one note that draws them (a chord's), none in a beam
+        let draw_note = |key: u8, x: f32, x_end: f32, col: Color32, tail: bool, beats: Option<f32>, beam: Option<(bool, f32, bool)>| {
             if x < clip_left - 4.0 || x > right {
                 return;
             }
@@ -410,11 +411,11 @@ impl App {
             let hw = if head == 0 { sp * 1.69 } else { sp * 1.18 };
             if has_stem {
                 let (sx, mut y1) = if up { (hx0 + hw - 0.6, y - sp * 3.5) } else { (hx0 + 0.6, y + sp * 3.5) };
-                if let Some((_, tip)) = beam {
+                if let Some((_, tip, _)) = beam {
                     y1 = tip;
                 }
                 painter.line_segment([Pos2::new(sx, y), Pos2::new(sx, y1)], Stroke::new((sp * 0.12).max(1.2), col));
-                if flags > 0 && beam.is_none() {
+                if flags > 0 && beam.map(|b| b.2).unwrap_or(true) {
                     if self.music_font {
                         let g = match (flags, up) {
                             (1, true) => '\u{E240}',
@@ -533,7 +534,7 @@ impl App {
                     let tip = if up { steps.iter().map(|s| y_of(*s)).fold(f32::MAX, f32::min) - sp * 3.0 } else { steps.iter().map(|s| y_of(*s)).fold(f32::MIN, f32::max) + sp * 3.0 };
                     let mut stems = Vec::new();
                     for v in &vis[i..j] {
-                        draw_note(v.1, v.2, v.3, v.4, tails, Some(v.5), Some((up, tip)));
+                        draw_note(v.1, v.2, v.3, v.4, tails, Some(v.5), Some((up, tip, false)));
                         let hx0 = v.2 - sp * 0.59;
                         stems.push((if up { hx0 + sp * 1.18 - 0.6 } else { hx0 + 0.6 }, value_of(v.5).1, v.4));
                     }
@@ -657,14 +658,28 @@ impl App {
                 }
             }
         }
-        for b in &self.bars {
-            let end = b.end.unwrap_or(now);
-            let x = now_x - ((now - b.start) * px_per_s) as f32;
+        // what you play: notes pressed together (within 80 ms, same source) are one chord — one
+        // x, one stem, one note value — not a row of separate notes
+        let qpm = self.p.bpm.get().max(30.0);
+        let mut order: Vec<usize> = (0..self.bars.len()).collect();
+        order.sort_by(|&a, &b| (self.bars[a].src, self.bars[a].start).partial_cmp(&(self.bars[b].src, self.bars[b].start)).unwrap_or(std::cmp::Ordering::Equal));
+        let mut i = 0;
+        while i < order.len() {
+            let first = &self.bars[order[i]];
+            let mut j = i + 1;
+            while j < order.len() && self.bars[order[j]].src == first.src && self.bars[order[j]].start - first.start < 0.08 {
+                j += 1;
+            }
+            let group: Vec<&Bar> = order[i..j].iter().map(|&k| &self.bars[k]).collect();
+            i = j;
+            let start = first.start;
+            let end = group.iter().map(|b| b.end.unwrap_or(now)).fold(start, f64::max);
+            let x = now_x - ((now - start) * px_per_s) as f32;
             let xe = now_x - ((now - end) * px_per_s) as f32;
             if xe < clip_left {
                 continue;
             }
-            let mut col = match (b.src, dark) {
+            let base_col = match (first.src, dark) {
                 (src::LIVE, false) => Color32::from_rgb(0xd9, 0x5f, 0x0e),
                 (src::ARP, false) => Color32::from_rgb(0x0a, 0x8c, 0xb0),
                 (_, false) => Color32::from_rgb(0x6c, 0x45, 0xc8),
@@ -672,12 +687,37 @@ impl App {
                 (src::ARP, true) => ARP,
                 (_, true) => LOOPC,
             };
-            if self.scale_on && b.src == src::LIVE && self.scale_mask() & (1 << (b.key % 12)) == 0 {
-                col = if dark { BAD } else { Color32::from_rgb(0xd0, 0x20, 0x30) };
+            // measured against the tempo (a held note grows as you hold it)
+            let beats = Some(((end - start) as f32 * qpm / 60.0).max(0.01));
+            let col_of = |b: &Bar| {
+                if self.scale_on && b.src == src::LIVE && self.scale_mask() & (1 << (b.key % 12)) == 0 {
+                    if dark { BAD } else { Color32::from_rgb(0xd0, 0x20, 0x30) }
+                } else {
+                    base_col
+                }
+            };
+            // the growing bar only while it's held; after that the note value says how long
+            let held = group.iter().any(|b| b.end.is_none());
+            if group.len() == 1 {
+                draw_note(first.key, x, xe, col_of(first), held, beats, None);
+                continue;
             }
-            // what you play is measured against the tempo (a held note grows as you hold it)
-            let qpm = self.p.bpm.get().max(30.0);
-            draw_note(b.key, x, xe, col, true, Some(((end - b.start) as f32 * qpm / 60.0).max(0.01)), None);
+            // a chord: the stem runs from the far note past the near one; the far end's note
+            // draws the flags (treble/bass by the chord's middle, like a single note)
+            let steps: Vec<i32> = group.iter().map(|b| theory::staff_step(&speller, wk(b.key)).0).collect();
+            let (lo, hi) = (*steps.iter().min().unwrap(), *steps.iter().max().unwrap());
+            let mid_key = wk(group.iter().map(|b| b.key as u32).sum::<u32>() as u8 / group.len().max(1) as u8);
+            let treble = treble_only || mid_key >= 60;
+            let middle = if treble { 6 } else { -6 };
+            let up = !pipe_stems && (lo + hi) / 2 < middle;
+            let tip = if up { y_of(hi) - sp * 3.5 } else { y_of(lo) + sp * 3.5 };
+            let flag_step = if up { hi } else { lo };
+            let mut flagged = false;
+            for (b, st) in group.iter().zip(&steps) {
+                let flags = !flagged && *st == flag_step;
+                flagged |= flags;
+                draw_note(b.key, x, xe, col_of(b), held, beats, Some((up, tip, flags)));
+            }
         }
         if self.scale_on && self.walk && !self.walk_seq.is_empty() {
             let k = self.walk_seq[self.walk_pos];

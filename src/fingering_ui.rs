@@ -181,25 +181,56 @@ impl App {
         if !self.show_chart && !self.docked(3) {
             return;
         }
-        let idx = self.s.fing_idx.min(CHARTS.len() - 1);
+        // on the Learn page you can look at any chart without changing what you play
+        let learn = self.docked(3);
+        let idx = if learn { self.s.learn_chart.unwrap_or(self.s.fing_idx) } else { self.s.fing_idx }.min(CHARTS.len() - 1);
         let chart = &CHARTS[idx];
         let mut open = true;
+        let mut hear: Option<u8> = None;
         self.dockable(egui::Window::new(format!("{} — every note", chart.name)).open(&mut open).collapsible(false).resizable(true).default_width(980.0), 3).show(ctx, |ui| {
+            if learn {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new("Instrument").color(text_dim()));
+                    egui::ComboBox::from_id_salt("learn_chart").selected_text(RichText::new(chart.name).size(15.0)).width(280.0).show_ui(ui, |ui| {
+                        for (i, c) in CHARTS.iter().enumerate() {
+                            if ui.selectable_label(i == idx, c.name).clicked() {
+                                self.s.learn_chart = Some(i);
+                            }
+                        }
+                    });
+                    ui.label(RichText::new("Click a fingering to hear its note.").size(12.0).color(text_dim()));
+                });
+            }
             ui.label(RichText::new(format!("Transcribed from: {}.  ? = hard to read on that chart, please confirm.", chart.source)).size(11.0).color(text_dim()));
-            let per_row = 12usize;
+            let per_row = ((ui.available_width() / 78.0) as usize).clamp(6, 16);
+            let tr = chart.trans.first().map(|t| t.1).unwrap_or(0) as i32;
             egui::ScrollArea::vertical().max_height(ui.ctx().content_rect().height() - 160.0).show(ui, |ui| {
             for row in chart.fings.chunks(per_row) {
-                let (r, _) = ui.allocate_exact_size(Vec2::new(78.0 * per_row as f32, 230.0), Sense::hover());
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(78.0 * per_row as f32, 230.0), Sense::click());
                 for (i, e) in row.iter().enumerate() {
                     let cell = Rect::from_min_size(r.min + Vec2::new(i as f32 * 78.0, 0.0), Vec2::new(76.0, 230.0));
                     let st = parse(e.states);
                     let label = format!("{}{}", theory::note_name_oct(e.midi), if e.check { " ?" } else { "" });
                     let label = if chart.name.starts_with("Sax") { format!("{label} wr.") } else { label };
+                    if resp.hovered() && resp.hover_pos().map(|p| cell.contains(p)).unwrap_or(false) {
+                        ui.painter().rect_filled(cell, 6.0, LIVE.gamma_multiply(0.12));
+                    }
                     crate::pipe_art::draw_fingering(ui.painter(), cell, chart, Some(&st), &label, false, if e.check { YOURS } else { fg() });
+                    if resp.clicked() && resp.interact_pointer_pos().map(|p| cell.contains(p)).unwrap_or(false) {
+                        hear = Some((e.midi as i32 + tr).clamp(0, 127) as u8);
+                    }
                 }
             }
             });
         });
+        if let Some(k) = hear {
+            let tx = self.tx.clone();
+            let _ = tx.send(Cmd::RawNote { key: k, vel: 96 });
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(700));
+                let _ = tx.send(Cmd::RawNote { key: k, vel: 0 });
+            });
+        }
         if !open {
             self.show_chart = false;
         }

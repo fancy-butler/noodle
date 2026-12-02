@@ -143,11 +143,11 @@ const HELP_HL: &[HelpHl] = &[
 /// One step of an example as played: a key (None = silence), how long, whether it's a written
 /// (main) note or a grace, and the pitch bend through it (semitones).
 #[derive(Clone, Copy)]
-struct Step {
-    key: Option<u8>,
-    ms: u32,
-    main: bool,
-    bend: f32,
+pub(super) struct Step {
+    pub(super) key: Option<u8>,
+    pub(super) ms: u32,
+    pub(super) main: bool,
+    pub(super) bend: f32,
 }
 
 /// An example, ready to draw and play.
@@ -208,9 +208,9 @@ fn klezmer_examples(d: u8) -> Vec<Ex> {
 /// What's playing in the how-to: (which example, which step), for the moving highlight;
 /// and a generation number so a new ▶ (or Stop) ends the old one.
 pub(super) struct HelpPlay {
-    gen: std::sync::atomic::AtomicU32,
-    ex: std::sync::atomic::AtomicI32,
-    step: std::sync::atomic::AtomicI32,
+    pub(super) gen: std::sync::atomic::AtomicU32,
+    pub(super) ex: std::sync::atomic::AtomicI32,
+    pub(super) step: std::sync::atomic::AtomicI32,
 }
 
 impl Default for HelpPlay {
@@ -301,7 +301,7 @@ impl App {
 
     /// Play an example on the main sound at the chosen speed (looping if asked), moving the
     /// highlight along it; stops when another starts.
-    fn orn_help_play(&mut self, id: i32, steps: Vec<Step>, ctx: egui::Context) {
+    pub(super) fn orn_help_play(&mut self, id: i32, steps: Vec<Step>, ctx: egui::Context) {
         let play = self.orn_play.clone();
         let gen = play.gen.fetch_add(1, Relaxed) + 1;
         play.ex.store(id, Relaxed);
@@ -354,7 +354,7 @@ impl App {
 /// An example on a little treble staff: written notes as full noteheads (stems down when it's
 /// pipe music), graces small with stems up, spaced by when they sound; the note playing glows.
 #[allow(clippy::too_many_arguments)]
-fn draw_example(p: &egui::Painter, r: Rect, steps: &[Step], speller: &theory::Speller, col: Color32, pipe: bool, at: i32, dark: bool, music_font: bool) {
+pub(super) fn draw_example(p: &egui::Painter, r: Rect, steps: &[Step], speller: &theory::Speller, col: Color32, pipe: bool, at: i32, dark: bool, music_font: bool) {
     let p = p.with_clip_rect(r);
     let bg = if dark { Color32::from_rgb(0x16, 0x18, 0x1d) } else { Color32::from_rgb(0xf6, 0xf2, 0xe8) };
     let ink = if dark { Color32::from_rgb(0xe6, 0xe6, 0xea) } else { Color32::from_rgb(0x1c, 0x1c, 0x22) };

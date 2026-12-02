@@ -268,14 +268,24 @@ impl App {
         // buttons
         let mut stop = false;
         let mut restart = false;
-        let br = Rect::from_min_size(Pos2::new(hud.right() - 190.0, hud.top() + 11.0), Vec2::new(180.0, 32.0));
+        let br = Rect::from_min_size(Pos2::new(hud.right() - 270.0, hud.top() + 11.0), Vec2::new(260.0, 32.0));
+        let staff_on = &mut self.s.g_staff;
         ui.scope_builder(UiBuilder::new().max_rect(br), |ui| {
             ui.horizontal(|ui| {
+                ui.toggle_value(staff_on, RichText::new("Staff").size(14.0)).on_hover_text("The notes written on a staff above the falling notes");
                 restart = ui.button(RichText::new("↻ Restart").size(14.0)).clicked();
                 stop = ui.button(RichText::new("■ Menu").size(14.0)).on_hover_text("Esc").clicked();
             });
         });
-        // the playfield: notes falling onto your keys
+        // the playfield: the staff (reading) above the notes falling onto your keys (playing)
+        let field = if self.s.g_staff {
+            let h = (field.height() * 0.34).clamp(120.0, 260.0);
+            let staff = Rect::from_min_size(field.min, Vec2::new(field.width(), h));
+            self.score(ui, staff);
+            Rect::from_min_max(Pos2::new(field.left(), staff.bottom() + 4.0), field.max)
+        } else {
+            field
+        };
         self.waterfall(ui, field);
         // count-in
         if let Some(g) = self.game.as_ref() {

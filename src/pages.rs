@@ -61,7 +61,8 @@ impl App {
             &[
                 (0, "🎮 Game", "Notes fall, you hit them on time"),
                 (1, "✦ Ornaments", "Cuts, taps, rolls, cranns, gracenotes, krekhtsn: on a staff, slowed down"),
-                (2, "🖐 Fingering charts", "Every note of the instrument's chart"),
+                (2, "🖐 Fingering charts", "Every note of 15 instruments' charts: pipes, whistle, flute, reeds, brass, ocarina"),
+                (4, "♯ Scales", "Every scale on a staff, up and down, with its notes and degrees — hear it or drill it"),
                 (3, "∿ Synth basics", "How a synth makes its sound: oscillators, filter, envelopes, LFO, glide, supersaw, a dance beat — each with a demonstration"),
             ],
         );
@@ -85,6 +86,10 @@ impl App {
             }
             1 => self.dock = Some((2, r)),
             2 => self.dock = Some((3, r)),
+            4 => {
+                let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+                self.scales_page(&mut c);
+            }
             _ => {
                 let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
                 self.synth_lessons(&mut c);

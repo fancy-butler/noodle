@@ -28,6 +28,8 @@ mod uil_screen;
 mod arr_ui;
 #[path = "pages.rs"]
 mod pages;
+#[path = "scales_ui.rs"]
+mod scales_ui;
 #[path = "synth_ui.rs"]
 mod synth_ui;
 #[path = "xy_ui.rs"]
@@ -2058,6 +2060,27 @@ impl eframe::App for App {
                 }
                 if let Some(v) = std::env::var("NOODLE_VIEW").ok().and_then(|v| v.parse().ok()) {
                     self.s.view = v;
+                }
+                if std::env::var("NOODLE_LIVE_DEMO").is_ok() {
+                    // screenshots: chords (pressed a few ms apart, like hands do), then single notes
+                    let t = now_s(&self.t0);
+                    let mut add = |keys: &[u8], at: f64, len: f64| {
+                        for (i, k) in keys.iter().enumerate() {
+                            self.bars.push(Bar { key: *k, src: src::LIVE, vel: 90, start: t + at + i as f64 * 0.012, end: Some(t + at + len) });
+                        }
+                    };
+                    add(&[60, 64, 67], -3.0, 0.5);
+                    add(&[62, 65, 69], -2.4, 0.5);
+                    add(&[55, 59, 62, 65], -1.8, 1.0);
+                    add(&[72], -0.7, 0.25);
+                    add(&[74], -0.42, 0.25);
+                    add(&[48, 60], -0.1, 0.0);
+                }
+                if std::env::var("NOODLE_GAME").is_ok() {
+                    // screenshots: a scale drill under way
+                    self.s.learn_tab = 0;
+                    self.set_mode(2);
+                    self.start_game(false);
                 }
                 if let Some(st) = std::env::var("NOODLE_GEN").ok().and_then(|v| v.parse::<usize>().ok()) {
                     // screenshots: the tracker with its Generate panel open and a song rolled

@@ -180,6 +180,13 @@ pub struct Settings {
     pub g_bars: u8,
     pub g_any_octave: bool,
     pub g_hear: bool,
+    /// the game shows the staff above the falling notes
+    pub g_staff: bool,
+    /// Learn › Scales: root and group shown
+    pub scales_root: usize,
+    pub scales_group: String,
+    /// Learn › Fingering charts: the chart you're looking at (your instrument's if none)
+    pub learn_chart: Option<usize>,
     pub g_best: std::collections::HashMap<String, (f64, String)>,
     pub drone_mode: u8, // 0 off, 1 bagpipes, 2 shruti box, 3 harmonium
     pub pipe_idx: usize,
@@ -404,6 +411,10 @@ impl Default for Settings {
             g_bars: 4,
             g_any_octave: false,
             g_hear: false,
+            g_staff: true,
+            scales_root: 2,
+            scales_group: String::new(),
+            learn_chart: None,
             g_best: Default::default(),
             drone_mode: 0,
             pipe_idx: 0,
