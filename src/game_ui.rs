@@ -19,6 +19,9 @@ impl App {
 
     pub(super) fn start_game(&mut self, from_song: bool) {
         self.show_results = false;
+        if self.s.g_mic && self.mic.is_none() {
+            self.set_listening(true);
+        }
         let (chart, mask, name) = if from_song {
             let Some(song) = self.song.clone() else { return };
             if self.song_user == 0 {
@@ -50,7 +53,7 @@ impl App {
                     }
                 }
             }
-            self.set_song(Some(chart.clone()), if self.s.g_hear { 0 } else { 1 });
+            self.set_song(Some(chart.clone()), if self.s.g_hear && !self.s.g_mic { 0 } else { 1 });
             (chart, 1u16, name)
         };
         self.p.song_wait.store(false, Relaxed);
@@ -66,12 +69,15 @@ impl App {
     /// heard or not per "Hear the targets", from the top.
     pub(super) fn start_game_chart(&mut self, chart: Arc<crate::song::Song>, name: String) {
         self.show_results = false;
+        if self.s.g_mic && self.mic.is_none() {
+            self.set_listening(true);
+        }
         if let (Some(lo), Some(hi)) = (chart.notes.iter().map(|n| n.key).min(), chart.notes.iter().map(|n| n.key).max()) {
             if self.s.kb_size < 88 && (lo < self.range().0 || hi > self.range().1) && hi - lo < self.s.kb_size {
                 self.s.kb_lo = (lo / 12) * 12;
             }
         }
-        self.set_song(Some(chart.clone()), if self.s.g_hear { 0 } else { 1 });
+        self.set_song(Some(chart.clone()), if self.s.g_hear && !self.s.g_mic { 0 } else { 1 });
         self.p.song_wait.store(false, Relaxed);
         self.song_wait = false;
         self.game = Some(Game::new(chart, 1, self.s.g_any_octave, name));
@@ -79,6 +85,7 @@ impl App {
     }
 
     pub(super) fn game_tick(&mut self) {
+        self.mic_game();
         let now = now_s(&self.t0);
         let pos = self.p.song_pos.get();
         let speed = self.p.song_speed.get() as f64;

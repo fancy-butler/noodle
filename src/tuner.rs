@@ -25,6 +25,11 @@ pub struct Heard {
     /// the device that's open, or why not
     pub status: Mutex<String>,
     pub running: AtomicBool,
+    /// notes the game wants right now (a chord), and how clearly each one is sounding (0..1+)
+    pub targets: Mutex<Vec<u8>>,
+    pub present: Mutex<Vec<(u8, f32)>>,
+    /// the reference pitch, for turning target notes into Hz
+    pub a4: AtomicU32,
 }
 
 impl Heard {
@@ -48,6 +53,8 @@ pub fn midi_of(hz: f32, a4: f32) -> f32 {
 
 /// Lowest and highest pitches it looks for: a bassoon's low B♭ to well over a piccolo's top.
 const MIN_HZ: f32 = 50.0;
+/// samples for chord hearing (~170 ms at 48 kHz)
+const LONG: usize = 8192;
 const MAX_HZ: f32 = 2400.0;
 
 /// The pitch detector: feed it mono samples; it analyses a window every `hop` samples.
@@ -58,6 +65,8 @@ pub struct Detector {
     buf: Vec<f32>,
     since: usize,
     nsdf: Vec<f32>,
+    /// a longer stretch for hearing chords (fine enough to tell neighbouring notes apart)
+    long: Vec<f32>,
     /// the last few readings, for a steady needle (median)
     recent: [f32; 3],
     n: usize,
@@ -68,12 +77,17 @@ impl Detector {
         // the window must hold two periods of the lowest note
         let win = ((sr / MIN_HZ) * 2.0).ceil() as usize;
         let win = win.next_power_of_two().min(4096);
-        Detector { sr, win, hop: (sr * 0.025) as usize, buf: Vec::with_capacity(win * 2), since: 0, nsdf: vec![0.0; win / 2 + 1], recent: [0.0; 3], n: 0 }
+        Detector { sr, win, hop: (sr * 0.025) as usize, buf: Vec::with_capacity(win * 2), long: Vec::with_capacity(LONG * 2), since: 0, nsdf: vec![0.0; win / 2 + 1], recent: [0.0; 3], n: 0 }
     }
 
     /// Push samples; returns (hz, clarity, level) when a window was analysed (at most once a
     /// push, on the newest samples).
     pub fn push(&mut self, x: &[f32]) -> Option<(f32, f32, f32)> {
+        self.long.extend_from_slice(x);
+        if self.long.len() > LONG {
+            let cut = self.long.len() - LONG;
+            self.long.drain(..cut);
+        }
         self.buf.extend_from_slice(x);
         self.since += x.len();
         if self.buf.len() > self.win {
@@ -105,6 +119,56 @@ impl Detector {
             hz
         };
         Some((hz, clarity, level))
+    }
+
+    /// How clearly each of `keys` is sounding in the latest window (piano chords: several notes
+    /// at once, which a pitch tracker can't follow). For each note: the energy at its
+    /// fundamental and 2nd harmonic against the energy a quarter tone either side; ≥ 1 means
+    /// it stands out. Notes an octave apart can't be told from each other's harmonics, so an
+    /// upper note is only counted when it's stronger than the lower one's harmonic explains.
+    pub fn presence(&self, keys: &[u8], a4: f32) -> Vec<f32> {
+        let n = self.long.len();
+        if n < 2048 {
+            return vec![0.0; keys.len()];
+        }
+        let w: Vec<f32> = self.long.iter().enumerate().map(|(i, x)| x * (0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / n as f32).cos())).collect();
+        let total: f32 = w.iter().map(|x| x * x).sum::<f32>().max(1e-12);
+        let goertzel = |f: f32| -> f32 {
+            if f >= self.sr * 0.45 {
+                return 0.0;
+            }
+            let k = std::f32::consts::TAU * f / self.sr;
+            let c = 2.0 * k.cos();
+            let (mut s1, mut s2) = (0.0f32, 0.0f32);
+            for x in &w {
+                let s0 = x + c * s1 - s2;
+                s2 = s1;
+                s1 = s0;
+            }
+            (s1 * s1 + s2 * s2 - c * s1 * s2).max(0.0) / (n as f32 * total)
+        };
+        let semi = 2f32.powf(1.0 / 12.0);
+        keys.iter()
+            .map(|&k| {
+                let f0 = a4 * 2f32.powf((k as f32 - 69.0) / 12.0);
+                // the note's first partials against the same partials of the notes a semitone
+                // either side: a sounding note is a peak, a silent one isn't
+                let ratio = |h: f32| {
+                    let on = goertzel(f0 * h);
+                    let off = (goertzel(f0 * h * semi) + goertzel(f0 * h / semi)) / 2.0;
+                    (on, on / (off + 1e-9))
+                };
+                let (e1, r1) = ratio(1.0);
+                let (e2, r2) = ratio(2.0);
+                // it has to stand out at its own fundamental — another note's upper partial
+                // can land on this one's 3rd or 5th, never on its fundamental and 2nd together
+                if e1 + e2 < 0.0005 || r1 < 3.0 {
+                    0.0
+                } else {
+                    ((r1.min(40.0) + r2.min(40.0)) / 16.0).min(4.0)
+                }
+            })
+            .collect()
     }
 
     /// McLeod: NSDF over lags, then the first peak above 0.9 × the best one.
@@ -191,6 +255,14 @@ pub fn listen(name: Option<&str>, heard: Arc<Heard>, repaint: impl Fn() + Send +
             while let Ok(mono) = rx.recv() {
                 if let Some((hz, cl, lv)) = d.push(&mono) {
                     h2.set(hz, cl, lv);
+                    let keys = h2.targets.lock().map(|t| t.clone()).unwrap_or_default();
+                    if !keys.is_empty() {
+                        let a4 = f32::from_bits(h2.a4.load(Relaxed));
+                        let pr = d.presence(&keys, if a4 > 300.0 { a4 } else { 440.0 });
+                        if let Ok(mut p) = h2.present.lock() {
+                            *p = keys.iter().copied().zip(pr).collect();
+                        }
+                    }
                     repaint();
                 }
             }
@@ -307,6 +379,57 @@ mod tests {
         let got = detect(&tone(hz, 48000.0, 0.4, &[(1, 1.0), (2, 0.4)], 0.02), 48000.0);
         let m = midi_of(got, 440.0);
         assert!((m - 69.15).abs() < 0.03, "{m}");
+    }
+
+    /// a piano-ish note: harmonics falling away, a touch inharmonic
+    fn piano(keys: &[u8], sr: f32, secs: f32) -> Vec<f32> {
+        let n = (sr * secs) as usize;
+        let mut out = vec![0.0f32; n];
+        for &k in keys {
+            let f = 440.0 * 2f32.powf((k as f32 - 69.0) / 12.0);
+            for h in 1..8 {
+                let fh = f * h as f32 * (1.0 + 0.0004 * (h * h) as f32);
+                let a = 0.3 / h as f32;
+                for (i, o) in out.iter_mut().enumerate() {
+                    let t = i as f32 / sr;
+                    *o += a * (std::f32::consts::TAU * fh * t).sin() * (-t * 1.5).exp();
+                }
+            }
+        }
+        out
+    }
+
+    fn present(x: &[f32], sr: f32, keys: &[u8]) -> Vec<f32> {
+        let mut d = Detector::new(sr);
+        for c in x.chunks(256) {
+            d.push(c);
+        }
+        d.presence(keys, 440.0)
+    }
+
+    #[test]
+    fn a_piano_chord_is_heard_note_by_note() {
+        let sr = 48000.0;
+        // C major (C4 E4 G4): those three are there, D4 F4 A4 B4 aren't
+        let x = piano(&[60, 64, 67], sr, 0.3);
+        let p = present(&x, sr, &[60, 64, 67, 62, 65, 69, 71]);
+        for i in 0..3 {
+            assert!(p[i] >= 1.0, "chord note {i}: {p:?}");
+        }
+        for i in 3..7 {
+            assert!(p[i] < 1.0, "not in the chord {i}: {p:?}");
+        }
+        // a wrong chord (C E A) doesn't pass as C E G
+        let y = piano(&[60, 64, 69], sr, 0.3);
+        let q = present(&y, sr, &[60, 64, 67]);
+        assert!(q[2] < 1.0, "{q:?}");
+        // a seventh chord in the bass register (G2 B2 D3 F3)
+        let z = piano(&[43, 47, 50, 53], sr, 0.4);
+        let r = present(&z, sr, &[43, 47, 50, 53, 45, 48]);
+        for i in 0..4 {
+            assert!(r[i] >= 1.0, "G7 note {i}: {r:?}");
+        }
+        assert!(r[4] < 1.0 && r[5] < 1.0, "{r:?}");
     }
 
     #[test]

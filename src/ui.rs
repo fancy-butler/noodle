@@ -175,6 +175,9 @@ pub struct App {
     mic: Option<crate::tuner::Listening>,
     tune_target: Option<u8>,
     tune_since: Option<f64>,
+    /// the game through the mic: the note last pressed, and the level it had sunk to
+    mic_last: Option<u8>,
+    mic_floor: f32,
     p: Arc<Params>,
     tx: Sender<Cmd>,
     rx: Receiver<UiEvt>,
@@ -985,6 +988,8 @@ impl App {
             mic: None,
             tune_target: None,
             tune_since: None,
+            mic_last: None,
+            mic_floor: 0.0,
             orn_help_speed: 1.0,
             orn_help_loop: false,
             orn_play: Arc::new(orn_help::HelpPlay::default()),

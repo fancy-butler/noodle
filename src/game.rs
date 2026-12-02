@@ -256,7 +256,7 @@ pub struct Game {
     pub any_octave: bool,
     pub state: Vec<u8>,
     pub hit_at: Vec<f64>,
-    first_pending: usize,
+    pub first_pending: usize,
     pub score: u64,
     pub combo: u32,
     pub max_combo: u32,
@@ -291,7 +291,7 @@ impl Game {
         }
     }
 
-    fn mine(&self, i: usize) -> bool {
+    pub fn mine(&self, i: usize) -> bool {
         self.mask & (1 << self.chart.notes[i].ch) != 0
     }
 

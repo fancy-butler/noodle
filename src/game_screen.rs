@@ -152,6 +152,16 @@ impl App {
                 ui.toggle_value(&mut self.s.g_any_octave, "Any octave counts").on_hover_text("Right note in any octave scores — handy on a 25-key keyboard");
                 ui.toggle_value(&mut self.s.g_hear, "Hear the targets").on_hover_text("Play the target notes too. Off = only you.");
             });
+            ui.horizontal(|ui| {
+                if ui.toggle_value(&mut self.s.g_mic, "🎤 Through the mic").on_hover_text("Play on an instrument that isn't plugged in — an acoustic piano, a flute, a voice. Single notes by pitch; the chord drill listens for each note of the chord. The targets stay silent so the mic only hears you.").changed() {
+                    let on = self.s.g_mic;
+                    self.set_listening(on);
+                }
+                if self.s.g_mic {
+                    let st = self.heard.status.lock().map(|s| s.clone()).unwrap_or_default();
+                    ui.label(RichText::new(st).size(11.5).color(text_dim()));
+                }
+            });
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 if big_toggle(ui, true, "▶  START", GOOD, Vec2::new(150.0, 40.0)).on_hover_text("One bar of count-in clicks, then go (Enter)").clicked() {

@@ -18,7 +18,85 @@ pub(super) struct Reading {
     pub hz: f32,
 }
 
+/// How late the mic hears a note, on top of when it was played (window + analysis), seconds.
+const MIC_LAG_NOTE: f64 = 0.06;
+const MIC_LAG_CHORD: f64 = 0.10;
+
 impl App {
+    /// The game, played through the mic: a single note due → the pitch tracker (a press when
+    /// the note changes or is struck again); a chord due → each of its notes checked in the
+    /// sound, pressed as it appears.
+    pub(super) fn mic_game(&mut self) {
+        if self.mic.is_none() {
+            return;
+        }
+        let now = now_s(&self.t0);
+        let pos = self.p.song_pos.get();
+        let speed = self.p.song_speed.get().max(0.05) as f64;
+        self.heard.a4.store(self.s.a4.to_bits(), Relaxed);
+        let Some(g) = self.game.as_mut() else {
+            if let Ok(mut t) = self.heard.targets.lock() {
+                t.clear();
+            }
+            return;
+        };
+        if !self.p.song_playing.load(Relaxed) || g.finished {
+            return;
+        }
+        // what's due now: the pending notes of yours within the window
+        let w = crate::game::WIN_GOOD * speed;
+        let mut due: Vec<(f64, u8)> = Vec::new();
+        for i in g.first_pending..g.chart.notes.len() {
+            let n = &g.chart.notes[i];
+            if n.start > pos + w {
+                break;
+            }
+            if g.state[i] == crate::game::J_PENDING && g.mine(i) && n.start >= pos - w - 0.2 {
+                due.push((n.start, n.key));
+            }
+        }
+        let first = due.first().map(|d| d.0);
+        let chord: Vec<u8> = due.iter().filter(|d| Some(d.0) == first).map(|d| d.1).collect();
+        if chord.len() >= 2 {
+            if let Ok(mut t) = self.heard.targets.lock() {
+                *t = chord.clone();
+            }
+            let present = self.heard.present.lock().map(|p| p.clone()).unwrap_or_default();
+            for (k, strength) in present {
+                if strength >= 1.0 && chord.contains(&k) {
+                    g.press(k, pos - MIC_LAG_CHORD * speed, speed, now);
+                }
+            }
+            self.mic_last = None;
+            return;
+        }
+        if let Ok(mut t) = self.heard.targets.lock() {
+            t.clear();
+        }
+        // one note at a time
+        let level = self.heard.level();
+        let hz = self.heard.hz();
+        if hz <= 0.0 {
+            self.mic_last = None;
+            self.mic_floor = level;
+            return;
+        }
+        let m = crate::tuner::midi_of(hz, self.s.a4);
+        if (m - m.round()).abs() > 0.4 {
+            return;
+        }
+        let k = m.round().clamp(0.0, 127.0) as u8;
+        // struck again: the level jumps well above where it had sunk to
+        let again = self.mic_last == Some(k) && level > self.mic_floor * 2.5 && level > 0.01;
+        if self.mic_last != Some(k) || again {
+            g.press(k, pos - MIC_LAG_NOTE * speed, speed, now);
+            self.mic_last = Some(k);
+            self.mic_floor = level;
+        } else {
+            self.mic_floor = self.mic_floor.min(level);
+        }
+    }
+
     /// Open or close the mic.
     pub(super) fn set_listening(&mut self, on: bool) {
         if !on {
