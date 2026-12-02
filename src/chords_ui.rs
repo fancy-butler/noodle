@@ -51,6 +51,15 @@ impl App {
                 self.orn_play.gen.fetch_add(1, Relaxed);
                 self.orn_play.ex.store(-1, Relaxed);
             }
+            ui.separator();
+            ui.label(RichText::new("Shapes for").color(text_dim()));
+            let cur = self.s.chords_shapes.and_then(|i| crate::fretboard::INSTRUMENTS.get(i)).map(|i| i.name.split(" (").next().unwrap_or(i.name).to_string()).unwrap_or_else(|| "—".into());
+            egui::ComboBox::from_id_salt("chord_shapes_for").selected_text(cur).width(170.0).show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.s.chords_shapes, None, "— (just the staff)");
+                for (i, ins) in crate::fretboard::INSTRUMENTS.iter().enumerate().filter(|(_, i)| i.chords) {
+                    ui.selectable_value(&mut self.s.chords_shapes, Some(i), ins.name);
+                }
+            });
         });
         ui.add(egui::Label::new(RichText::new(format!("{} — {}  Numerals work in any key: I is the key's own chord, upper case major, lower case minor; ♭VII is a whole step below the root.", g.name, g.blurb)).size(12.5).color(text_dim())).wrap());
         ui.add_space(4.0);
@@ -95,6 +104,22 @@ impl App {
                             let staff: Vec<(String, Vec<u8>)> = cs.iter().map(|c| (chord_name(key, c), voicing(key, c))).collect();
                             let lit = if playing == id { at } else { -1 };
                             draw_chords(ui.painter(), r, &staff, key, lit, self.s.score_dark, self.music_font);
+                            // the first shape of each chord on the picked instrument
+                            if let Some(si) = self.s.chords_shapes.filter(|i| *i < crate::fretboard::INSTRUMENTS.len()) {
+                                ui.horizontal_wrapped(|ui| {
+                                    for (ci, c) in cs.iter().enumerate() {
+                                        let root = (key as i32 + c.root).rem_euclid(12) as u8;
+                                        let shapes = super::strings_ui::shapes_for(si, root, &c.sym, 1);
+                                        let (br, _) = ui.allocate_exact_size(Vec2::new(104.0, 140.0), Sense::hover());
+                                        match shapes.first() {
+                                            Some(sh) => super::strings_ui::draw_box(ui.painter(), br, sh, &staff[ci].0, lit == ci as i32, self.s.score_dark),
+                                            None => {
+                                                ui.painter().text(br.center(), Align2::CENTER_CENTER, format!("{}\n(too many notes)", staff[ci].0), FontId::proportional(11.0), text_dim());
+                                            }
+                                        }
+                                    }
+                                });
+                            }
                         });
                     });
                 }

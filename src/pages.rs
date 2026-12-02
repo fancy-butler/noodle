@@ -63,6 +63,7 @@ impl App {
                 (1, "✦ Ornaments", "Cuts, taps, rolls, cranns, gracenotes, krekhtsn: on a staff, slowed down"),
                 (2, "🖐 Fingering charts", "Every note of 15 instruments' charts: pipes, whistle, flute, reeds, brass, ocarina"),
                 (4, "♯ Scales", "Every scale on a staff, up and down, with its notes and degrees — hear it or drill it"),
+                (6, "🎸 Strings", "Guitar, bass, ukuleles, mandolin, violin family, banjo: where every note is on the neck, lit as you play, and chord shapes"),
                 (5, "♫ Chords", "Chord progressions by style — city pop, blues, jazz, bossa, Balkan… — in any key: hear them, see them, drill them"),
                 (3, "∿ Synth basics", "How a synth makes its sound: oscillators, filter, envelopes, LFO, glide, supersaw, a dance beat — each with a demonstration"),
             ],
@@ -94,6 +95,10 @@ impl App {
             5 => {
                 let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
                 self.chords_page(&mut c);
+            }
+            6 => {
+                let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+                egui::ScrollArea::vertical().id_salt("strings_page").auto_shrink([false, false]).show(&mut c, |ui| self.strings_page(ui));
             }
             _ => {
                 let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));

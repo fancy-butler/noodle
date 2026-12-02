@@ -195,6 +195,11 @@ pub struct Settings {
     pub chords_key: Option<u8>,
     pub chords_speed: f32,
     pub chords_times: u8,
+    /// Learn › Strings: instrument, and the chord shown; Chords: shapes for which instrument
+    pub strung: usize,
+    pub strung_root: u8,
+    pub strung_q: String,
+    pub chords_shapes: Option<usize>,
     /// the tuner's input and reference pitch
     pub mic_name: Option<String>,
     pub a4: f32,
@@ -432,6 +437,10 @@ impl Default for Settings {
             chords_key: None,
             chords_speed: 1.0,
             chords_times: 2,
+            strung: 0,
+            strung_root: 0,
+            strung_q: String::new(),
+            chords_shapes: None,
             mic_name: None,
             a4: 440.0,
             g_best: Default::default(),

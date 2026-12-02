@@ -16,6 +16,7 @@ mod chip;
 mod chipgen;
 mod tuner;
 mod progressions;
+mod fretboard;
 mod collections;
 mod controllers;
 mod audio;
