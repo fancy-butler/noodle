@@ -125,6 +125,12 @@ impl App {
                 }
             }
             ui.separator();
+            for (on, l, tip) in [(false, "▭ Needle", "A straight scale of ±50 cents with the sweet spot marked"), (true, "◠ Dial", "The notes turn past a fixed pointer, like a strobe dial")] {
+                if ui.selectable_label(self.s.tuner_dial == on, l).on_hover_text(tip).clicked() {
+                    self.s.tuner_dial = on;
+                }
+            }
+            ui.separator();
             self.mic_row(ui);
         });
         if self.s.tuner_mode != 1 {
@@ -154,6 +160,9 @@ impl App {
 
     /// The big readout and needle, for `m` (written MIDI with cents), against `target` if given.
     fn tuner_readout(&self, ui: &mut egui::Ui, m: Option<f32>, target: Option<f32>, hz: Option<f32>) {
+        if self.s.tuner_dial {
+            return self.tuner_dial(ui, m, target, hz);
+        }
         let w = ui.available_width().min(1100.0);
         let (r, _) = ui.allocate_exact_size(Vec2::new(w, 250.0), Sense::hover());
         let p = ui.painter_at(r);
@@ -202,6 +211,82 @@ impl App {
         if cents.abs() > 50.0 {
             p.text(Pos2::new(x, bar.top() - 10.0), Align2::CENTER_CENTER, "off the scale", FontId::proportional(11.0), col);
         }
+    }
+
+    /// The dial: note names on an arc turn under a fixed pointer; the pitch sits where the pointer points.
+    fn tuner_dial(&self, ui: &mut egui::Ui, m: Option<f32>, target: Option<f32>, hz: Option<f32>) {
+        let w = ui.available_width().min(1100.0);
+        let (r, _) = ui.allocate_exact_size(Vec2::new(w, 420.0), Sense::hover());
+        let p = ui.painter_at(r);
+        p.rect_filled(r, 14.0, card_hi());
+        // where the dial is turned to, eased so it swings rather than jumps
+        let id = ui.id().with("tuner_dial");
+        let last = ui.ctx().data(|d| d.get_temp::<f32>(id)).unwrap_or(m.unwrap_or(69.0));
+        let pos = match m {
+            Some(m) => ui.ctx().animate_value_with_time(id.with("a"), m, 0.09),
+            None => last,
+        };
+        if let Some(m) = m {
+            ui.ctx().data_mut(|d| d.insert_temp(id, m));
+        }
+        let lit = m.is_some();
+        let tgt = target.unwrap_or(m.map(|m| m.round()).unwrap_or(pos.round()));
+        let cents = m.map(|m| (m - tgt) * 100.0);
+        let col = cents.map(cents_col).unwrap_or(text_dim());
+        // the arc: a big circle whose top is near the top of the card
+        let rad = (w * 0.95).clamp(520.0, 1050.0);
+        let c = Pos2::new(r.center().x, r.top() + 62.0 + rad);
+        let deg = 13.0f32; // degrees per semitone
+        let at = |a: f32, rr: f32| Pos2::new(c.x + rr * a.sin(), c.y - rr * a.cos());
+        let ink = if lit { Color32::from_rgb(78, 128, 168) } else { gray(90) };
+        let first = (pos - 5.0).floor() as i32;
+        for step in (first * 10)..=((pos + 5.0).ceil() as i32 * 10) {
+            let semis = step as f32 / 10.0;
+            let a = ((semis - pos) * deg).to_radians();
+            if a.abs() > 70f32.to_radians() {
+                continue;
+            }
+            let fade = (1.0 - (a.abs() / 70f32.to_radians()).powf(1.6)).clamp(0.0, 1.0);
+            let on_note = step % 10 == 0;
+            let half = step % 5 == 0;
+            let (len, th) = if on_note { (44.0f32, 5.0f32) } else if half { (30.0, 2.5) } else { (22.0, 2.0) };
+            p.line_segment([at(a, rad), at(a, rad - len)], Stroke::new(th, ink.gamma_multiply(fade)));
+            if on_note && (0..=127).contains(&step.div_euclid(10)) {
+                let k = step.div_euclid(10) as u8;
+                let name: String = theory::note_name_oct(k).trim_end_matches(|ch: char| ch.is_ascii_digit() || ch == '-').to_string();
+                let here = lit && (k as f32 - tgt).abs() < 0.5;
+                let tc = if here { col } else { ink.gamma_multiply(fade) };
+                let g = p.layout_no_wrap(name, FontId::proportional(80.0), tc);
+                let mid = at(a, rad - 100.0);
+                let (s, co) = a.sin_cos();
+                let half_v = g.size() / 2.0;
+                let off = Vec2::new(-half_v.x * co + half_v.y * s, -half_v.x * s - half_v.y * co);
+                p.add(egui::epaint::TextShape::new(mid + off, g, tc).with_angle(a));
+            }
+        }
+        // the fixed pointer, coloured by how close
+        let tip = Pos2::new(c.x, r.top() + 62.0 + 6.0);
+        p.add(egui::Shape::convex_polygon(vec![tip, Pos2::new(c.x - 36.0, tip.y - 54.0), Pos2::new(c.x + 36.0, tip.y - 54.0)], if lit { col } else { gray(70) }, Stroke::NONE));
+        // the reading, under the dial
+        let y = r.top() + 250.0;
+        match m {
+            None => {
+                p.text(Pos2::new(c.x, y + 40.0), Align2::CENTER_CENTER, "—  play a note", FontId::proportional(26.0), text_dim());
+            }
+            Some(_) => {
+                let cents = cents.unwrap_or(0.0);
+                p.text(Pos2::new(c.x, y + 10.0), Align2::CENTER_CENTER, theory::note_name_oct(tgt.round().clamp(0.0, 127.0) as u8), FontId::proportional(64.0), col);
+                if let Some(hz) = hz {
+                    p.text(Pos2::new(c.x, y + 74.0), Align2::CENTER_CENTER, format!("{hz:.1} Hz"), FontId::proportional(40.0), ink);
+                }
+                let sign = if cents > 0.05 { "+" } else if cents < -0.05 { "−" } else { "" };
+                let what = if cents.abs() <= IN_TUNE { "✓ in tune".to_string() } else if cents > 0.0 { format!("{sign}{:.1} ¢  sharp — bring it down", cents.abs()) } else { format!("{sign}{:.1} ¢  flat — bring it up", cents.abs()) };
+                let what = if cents.abs() <= IN_TUNE { format!("{sign}{:.1} ¢  {what}", cents.abs()) } else { what };
+                p.text(Pos2::new(c.x, y + 125.0), Align2::CENTER_CENTER, what, FontId::proportional(24.0), col);
+            }
+        }
+        p.text(Pos2::new(c.x - 50.0, r.top() + 22.0), Align2::RIGHT_CENTER, "◀ flat", FontId::proportional(13.0), text_dim());
+        p.text(Pos2::new(c.x + 50.0, r.top() + 22.0), Align2::LEFT_CENTER, "sharp ▶", FontId::proportional(13.0), text_dim());
     }
 
     /// The last 4 s: cents against the nearest note (or the target), to see a note drift.

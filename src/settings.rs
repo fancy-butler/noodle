@@ -193,6 +193,9 @@ pub struct Settings {
     pub tuner_trans: usize,
     pub tuner_tuning: usize,
     pub tuner_string: Option<usize>,
+    /// Learn › Tuner: the turning dial instead of the needle
+    #[serde(default)]
+    pub tuner_dial: bool,
     /// Learn › Scales: root and group shown
     pub scales_root: usize,
     pub scales_group: String,
@@ -445,6 +448,7 @@ impl Default for Settings {
             bag_pipe: 3,
             prac_speed: 1.0,
             tuner_mode: 0,
+            tuner_dial: false,
             tuner_trans: 0,
             tuner_tuning: 0,
             tuner_string: None,

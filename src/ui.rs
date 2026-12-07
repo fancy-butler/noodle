@@ -2131,6 +2131,9 @@ impl eframe::App for App {
                 if let Some(k) = std::env::var("NOODLE_HOLD").ok().and_then(|v| v.parse::<usize>().ok()) {
                     self.held[0][k.min(127)] = 100;
                 }
+                if std::env::var("NOODLE_DIAL").is_ok() {
+                    self.s.tuner_dial = true;
+                }
                 if let Some(m) = std::env::var("NOODLE_TUNER_MODE").ok().and_then(|v| v.parse().ok()) {
                     self.s.tuner_mode = m;
                 }
