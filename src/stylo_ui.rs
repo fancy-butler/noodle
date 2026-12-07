@@ -1,7 +1,8 @@
-// Noodle — a stylus keyboard, after the 1960s pocket stylophones: a row of twenty metal
-// tabs (A to E, chromatic, all in one line) that you touch with a pen. One note at a time,
-// on or off like a switch, slide along for a glissando that steps note by note, and a
-// vibrato switch. Its own buzzy voice; your sound comes back with one click.
+// Noodle — a stylus keyboard, after the 1960s pocket stylophones: twenty metal pads, A to E,
+// laid out like a piano (the naturals along the bottom row, the sharps along the top) and
+// numbered the way stylophone songbooks write tunes (A = 1, the sharp above 8 = 8.5). Touch
+// with a pen; one note at a time, on or off like a switch; slide along the bottom row for a
+// glissando on the naturals. A vibrato switch. Its own buzzy voice; yours comes back with one click.
 // Copyright (C) 2026 Fancy Butler. GPL-3.0-or-later.
 //
 // A child module of `ui`.
@@ -62,19 +63,25 @@ impl App {
                     }
                 }
                 ui.separator();
+                // what the pads play, and the way back to your sound
                 if self.stylo_on() {
+                    ui.label(RichText::new("Pads play: Stylophone").color(text_dim()));
                     if let Some(p) = self.stylo.prev {
                         let name = self.preset_name(p);
-                        if ui.button(format!("↩ {name}")).on_hover_text("Back to the sound you had; the tabs then play that").clicked() {
+                        if ui.button(format!("↩ Back to {name}")).on_hover_text("Put your sound back; the pads then play that").clicked() {
                             self.stylo_off();
                             self.stylo.prev = None;
                             self.set_preset(false, p);
                         }
                     }
-                } else if ui.button("🔌 Stylophone voice").on_hover_text("The tabs play whatever sound is up; this puts the stylophone's own buzz back").clicked() {
-                    self.stylo.prev = Some(self.s.main);
-                    let to = self.stylo_voice();
-                    self.set_preset(false, to);
+                } else {
+                    let name = self.preset_name(self.s.main);
+                    ui.label(RichText::new(format!("Pads play: {name}")).color(text_dim()));
+                    if ui.button("🔌 Stylophone voice").on_hover_text("Put the stylophone's own buzz back on the pads").clicked() {
+                        self.stylo.prev = Some(self.s.main);
+                        let to = self.stylo_voice();
+                        self.set_preset(false, to);
+                    }
                 }
             });
             ui.add_space(4.0);
@@ -93,58 +100,52 @@ impl App {
         let h = (w * 0.3).clamp(120.0, 260.0 * k);
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click_and_drag());
         let pa = ui.painter_at(rect.expand(2.0));
-        // the case and the plate the tabs sit on
         pa.rect_filled(rect, 10.0, Color32::from_rgb(0x1c, 0x1c, 0x20));
         let plate = rect.shrink2(Vec2::new(14.0, 10.0) * k.min(1.4));
-        let names_h = 14.0 * k.min(1.4);
-        let tabs = Rect::from_min_max(plate.min, Pos2::new(plate.right(), plate.bottom() - names_h));
-        pa.rect_filled(tabs.expand(3.0), 3.0, Color32::from_rgb(0x08, 0x08, 0x0a));
+        pa.rect_filled(plate, 3.0, Color32::from_rgb(0x08, 0x08, 0x0a));
         let base = self.stylo_base();
-        let tw = tabs.width() / TABS as f32;
-        let gap = (tw * 0.12).clamp(1.5, 5.0);
-        // which tab is the pen on?
+        let pads = stylo_pads(plate);
+        // which pad is the pen on? (between pads = no contact, no sound)
         let pen = resp.interact_pointer_pos().filter(|_| resp.is_pointer_button_down_on());
-        let at = pen.map(|p| (((p.x - tabs.left()) / tw).floor() as i32).clamp(0, TABS as i32 - 1) as u8);
-        for i in 0..TABS {
+        let at = pen.and_then(|p| pads.iter().find(|(_, r, _)| r.expand(1.0).contains(p)).map(|(i, _, _)| *i));
+        let fs = |r: &Rect| (r.width() * 0.42).clamp(9.0, 22.0 * k.min(1.5));
+        for (i, r, sharp) in &pads {
             let note = base + i;
-            let x0 = tabs.left() + i as f32 * tw + gap / 2.0;
-            let r = Rect::from_min_max(Pos2::new(x0, tabs.top()), Pos2::new(x0 + tw - gap, tabs.bottom()));
             let sounding = self.held.iter().any(|h| h[note as usize] > 0) || self.stylo.note == Some(note);
-            // brushed metal: a light top, a darker foot, a shine line
-            let (hi, lo) = if sounding { (Color32::from_rgb(0xff, 0xe0, 0x90), Color32::from_rgb(0xd8, 0xa8, 0x40)) } else { (Color32::from_rgb(0xd8, 0xdc, 0xe2), Color32::from_rgb(0x98, 0x9e, 0xa8)) };
-            pa.rect_filled(r, 2.0, lo);
-            pa.rect_filled(Rect::from_min_max(r.min, Pos2::new(r.right(), r.top() + r.height() * 0.62)), 2.0, hi);
-            pa.line_segment([Pos2::new(r.left() + r.width() * 0.3, r.top() + 3.0), Pos2::new(r.left() + r.width() * 0.3, r.bottom() - 3.0)], Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 70)));
-            let pc = (note % 12) as usize;
-            let sharp = matches!(pc, 1 | 3 | 6 | 8 | 10);
-            if tw > 14.0 {
-                pa.text(Pos2::new(r.center().x, plate.bottom() - names_h / 2.0 + 2.0), Align2::CENTER_CENTER, NAMES[pc], FontId::proportional((10.0 * k.min(1.5)).min(tw * 0.5)), if sharp { text_dim() } else { fg() });
+            let (hi, lo) = if sounding { (Color32::from_rgb(0xff, 0xe0, 0x90), Color32::from_rgb(0xd8, 0xa8, 0x40)) } else { (Color32::from_rgb(0xd8, 0xdc, 0xe2), Color32::from_rgb(0xa0, 0xa6, 0xb0)) };
+            pa.rect_filled(*r, 2.0, lo);
+            pa.rect_filled(Rect::from_min_max(r.min, Pos2::new(r.right(), r.top() + r.height() * 0.55)), 2.0, hi);
+            // the songbook number on the pad, the note name under it
+            let ink = Color32::from_rgb(0x20, 0x22, 0x28);
+            pa.text(Pos2::new(r.center().x, r.top() + r.height() * 0.38), Align2::CENTER_CENTER, stylo_number(*i), FontId::proportional(fs(r)), ink);
+            if !sharp || r.height() > 40.0 {
+                let pc = (note % 12) as usize;
+                pa.text(Pos2::new(r.center().x, r.bottom() - fs(r) * 0.6), Align2::CENTER_CENTER, NAMES[pc], FontId::proportional(fs(r) * 0.62), Color32::from_rgb(0x50, 0x54, 0x5c));
             }
         }
-        // the pen and its cord, while you're over the tabs
+        // the pen and its cord, while you're over the pads
         let hover = resp.hover_pos().or(pen);
         if let Some(p) = hover {
-            let tip = Pos2::new(p.x, p.y.clamp(tabs.top() + 4.0, tabs.bottom() - 4.0));
+            let tip = p;
             let back = tip + Vec2::new(34.0, -46.0) * k.min(1.4);
-            let cord_end = Pos2::new(rect.left() + 6.0, rect.top() + 8.0);
-            let mid = Pos2::new((back.x + cord_end.x) / 2.0, rect.top() - 6.0);
+            let cord_end = Pos2::new(rect.right() - 6.0, rect.top() + 4.0);
+            let mid = Pos2::new((back.x + cord_end.x) / 2.0, rect.top() - 10.0);
             pa.add(egui::epaint::QuadraticBezierShape::from_points_stroke([back, mid, cord_end], false, Color32::TRANSPARENT, Stroke::new(1.5_f32, Color32::from_rgb(0x40, 0x40, 0x48))));
             pa.line_segment([tip, back], Stroke::new(7.0 * k.min(1.4), Color32::from_rgb(0x30, 0x30, 0x36)));
             pa.line_segment([tip, tip + (back - tip) * 0.18], Stroke::new(3.0_f32, Color32::from_rgb(0xc8, 0xcc, 0xd2)));
             ui.ctx().set_cursor_icon(egui::CursorIcon::None);
         }
-        // playing: touch to sound, slide for the next tab, lift to stop
+        // playing: touch to sound, slide for the next pad, lift (or slip off between pads) to stop
         match at {
             Some(i) => {
                 let n = base + i;
                 if self.stylo.note != Some(n) {
-                    if self.stylo.note.is_none() && !self.stylo_on() {
-                        // the first touch: the stylophone's own voice (yours waits behind ↩)
+                    if self.stylo.note.is_none() && !self.stylo_on() && self.stylo.prev.is_none() {
+                        // the very first touch: the stylophone's own voice (yours waits behind ↩)
                         self.stylo.prev = Some(self.s.main);
                         let to = self.stylo_voice();
                         self.set_preset(false, to);
                     }
-                    // the new tab first, then the old one off: the pen never leaves the metal
                     self.send_note(n, true);
                     if let Some(o) = self.stylo.note {
                         self.send_note(o, false);
@@ -157,5 +158,63 @@ impl App {
         if resp.hovered() || self.stylo.note.is_some() {
             ui.ctx().request_repaint();
         }
+    }
+}
+
+/// The twenty pads in `plate`: (semitones above the bottom A, rect, sharp?). Naturals fill the
+/// bottom row; each sharp sits in the top row over the line between its two naturals.
+fn stylo_pads(plate: Rect) -> Vec<(u8, Rect, bool)> {
+    let nat_w = plate.width() / 12.0;
+    let gap = (nat_w * 0.1).clamp(2.0, 6.0);
+    let split = plate.top() + plate.height() * 0.42;
+    let mut out = Vec::new();
+    let mut n = 0; // naturals so far
+    for i in 0..TABS {
+        let pc = (9 + i as usize) % 12; // A = 9
+        let sharp = matches!(pc, 1 | 3 | 6 | 8 | 10);
+        if sharp {
+            let cx = plate.left() + n as f32 * nat_w;
+            out.push((i, Rect::from_min_max(Pos2::new(cx - nat_w * 0.4, plate.top() + gap), Pos2::new(cx + nat_w * 0.4, split - gap / 2.0)), true));
+        } else {
+            let x0 = plate.left() + n as f32 * nat_w;
+            out.push((i, Rect::from_min_max(Pos2::new(x0 + gap / 2.0, split + gap / 2.0), Pos2::new(x0 + nat_w - gap / 2.0, plate.bottom() - gap)), false));
+            n += 1;
+        }
+    }
+    out
+}
+
+/// The songbook number: naturals count up from A = 1; a sharp is the natural below it and a half.
+fn stylo_number(i: u8) -> String {
+    let mut nat = 0;
+    for j in 0..=i {
+        let pc = (9 + j as usize) % 12;
+        if !matches!(pc, 1 | 3 | 6 | 8 | 10) {
+            nat += 1;
+        }
+    }
+    let pc = (9 + i as usize) % 12;
+    if matches!(pc, 1 | 3 | 6 | 8 | 10) {
+        format!("{nat}.5")
+    } else {
+        nat.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_match_the_songbooks() {
+        // Happy Birthday in a stylophone booklet: 3 3 4 3 6 5 = C C D C F E; 8.5 = B♭
+        let num = |s: &str| (0..TABS).find(|&i| stylo_number(i) == s).unwrap();
+        let names: Vec<&str> = ["3", "3", "4", "3", "6", "5", "8.5", "8"].iter().map(|s| NAMES[(9 + num(s) as usize) % 12]).collect();
+        assert_eq!(names, ["C", "C", "D", "C", "F", "E", "A♯", "A"]);
+        assert_eq!(stylo_number(0), "1");
+        assert_eq!(stylo_number(19), "12");
+        let pads = stylo_pads(Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 120.0)));
+        assert_eq!(pads.len(), 20);
+        assert_eq!(pads.iter().filter(|p| p.2).count(), 8);
     }
 }
