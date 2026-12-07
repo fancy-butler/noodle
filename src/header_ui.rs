@@ -340,6 +340,7 @@ impl App {
 
     pub(super) fn header_status(&mut self, ui: &mut egui::Ui) {
         ui.menu_button("▦ Panels", |ui| {
+            ui.checkbox(&mut self.s.show_groove, "Groove (play all · tempo)");
             ui.checkbox(&mut self.s.show_loop, "Looper");
             ui.checkbox(&mut self.s.show_drums, "Drums");
             ui.checkbox(&mut self.s.show_arp, "Arpeggiator");

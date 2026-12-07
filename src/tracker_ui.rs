@@ -469,11 +469,22 @@ impl App {
             }
 
             // the grid
-            let fs = 13.0 * k;
+            // a wide rack: the text grows a little and the channels spread across the row
+            // the width from the last frame (the first frame, before the rack has settled,
+            // starts narrow), so a scrollbar turning up can't push the grid past the rack
+            let aid = egui::Id::new("trk_avail");
+            let now_w = ui.available_width();
+            let avail = ui.ctx().data(|d| d.get_temp::<f32>(aid)).unwrap_or(0.0).min(now_w);
+            if ui.ctx().data(|d| d.get_temp::<f32>(aid)) != Some(now_w) {
+                ui.ctx().data_mut(|d| d.insert_temp(aid, now_w));
+                ui.ctx().request_repaint();
+            }
+            let fs = (avail * 0.6 / 30.7).clamp(13.0 * k, 17.0 * k);
             let chw = fs * 0.62;
             let rh = fs * 1.35;
             let numw = chw * 3.5;
-            let chan_w = chw * 11.5;
+            // (room kept for a scrollbar that may turn up next frame)
+            let chan_w = ((avail - numw - 60.0) / CHANS as f32).clamp(chw * 11.5, chw * 38.0);
             let w = numw + chan_w * CHANS as f32;
             let vis = 20usize;
             let pat_len = self.s.tracker.patterns[self.trk.pat].rows.len();

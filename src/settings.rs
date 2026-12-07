@@ -121,6 +121,12 @@ pub struct Settings {
     /// Synth rack: the stylus keyboard, its octave (0 low, 1 middle, 2 high) and vibrato
     #[serde(default = "yes")]
     pub show_stylo: bool,
+    /// Synth rack: the GROOVE transport strip
+    #[serde(default = "yes")]
+    pub show_groove: bool,
+    /// the GROOVE strip's ▶ PLAY starts the tracker song too
+    #[serde(default)]
+    pub groove_trk: bool,
     #[serde(default = "one_u8")]
     pub stylo_oct: u8,
     #[serde(default)]
@@ -403,6 +409,8 @@ impl Default for Settings {
             show_tracker: true,
             show_tape: true,
             show_stylo: true,
+            show_groove: true,
+            groove_trk: false,
             stylo_oct: 1,
             stylo_vib: false,
             gamepad_on: true,

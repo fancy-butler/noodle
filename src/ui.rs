@@ -46,6 +46,8 @@ mod synth_ui;
 mod xy_ui;
 #[path = "stylo_ui.rs"]
 mod stylo_ui;
+#[path = "groove_ui.rs"]
+mod groove_ui;
 #[path = "tracker_ui.rs"]
 mod tracker_ui;
 #[path = "lofi_ui.rs"]
@@ -546,6 +548,8 @@ fn rack_plate(title: &str) -> (Color32, Color32) {
         "XY PAD" => (Color32::from_rgb(0x1a, 0x1c, 0x2e), Color32::from_rgb(0xd8, 0xe6, 0xff)),
         "TRACKER" => (Color32::from_rgb(0x20, 0x26, 0x2c), Color32::from_rgb(0xd6, 0xe4, 0xd8)),
         "LO-FI TAPE" => (Color32::from_rgb(0x4a, 0x3a, 0x30), Color32::from_rgb(0xf0, 0xe4, 0xc8)),
+        "GROOVE" => (Color32::from_rgb(0x16, 0x17, 0x1a), Color32::from_gray(225)),
+        "STYLOPHONE" => (Color32::from_rgb(0x30, 0x30, 0x34), Color32::from_gray(225)),
         _ => (Color32::from_rgb(0x2a, 0x2d, 0x31), Color32::from_gray(215)),
     }
 }
@@ -560,6 +564,8 @@ fn rack_colour(title: &str) -> Color32 {
         "XY PAD" => Color32::from_rgb(0xff, 0x3e, 0xa5),
         "TRACKER" => Color32::from_rgb(0x6c, 0xff, 0x8c),
         "LO-FI TAPE" => Color32::from_rgb(0xe8, 0xa8, 0x5a),
+        "GROOVE" => GOOD,
+        "STYLOPHONE" => Color32::from_rgb(0xe8, 0xc0, 0x50),
         _ => YOURS,
     }
 }

@@ -48,6 +48,7 @@ impl App {
             7 => self.tracker_card(ui),
             8 => self.tape_card(ui),
             10 => self.stylo_card(ui),
+            11 => self.groove_card(ui),
             _ => self.arp_card(ui),
         }
     }
@@ -83,9 +84,9 @@ impl App {
         // devices go in pairs; one that didn't fit in half the width last time it was tried
         // gets the full width (and the next one with it) until the window is wide enough
         let need = |ui: &egui::Ui, id: u8| ui.ctx().data(|d| d.get_temp::<f32>(egui::Id::new(("rack_need", id)))).unwrap_or(0.0);
-        let rows = rack_rows(&ids, |id| need(ui, id), half);
+        let rows = rack_rows(&ids, |id| if WIDE.contains(&id) { f32::MAX } else { need(ui, id) }, half);
         for (i, pair) in rows.iter().enumerate() {
-            if pair.len() == 1 && need(ui, pair[0]) > half + 1.0 {
+            if pair.len() == 1 && (WIDE.contains(&pair[0]) || need(ui, pair[0]) > half + 1.0) {
                 let w = ui.scope(|ui| self.rack_device(ui, pair[0])).response.rect.width();
                 if w > full + 1.0 && std::env::var_os("NOODLE_LAYOUT_CHECK").is_some() {
                     // too wide even for a row of its own: it runs off the rack
@@ -136,9 +137,34 @@ impl App {
         // trad up front: drums and the arpeggiator live on the Synth view, drones on the Keyboard one
         let synth = self.s.play_view == 5;
         // on the Synth view the XY pad pairs with the effects, drums with the arpeggiator
-        for (on, id) in [(self.s.show_tape && synth, 8u8), (self.s.show_xy && synth, 6), (self.s.show_stylo && synth, 10), (self.s.show_drums && synth, 3), (self.s.show_arp && synth, 4), (self.s.show_tracker && synth, 7), (self.s.show_loop, 2), (self.s.show_drone && !synth, 5)] {
-            if on {
-                ids.push(id);
+        if synth {
+            // the Synth view, in the order you build a groove: the transport, the drums, the
+            // parts that play along (arpeggiator, looper), the sound's effects, then the toys.
+            // Pairs are devices of about the same height, so no half-row stands empty.
+            ids.clear();
+            for (on, id) in [
+                (self.s.show_groove, 11u8),
+                (self.s.show_drums, 3),
+                (self.s.show_arp, 4),
+                (self.s.show_loop, 2),
+                (true, 0),
+                (self.s.show_tape, 8),
+                (self.s.show_xy, 6),
+                (self.s.show_stylo, 10),
+                (self.s.show_tracker, 7),
+            ] {
+                if on {
+                    ids.push(id);
+                }
+            }
+            if self.wind_active {
+                ids.push(1);
+            }
+        } else {
+            for (on, id) in [(self.s.show_loop, 2u8), (self.s.show_drone, 5)] {
+                if on {
+                    ids.push(id);
+                }
             }
         }
         if synth {
@@ -222,7 +248,8 @@ impl App {
         let patch = self.preset_name(self.s.main);
         card(ui, if rack() { "EFFECTS" } else { "SOUND" }, 262.0, |ui| {
             let _ = &patch;
-            ui.horizontal(|ui| {
+            let one_row = rack();
+            ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let mut v = p.reverb.get();
                 if knob(ui, "Reverb", &mut v, 0.35, GOOD, pct) {
@@ -240,9 +267,9 @@ impl App {
                 if knob(ui, "Repeats", &mut v, 0.35, ARP, pct) {
                     p.delay_fb.set(v)
                 }
-            });
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
+                if !one_row {
+                    ui.end_row();
+                }
                 let mut v = p.cutoff.get();
                 if knob(ui, "Filter", &mut v, 1.0, LIVE, |v| if v > 0.995 { "open".into() } else { format!("{:.0} Hz", 40.0 * 500f32.powf(v)) }) {
                     p.cutoff.set(v)
@@ -260,7 +287,7 @@ impl App {
                     p.master.set(v)
                 }
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Delay time").size(11.0).color(text_dim()));
                 let mut dt = p.delay_time.load(Relaxed) as usize;
                 for (i, (n, _)) in DELAY_TIMES.iter().enumerate() {
@@ -269,10 +296,11 @@ impl App {
                     }
                 }
                 p.delay_time.store(dt as u8, Relaxed);
+                ui.separator();
+                if ui.button("↺ Clean").on_hover_text("Effects off: a little reverb, the filter open, no drive, no delay").clicked() {
+                    self.fx_set(Self::FX_CLEAN);
+                }
             });
-            if ui.button("↺ Clean").on_hover_text("Effects off: a little reverb, the filter open, no drive, no delay").clicked() {
-                self.fx_set(Self::FX_CLEAN);
-            }
             ui.label(RichText::new(if self.s.play_view == 5 { "The Synth view's own effects, on the instrument only — the drums have their own level and filter." } else { "Your instruments' effects: the Synth view keeps its own." }).size(10.5).color(text_dim()));
         });
     }
@@ -487,6 +515,13 @@ impl App {
     pub(super) fn arp_card(&mut self, ui: &mut egui::Ui) {
         let p = self.p.clone();
         card(ui, "ARPEGGIATOR", 190.0, |ui| {
+            if rack() {
+                let fk = knob_k().powf(0.8);
+                for (_, f) in ui.style_mut().text_styles.iter_mut() {
+                    f.size *= 1.18;
+                }
+                ui.spacing_mut().button_padding *= 1.3 * fk;
+            }
             ui.horizontal(|ui| {
                 let on = p.arp_on.load(Relaxed);
                 if big_toggle(ui, on, if on { "ARP ON" } else { "ARP OFF" }, ARP, Vec2::new(90.0, 30.0)).clicked() {
@@ -502,7 +537,7 @@ impl App {
                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 3.0);
                 let mut m = p.arp_mode.load(Relaxed) as usize;
                 for (i, n) in ARP_MODES.iter().enumerate() {
-                    if ui.selectable_label(m == i, RichText::new(*n).size(11.5)).clicked() {
+                    if ui.selectable_label(m == i, RichText::new(*n).size(if rack() { 14.0 } else { 11.5 })).clicked() {
                         m = i;
                     }
                 }
@@ -518,7 +553,7 @@ impl App {
                     (1, "Mode chord", format!("Each key you hold becomes its chord in {mode_name} (1-3-5, the scale's own 3rd and 5th)")),
                     (2, "Mode run", format!("Each key you hold runs up {mode_name} for an octave")),
                 ] {
-                    if ui.selectable_label(how == i, RichText::new(n).size(11.5)).on_hover_text(tip).clicked() {
+                    if ui.selectable_label(how == i, RichText::new(n).size(if rack() { 14.0 } else { 11.5 })).on_hover_text(tip).clicked() {
                         how = i;
                     }
                 }
@@ -531,17 +566,17 @@ impl App {
                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 3.0);
                 let mut r = p.arp_rate.load(Relaxed) as usize;
                 for (i, (n, _)) in ARP_RATES.iter().enumerate() {
-                    if ui.selectable_label(r == i, RichText::new(*n).size(11.5)).clicked() {
+                    if ui.selectable_label(r == i, RichText::new(*n).size(if rack() { 14.0 } else { 11.5 })).clicked() {
                         r = i;
                     }
                 }
                 p.arp_rate.store(r as u8, Relaxed);
             });
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Oct").size(11.5).color(text_dim()));
+                ui.label(RichText::new("Oct").size(if rack() { 14.0 } else { 11.5 }).color(text_dim()));
                 let mut o = p.arp_oct.load(Relaxed);
                 for i in 1..=4u8 {
-                    if ui.selectable_label(o == i, RichText::new(i.to_string()).size(11.5)).clicked() {
+                    if ui.selectable_label(o == i, RichText::new(i.to_string()).size(if rack() { 14.0 } else { 11.5 })).clicked() {
                         o = i;
                     }
                 }
@@ -892,8 +927,9 @@ impl App {
                 // step LEDs on top, pads in four colour groups, step numbers underneath
                 let k = knob_k();
                 let lw = 62.0 * k.powf(0.8);
-                let cw = (22.0 * k).min((ui.available_width() - lw - 80.0 * k) / 16.0).max(19.0);
-                let chh = 17.0 * k;
+                // a full row: the steps grow to fill it (up to a comfortable pad size)
+                let cw = ((ui.available_width() - lw - 90.0 * k) / 16.0).clamp(19.0, 46.0 * k);
+                let chh = (cw * 0.72).clamp(17.0 * k, 26.0 * k);
                 let led_h = 12.0 * k;
                 let num_h = 13.0 * k;
                 // the pattern's rows plus an accent row under them
@@ -1146,6 +1182,7 @@ impl App {
         let t = now_s(&self.t0);
         card(ui, "LOOPER", 200.0, |ui| {
             let st = p.loop_state.load(Relaxed);
+            let lw = if rack() { ui.available_width().min(640.0) } else { 180.0 };
             let pulse = ((t * 4.0).sin() * 0.5 + 0.5) as f32;
             let passes = p.loop_passes.load(Relaxed);
             let beats = p.loop_beats.get();
@@ -1168,19 +1205,26 @@ impl App {
                 _ => ("▶ Play loop", GOOD, "Play the loop from the start"),
             };
             if ui
-                .add_sized(Vec2::new(180.0, 40.0), egui::Button::new(RichText::new(label).size(16.0).strong().color(Color32::BLACK)).fill(col).corner_radius(10.0))
+                .add_sized(Vec2::new(lw, 44.0 * knob_k().powf(0.8)), egui::Button::new(RichText::new(label).size(17.0 * knob_k().powf(0.8)).strong().color(Color32::BLACK)).fill(col).corner_radius(10.0))
                 .on_hover_text(tip)
                 .clicked()
             {
                 let _ = tx.send(Cmd::LoopButton);
             }
-            // progress through the loop
-            let (r, _) = ui.allocate_exact_size(Vec2::new(180.0, 8.0), Sense::hover());
+            // progress through the loop, the bars marked
+            let (r, _) = ui.allocate_exact_size(Vec2::new(lw, 14.0), Sense::hover());
             ui.painter().rect_filled(r, 4.0, gray(40));
             if st != lstate::EMPTY {
                 let mut f = r;
                 f.set_width(r.width() * p.loop_pos.get().clamp(0.0, 1.0));
                 ui.painter().rect_filled(f, 4.0, if st == lstate::REC { BAD } else { LOOPC });
+                if st != lstate::REC && bars >= 1.0 {
+                    let n = bars.round() as i32;
+                    for i in 1..n {
+                        let x = r.left() + r.width() * i as f32 / n as f32;
+                        ui.painter().line_segment([Pos2::new(x, r.top()), Pos2::new(x, r.bottom())], Stroke::new(1.5_f32, gray(20)));
+                    }
+                }
             }
             // the ways out, named for what they do in this state
             ui.horizontal_wrapped(|ui| {
@@ -1226,6 +1270,9 @@ impl App {
         });
     }
 }
+
+/// Devices that always take a full row: the transport, the drums, the tracker.
+const WIDE: [u8; 3] = [11, 3, 7];
 
 /// How the rack's devices sit: two to a row (half-rack units) where they fit, a full row for a
 /// device too wide for half. Narrow devices pair up with the next narrow one, so a wide device

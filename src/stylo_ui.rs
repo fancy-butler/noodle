@@ -45,7 +45,7 @@ impl App {
     pub(super) fn stylo_card(&mut self, ui: &mut egui::Ui) {
         card_h(ui, "STYLOPHONE", 560.0, 176.0, |ui| {
             let k = knob_k();
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Octave").color(text_dim()));
                 for (i, l) in ["Low", "Mid", "High"].iter().enumerate() {
                     if ui.selectable_label(self.s.stylo_oct == i as u8, *l).on_hover_text("Where the twenty tabs sit: A2, A3 or A4 up to the E a fifth past the next A").clicked() {
