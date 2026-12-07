@@ -247,6 +247,8 @@ pub fn find_songs() -> Vec<PathBuf> {
 
 pub struct Loaded {
     pub path: PathBuf,
+    /// the sample rate the synths were made for
+    pub rate: u32,
     pub presets: Vec<PresetInfo>,
     pub synths: Box<SynthPair>,
 }
@@ -269,5 +271,5 @@ pub fn load_soundfont(path: &Path, sample_rate: u32) -> Result<Loaded, String> {
     let mut ds = SynthesizerSettings::new(sample_rate as i32);
     ds.maximum_polyphony = 48;
     let drums = Synthesizer::new(&sf, &ds).map_err(|e| format!("{e:?}"))?;
-    Ok(Loaded { path: path.to_path_buf(), presets, synths: Box::new(SynthPair { main, song, drums }) })
+    Ok(Loaded { path: path.to_path_buf(), rate: sample_rate, presets, synths: Box::new(SynthPair { main, song, drums }) })
 }

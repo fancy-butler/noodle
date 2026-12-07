@@ -1079,6 +1079,9 @@ impl App {
             last_abc: None,
             s,
         };
+        // the on-screen wheels start at rest: yesterday's vibrato shouldn't greet you today
+        app.s.ui_mod = 0;
+        app.s.ui_expr = 127;
         // pick the soundfont: last used if it still exists, else the best one found
         let pick = app.s.soundfont.clone().filter(|p| p.exists()).or_else(|| app.sf_paths.first().cloned());
         match pick {
@@ -1169,8 +1172,9 @@ impl App {
                 self.audio_info = Ok(format!("{} · {} kHz", a.device, a.sample_rate / 1000));
                 if a.sample_rate != self.sample_rate {
                     // the synth must run at the card's rate: reload the bank at the new rate
+                    // (one still loading is caught when it arrives: its rate won't match)
                     self.sample_rate = a.sample_rate;
-                    if let Some(sf) = self.sf_current.clone() {
+                    if let (Some(sf), None) = (self.sf_current.clone(), self.loading.as_ref()) {
                         self.load_sf(sf);
                     }
                 }
@@ -1848,6 +1852,13 @@ impl App {
         while let Ok(res) = self.load_rx.try_recv() {
             self.loading = None;
             match res {
+                // the sound card changed rate while this was loading (it reconnected at
+                // startup, say): synths made for the old rate play out of tune and warbly —
+                // load it again at the card's rate instead of using it
+                Ok(l) if l.rate != self.sample_rate => {
+                    eprintln!("noodle: bank loaded at {} Hz but the card is at {} Hz — reloading", l.rate, self.sample_rate);
+                    self.load_sf(l.path);
+                }
                 Ok(l) => {
                     self.presets = l.presets;
                     self.add_native_presets();
@@ -1857,6 +1868,9 @@ impl App {
                         self.sf_paths.insert(0, l.path);
                     }
                     let _ = self.tx.send(Cmd::Synths(l.synths));
+                    // new synths start with every controller at rest: send the wheels and the
+                    // glide again so they match what the screen shows
+                    self.porta_sent = None;
                     for (layer, bp) in [(false, self.s.main), (true, self.s.layer)] {
                         let ok = self.presets.iter().any(|p| (p.bank, p.prog) == bp);
                         let bp = if ok { bp } else { self.presets.iter().find(|p| p.bank < 128).map(|p| (p.bank, p.prog)).unwrap_or((0, 0)) };

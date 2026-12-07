@@ -79,9 +79,9 @@ impl Tape {
         if k.warmth <= 0.001 {
             return x;
         }
-        let fc = 12000.0 * (3500.0f32 / 12000.0).powf(k.warmth);
+        let fc = 12000.0 * (2200.0f32 / 12000.0).powf(k.warmth);
         let a = 1.0 - (-std::f32::consts::TAU * fc / self.sr).exp();
-        let drive = 1.0 + 3.0 * k.warmth;
+        let drive = 1.0 + 6.0 * k.warmth;
         let mut y = [0.0f32; 2];
         for c in 0..2 {
             let f = &mut self.dlp[c];
@@ -89,7 +89,6 @@ impl Tape {
             f[1] += (f[0] - f[1]) * a;
             // a soft knee on the hits: quiet stays as is, the loudest transients come down
             y[c] = (f[1] * drive).tanh() / drive;
-            y[c] = y[c] * (1.0 + k.warmth * 0.6);
         }
         y
     }
@@ -280,6 +279,7 @@ mod kits_demo {
     /// dry, then rachenitsa in 7/8 on the Balkan kit
     #[test]
     #[ignore]
+    #[allow(dead_code)]
     fn kits_demo() {
         let Ok(paths) = std::env::var("NOODLE_KITS") else { return };
         let kits: Vec<crate::native::Native> = paths
@@ -350,5 +350,73 @@ mod kits_demo {
             w.write_sample((s.clamp(-1.0, 1.0) * 32767.0) as i16).unwrap();
         }
         w.finalize().unwrap();
+    }
+}
+
+#[cfg(test)]
+mod cozy_probe {
+    /// Cozy groove's drums against its keys: level and how much is above 3 kHz.
+    pub fn measure(drum_gain: f32, drums_fn: &dyn Fn(&mut super::Tape, [f32; 2], &super::Knobs) -> [f32; 2], dfc: Option<f32>) -> (f32, f32, f32) {
+        let sr = 48000.0f32;
+        let kit = crate::native::Native::new(&crate::native::InstDef::Sampler(std::sync::Arc::new(crate::sampler::load(std::path::Path::new("/tmp/vd/repo/Programs/lofi.sfz")).unwrap())), sr);
+        let mut kit = kit;
+        let chord = crate::analog::LOFI.iter().find(|p| p.name == "Jazzy chord (min 9)").unwrap();
+        let mut keys = crate::analog::Player::new(*chord, sr);
+        let mut tape = super::Tape::new(sr);
+        let k = super::cozy(0.6);
+        let (rows, steps) = crate::drums::PATTERNS.iter().find(|x| x.0 == "Boom bap (lazy)").map(|x| (x.1, x.2 as usize)).unwrap();
+        let notes = [36u8, 38, 39, 42, 46, 45, 50, 49];
+        let step = (sr * 60.0 / 78.0 / 4.0) as usize;
+        let (mut d_all, mut k_all) = (Vec::new(), Vec::new());
+        // a simple 2-pole low-pass for the drum card's Filter knob
+        let mut lp = [0.0f32; 2];
+        let a = dfc.map(|f| 1.0 - (-std::f32::consts::TAU * f / sr).exp());
+        for bar in 0..4 {
+            for st in 0..steps {
+                if st == 0 {
+                    if bar > 0 {
+                        keys.note_off([57u8, 50, 55, 48][bar - 1]);
+                    }
+                    keys.note_on([57u8, 50, 55, 48][bar], 76);
+                }
+                for (r, bits) in rows.iter().enumerate() {
+                    if bits & (1 << st) != 0 {
+                        kit.midi(0x90, notes[r] as i32, if r == 3 { 70 + (st % 4) as i32 * 8 } else if st == 0 { 118 } else { 100 });
+                    }
+                }
+                let (mut dl, mut dr, mut ml, mut mr) = (vec![0.0f32; step], vec![0.0f32; step], vec![0.0f32; step], vec![0.0f32; step]);
+                kit.render(&mut dl, &mut dr);
+                keys.render(&mut ml, &mut mr);
+                for i in 0..step {
+                    let mut x = [dl[i] * drum_gain, dr[i] * drum_gain];
+                    if let Some(a) = a {
+                        lp[0] += (x[0] - lp[0]) * a;
+                        lp[1] += (lp[0] - lp[1]) * a;
+                        x = [lp[1], lp[1]];
+                    }
+                    let y = drums_fn(&mut tape, x, &k);
+                    d_all.push(y[0]);
+                    k_all.push(ml[i]);
+                }
+            }
+        }
+        let rms = |v: &[f32]| (v.iter().map(|x| x * x).sum::<f32>() / v.len() as f32).sqrt();
+        // energy above ~3 kHz: what a one-pole high-pass leaves
+        let mut hp = 0.0f32;
+        let mut prev = 0.0f32;
+        let c = (-std::f32::consts::TAU * 3000.0 / sr).exp();
+        let hf: Vec<f32> = d_all.iter().map(|x| { hp = c * (hp + x - prev); prev = *x; hp }).collect();
+        let peak = d_all.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        (20.0 * (rms(&d_all) / rms(&k_all)).log10(), (rms(&hf) / rms(&d_all)).powi(2) * 100.0, 20.0 * (peak / rms(&k_all)).log10())
+    }
+
+    #[test]
+    #[ignore]
+    fn cozy_drums_vs_keys() {
+        let cur = |t: &mut super::Tape, x: [f32; 2], k: &super::Knobs| t.drums(x, k);
+        for (g, f) in [(0.55, None), (0.35, None), (0.35, Some(3400.0)), (0.3, Some(3400.0)), (0.25, Some(3400.0))] {
+            let (l, h, p) = measure(g, &cur, f);
+            println!("gain {g} filter {f:?}: drums {l:+.1} dB vs keys (peaks {p:+.1} dB), {h:.1}% above 3 kHz");
+        }
     }
 }

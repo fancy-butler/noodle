@@ -250,3 +250,159 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod mod_wheel_probe {
+    use crate::engine::{Cmd, Engine, Params, UiEvt};
+    use std::sync::Arc;
+
+    /// How much the pitch wobbles: spread of zero-crossing periods over a held note.
+    fn wobble(cc1_first: Option<u8>) -> f32 {
+        wobble2(cc1_first, None)
+    }
+
+    fn wobble2(cc1_first: Option<u8>, cc1_after: Option<u8>) -> f32 {
+        let sf = "/usr/share/sounds/sf2/FluidR3_GM.sf2";
+        if !std::path::Path::new(sf).exists() {
+            return -1.0;
+        }
+        let p = Arc::new(Params::new());
+        let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
+        let (utx, _urx) = crossbeam_channel::bounded::<UiEvt>(1 << 14);
+        let mut eng = Engine::new(p, rx, utx, 48000.0, 1024);
+        let (mut a, mut b) = (vec![0.0f32; 480], vec![0.0f32; 480]);
+        // launch order: the saved wheel first, then the bank arrives, then the sound
+        if let Some(v) = cc1_first {
+            tx.send(Cmd::Midi([0xB0, 1, v])).unwrap();
+        }
+        eng.process(&mut a, &mut b);
+        let l = crate::sounds::load_soundfont(std::path::Path::new(sf), 48000).unwrap();
+        tx.send(Cmd::Synths(l.synths)).unwrap();
+        tx.send(Cmd::Program { layer: false, bank: 0, prog: 0, inst: None }).unwrap();
+        if let Some(v) = cc1_after {
+            tx.send(Cmd::Midi([0xB0, 1, v])).unwrap();
+        }
+        eng.process(&mut a, &mut b);
+        tx.send(Cmd::Midi([0x90, 57, 100])).unwrap();
+        let mut out = Vec::new();
+        for _ in 0..150 {
+            a.fill(0.0);
+            b.fill(0.0);
+            eng.process(&mut a, &mut b);
+            out.extend_from_slice(&a);
+        }
+        // low-pass hard (keep the fundamental, 220 Hz), then periods between zero crossings
+        let mut y = 0.0f32;
+        let mut lp = Vec::with_capacity(out.len());
+        for v in &out {
+            y += 0.03 * (v - y);
+            lp.push(y);
+        }
+        let mut y2 = 0.0f32;
+        let lp: Vec<f32> = lp.iter().map(|v| { y2 += 0.03 * (v - y2); y2 }).collect();
+        let x = &lp[14400..];
+        let mut last = None;
+        let mut per = Vec::new();
+        for i in 1..x.len() {
+            if x[i - 1] <= 0.0 && x[i] > 0.0 {
+                if let Some(l) = last {
+                    per.push((i - l) as f32);
+                }
+                last = Some(i);
+            }
+        }
+        let m = per.iter().sum::<f32>() / per.len().max(1) as f32;
+        (per.iter().map(|v| (v - m).powi(2)).sum::<f32>() / per.len().max(1) as f32).sqrt() / m
+    }
+
+    #[test]
+    #[ignore]
+    fn the_saved_mod_wheel_reaches_the_piano() {
+        println!("mod 0: {:.4}   mod 127 at launch: {:.4}   mod 127 after the bank: {:.4}", wobble(Some(0)), wobble(Some(127)), wobble2(None, Some(127)));
+    }
+}
+
+#[cfg(test)]
+mod cozy_engine_probe {
+    use crate::engine::{Cmd, Engine, Params, UiEvt};
+    use std::sync::atomic::Ordering::Relaxed;
+    use std::sync::Arc;
+
+    /// RMS and peak of 4 bars of cozy groove: drums only, or keys only, through the real engine.
+    fn run(drums: bool, dv: f32, df: f32) -> (f32, f32, f32) {
+        let p = Arc::new(Params::new());
+        let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
+        let (utx, _urx) = crossbeam_channel::bounded::<UiEvt>(1 << 14);
+        let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
+        let l = crate::sounds::load_soundfont(std::path::Path::new("/tmp/gu/GU.sf2"), 48000).unwrap();
+        tx.send(Cmd::Synths(l.synths)).unwrap();
+        let chord = crate::analog::LOFI.iter().find(|x| x.name == "Jazzy chord (min 9)").unwrap();
+        tx.send(Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(crate::native::InstDef::Analog(*chord))) }).unwrap();
+        let kit = crate::sampler::load(std::path::Path::new("/tmp/vd/repo/Programs/lofi.sfz")).unwrap();
+        tx.send(Cmd::DrumInst(Some(Arc::new(crate::native::InstDef::Sampler(Arc::new(kit)))))).unwrap();
+        p.bpm.set(78.0);
+        p.swing.set(0.5);
+        p.reverb.set(0.3);
+        let (_, rows, len) = crate::drums::PATTERNS.iter().find(|x| x.0 == "Boom bap (lazy)").unwrap();
+        for (r, v) in rows.iter().enumerate() {
+            p.drum_bank[0][r].store(*v, Relaxed);
+        }
+        p.drum_bank_len[0].store(*len, Relaxed);
+        p.drum_vol.set(dv);
+        p.drum_filter.set(df);
+        p.tape_on.store(true, Relaxed);
+        p.tape_drums.store(true, Relaxed);
+        let k = crate::lofi::cozy(0.6);
+        for (i, v) in [k.wow, k.noise * 0.0, k.crunch, k.warmth, k.pump].iter().enumerate() {
+            p.tape[i].set(*v);
+        }
+        let (mut a, mut b) = (vec![0.0f32; 480], vec![0.0f32; 480]);
+        eng.process(&mut a, &mut b);
+        if drums {
+            p.drums_on.store(true, Relaxed);
+        }
+        if !drums || std::env::var("COZY_WAV").is_ok() {
+            tx.send(Cmd::Midi([0x90, 57, 90])).unwrap();
+        }
+        let mut out = Vec::new();
+        for _ in 0..(12.3 * 100.0) as usize {
+            a.fill(0.0);
+            b.fill(0.0);
+            eng.process(&mut a, &mut b);
+            out.extend(a.iter().zip(&b).map(|(x, y)| 0.5 * (x + y)));
+        }
+        let x = &out[48000..];
+        if drums {
+            if let Ok(f) = std::env::var("COZY_WAV") {
+                let spec = hound::WavSpec { channels: 1, sample_rate: 48000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+                let mut w = hound::WavWriter::create(f, spec).unwrap();
+                for v in x {
+                    w.write_sample((v * 3.0).clamp(-1.0, 1.0).mul_add(32767.0, 0.0) as i16).unwrap();
+                }
+                w.finalize().unwrap();
+            }
+        }
+        let rms = (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+        let peak = x.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        let mut hp = 0.0f32;
+        let mut prev = 0.0f32;
+        let c = (-std::f32::consts::TAU * 3000.0 / 48000.0).exp();
+        let hf = (x.iter().map(|v| { hp = c * (hp + v - prev); prev = *v; hp * hp }).sum::<f32>() / x.len() as f32).sqrt();
+        (rms, peak, (hf / rms).powi(2) * 100.0)
+    }
+
+    #[test]
+    #[ignore]
+    fn cozy_in_the_engine() {
+        if !std::path::Path::new("/tmp/vd/repo/Programs/lofi.sfz").exists() || !std::path::Path::new("/tmp/gu/GU.sf2").exists() {
+            return;
+        }
+        let (kr, kp, _) = run(false, 0.55, 0.5);
+        println!("keys: rms {kr:.4} peak {kp:.3}");
+        let args: Vec<(f32, f32)> = std::env::var("COZY").ok().map(|v| v.split(';').map(|t| { let mut q = t.split(','); (q.next().unwrap().parse().unwrap(), q.next().unwrap().parse().unwrap()) }).collect()).unwrap_or(vec![(0.55, 0.5)]);
+        for (dv, df) in args {
+            let (dr, dp, h) = run(true, dv, df);
+            println!("drum_vol {dv} filter {df}: drums {:+.1} dB vs keys, hits {:+.1} dB over keys' level, {h:.1}% above 3 kHz", 20.0 * (dr / kr).log10(), 20.0 * (dp / kr).log10());
+        }
+    }
+}

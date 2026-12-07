@@ -47,8 +47,11 @@ impl App {
         }
         self.set_preset(false, (sounds::LOFI_BANK, 0));
         p.reverb.set(0.3);
-        // lo-fi drums sit behind the keys
-        p.drum_vol.set(0.55);
+        // lo-fi drums sit well behind the keys, and dark: measured in the engine, the
+        // boom-bap loop sits ~8 dB under the jazzy chord, its hits ~13 dB over the keys' level
+        p.drum_vol.set(0.4);
+        self.s.drum_filter = 0.32;
+        p.drum_filter.set(0.32);
         self.s.tape_on = true;
         self.s.tape_cozy = 0.6;
         let k = crate::lofi::cozy(0.6);
