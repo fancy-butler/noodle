@@ -44,6 +44,8 @@ mod tuner_page;
 mod synth_ui;
 #[path = "xy_ui.rs"]
 mod xy_ui;
+#[path = "stylo_ui.rs"]
+mod stylo_ui;
 #[path = "tracker_ui.rs"]
 mod tracker_ui;
 #[path = "lofi_ui.rs"]
@@ -337,6 +339,7 @@ pub struct App {
     // misc
     taps: Vec<f64>,
     xy: xy_ui::XyState,
+    stylo: stylo_ui::StyloState,
     trk: tracker_ui::TrkUi,
     drum_hist: crate::history::History<Vec<([u16; DRUM_ROWS], u8, u16)>>,
     music_font: bool,
@@ -1019,6 +1022,7 @@ impl App {
             song_wait: false,
             taps: vec![],
             xy: Default::default(),
+            stylo: Default::default(),
             trk: Default::default(),
             drum_hist: Default::default(),
             music_font,

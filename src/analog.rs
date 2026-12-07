@@ -89,7 +89,7 @@ const fn base(name: &'static str) -> Patch {
     }
 }
 
-pub const PATCHES: [Patch; 12] = [
+pub const PATCHES: [Patch; 14] = [
     Patch { w1: Wave::Super, spread: 0.35, cutoff: 3500.0, res: 0.15, env_amt: 1.0, f_adsr: (0.01, 0.6, 0.6, 0.5), a_adsr: (0.01, 0.4, 0.9, 0.5), chorus: 0.6, level: 0.31, ..base("Sunset supersaw") },
     Patch { w1: Wave::Pwm, w2: Wave::Saw, det2: 7.0, mix2: 0.4, cutoff: 1400.0, res: 0.15, env_amt: 0.8, f_adsr: (0.6, 1.0, 0.7, 1.2), a_adsr: (0.5, 1.0, 0.9, 1.4), lfo: (0.6, 0.0, 0.35, 0.0, 0.0), chorus: 1.0, level: 0.15, ..base("Juno pad") },
     Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 9.0, mix2: 0.9, cutoff: 500.0, res: 0.1, env_amt: 3.2, f_adsr: (0.06, 0.35, 0.55, 0.25), a_adsr: (0.03, 0.2, 0.85, 0.25), vel_filter: 0.7, chorus: 0.4, level: 0.18, ..base("Jupiter brass") },
@@ -102,6 +102,10 @@ pub const PATCHES: [Patch; 12] = [
     Patch { w1: Wave::Pwm, cutoff: 900.0, res: 0.25, env_amt: 2.0, f_adsr: (0.002, 0.25, 0.3, 0.2), a_adsr: (0.002, 0.3, 0.7, 0.2), lfo: (3.0, 0.0, 0.3, 0.0, 0.0), chorus: 0.6, level: 0.17, ..base("PWM stab") },
     Patch { w1: Wave::Super, w2: Wave::Square, semi2: -12.0, mix2: 0.4, spread: 0.25, cutoff: 1200.0, res: 0.2, env_amt: 1.5, f_adsr: (1.5, 2.0, 0.8, 1.5), a_adsr: (1.2, 1.0, 0.9, 2.0), lfo: (0.25, 0.0, 0.0, 0.6, 0.0), chorus: 0.8, level: 0.5, ..base("Nightdrive pad") },
     Patch { w1: Wave::Square, sub: 0.5, noise: 0.05, cutoff: 700.0, res: 0.55, env_amt: 2.2, f_adsr: (0.002, 0.3, 0.25, 0.2), a_adsr: (0.002, 0.2, 0.8, 0.2), lfo: (6.0, 0.12, 0.0, 0.0, 0.3), glide: 0.12, mono: true, level: 0.25, ..base("Mono synth lead") },
+    // a stylus keyboard: one buzzy oscillator, on and off like a switch, through a tiny speaker
+    // (a narrow resonant hump where a little speaker rings); one note at a time, no glide
+    Patch { w1: Wave::Square, w2: Wave::Saw, mix2: 0.45, cutoff: 3400.0, res: 0.5, env_amt: 0.0, keytrack: 0.15, f_adsr: (0.001, 0.1, 1.0, 0.01), a_adsr: (0.001, 0.05, 1.0, 0.012), vel_filter: 0.0, mono: true, level: 0.34, ..base("Stylophone") },
+    Patch { w1: Wave::Square, w2: Wave::Saw, mix2: 0.45, cutoff: 3400.0, res: 0.5, env_amt: 0.0, keytrack: 0.15, f_adsr: (0.001, 0.1, 1.0, 0.01), a_adsr: (0.001, 0.05, 1.0, 0.012), vel_filter: 0.0, lfo: (7.0, 0.3, 0.0, 0.0, 0.0), mono: true, level: 0.34, ..base("Stylophone (vibrato)") },
 ];
 
 const MIN7: &[i8] = &[0, 3, 7, 10];
@@ -605,6 +609,46 @@ impl Player {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A little tune on the stylophone patches, slid note to note, to listen to: /tmp/stylo.wav
+    #[test]
+    #[ignore]
+    fn stylophone_render() {
+        let sr = 48000.0;
+        let mut out = Vec::new();
+        for (pi, tune) in [(12usize, &[(57u8, 0.3f32), (59, 0.3), (61, 0.3), (62, 0.3), (64, 0.6), (64, 0.6), (66, 0.3), (66, 0.3), (66, 0.3), (66, 0.3), (64, 1.0)][..]), (13, &[(64, 0.4), (62, 0.4), (61, 0.4), (59, 0.4), (57, 1.4)][..])] {
+            let mut p = Player::new(PATCHES[pi], sr);
+            let mut last: Option<u8> = None;
+            for &(k, d) in tune {
+                p.note_on(k, 100);
+                if let Some(o) = last {
+                    if o != k {
+                        p.note_off(o);
+                    } else {
+                        p.note_off(o);
+                        p.note_on(k, 100);
+                    }
+                }
+                last = Some(k);
+                let n = (d * sr) as usize;
+                let (mut l, mut r) = (vec![0.0; n], vec![0.0; n]);
+                p.render(&mut l, &mut r);
+                out.extend(l.iter().zip(r.iter()).flat_map(|(a, b)| [*a, *b]));
+            }
+            if let Some(o) = last {
+                p.note_off(o);
+            }
+            let (mut l, mut r) = (vec![0.0; 24000], vec![0.0; 24000]);
+            p.render(&mut l, &mut r);
+            out.extend(l.iter().zip(r.iter()).flat_map(|(a, b)| [*a, *b]));
+        }
+        let peak = out.iter().fold(0f32, |a, b| a.max(b.abs()));
+        let mut w = hound::WavWriter::create("/tmp/stylo.wav", hound::WavSpec { channels: 2, sample_rate: 48000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int }).unwrap();
+        for s in out {
+            w.write_sample((s / peak * 0.8 * 32767.0) as i16).unwrap();
+        }
+        eprintln!("peak {peak}");
+    }
     #[test]
     fn every_patch_plays() {
         for pt in BANKS.iter().flat_map(|b| b.iter()).copied() {

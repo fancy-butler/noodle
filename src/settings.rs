@@ -118,6 +118,13 @@ pub struct Settings {
     pub show_tracker: bool,
     /// the lo-fi tape: shown, on, the cozy knob, and wow, noise, crunch, warmth, pump
     pub show_tape: bool,
+    /// Synth rack: the stylus keyboard, its octave (0 low, 1 middle, 2 high) and vibrato
+    #[serde(default = "yes")]
+    pub show_stylo: bool,
+    #[serde(default = "one_u8")]
+    pub stylo_oct: u8,
+    #[serde(default)]
+    pub stylo_vib: bool,
     /// play with game controllers
     pub gamepad_on: bool,
     pub tape_on: bool,
@@ -395,6 +402,9 @@ impl Default for Settings {
             show_xy: true,
             show_tracker: true,
             show_tape: true,
+            show_stylo: true,
+            stylo_oct: 1,
+            stylo_vib: false,
             gamepad_on: true,
             tape_on: false,
             tape_drums: true,
@@ -692,4 +702,8 @@ fn default_bite_depth() -> f32 {
 
 fn yes() -> bool {
     true
+}
+
+fn one_u8() -> u8 {
+    1
 }

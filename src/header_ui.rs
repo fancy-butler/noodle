@@ -346,6 +346,7 @@ impl App {
             ui.checkbox(&mut self.s.show_xy, "XY pad");
             ui.checkbox(&mut self.s.show_tracker, "Tracker");
             ui.checkbox(&mut self.s.show_tape, "Lo-fi tape");
+            ui.checkbox(&mut self.s.show_stylo, "Stylophone");
             if ui.checkbox(&mut self.s.show_drone, "Drone · bagpipes · shruti · harmonium").changed() && !self.s.show_drone {
                 // nothing keeps sounding from a hidden panel
                 self.s.drone_mode = 0;
