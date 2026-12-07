@@ -350,6 +350,28 @@ mod tests {
     }
 
     #[test]
+    fn precise_to_a_fraction_of_a_cent() {
+        // the error, in cents, across the range and a few detunings, sine and reedy tones
+        let mut worst = 0.0f32;
+        let mut report = String::new();
+        for base in [98.0f32, 196.0, 293.7, 440.0, 587.3, 880.0, 1318.5] {
+            for off in [-23.0f32, -7.3, -0.4, 0.0, 0.6, 4.2, 17.9] {
+                let hz = base * 2f32.powf(off / 1200.0);
+                for harm in [&[(1usize, 1.0f32)][..], &[(1, 0.6), (2, 0.8), (3, 0.5), (4, 0.3), (5, 0.2)][..]] {
+                    let got = detect(&tone(hz, 48000.0, 0.5, harm, 0.02), 48000.0);
+                    let e = cents(got, hz).abs();
+                    if e > worst {
+                        worst = e;
+                        report = format!("{hz:.2} Hz → {got:.3}");
+                    }
+                }
+            }
+        }
+        println!("worst error {worst:.3} cents ({report})");
+        assert!(worst < 0.5, "worst {worst} cents: {report}");
+    }
+
+    #[test]
     fn a_sine_is_where_it_is() {
         for hz in [55.0, 110.0, 220.0, 440.0, 880.0, 1760.0] {
             let got = detect(&tone(hz, 48000.0, 0.4, &[(1, 1.0)], 0.0), 48000.0);

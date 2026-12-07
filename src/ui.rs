@@ -38,6 +38,8 @@ mod chords_ui;
 mod strings_ui;
 #[path = "practice_ui.rs"]
 mod practice_ui;
+#[path = "tuner_page.rs"]
+mod tuner_page;
 #[path = "synth_ui.rs"]
 mod synth_ui;
 #[path = "xy_ui.rs"]
@@ -172,6 +174,8 @@ pub struct Handles {
 }
 
 pub struct App {
+    /// Learn › Tuner
+    tuner: tuner_page::TunerState,
     /// Tunes › Practice: the recording player
     prac: practice_ui::PracUi,
     tunes_prac: bool,
@@ -991,6 +995,7 @@ impl App {
             orn_help_hl: 0,
             heard: Default::default(),
             prac: Default::default(),
+            tuner: Default::default(),
             tunes_prac: false,
             mic: None,
             tune_target: None,
@@ -2125,6 +2130,17 @@ impl eframe::App for App {
                 }
                 if let Some(k) = std::env::var("NOODLE_HOLD").ok().and_then(|v| v.parse::<usize>().ok()) {
                     self.held[0][k.min(127)] = 100;
+                }
+                if let Some(m) = std::env::var("NOODLE_TUNER_MODE").ok().and_then(|v| v.parse().ok()) {
+                    self.s.tuner_mode = m;
+                }
+                if std::env::var("NOODLE_INTON").is_ok() {
+                    // screenshots: an alto sopilka read as C, about 14 cents flat all over, one hole off
+                    self.s.tuner_trans = 8;
+                    for (i, k) in [55u8, 57, 59, 60, 62, 64, 66, 67, 69, 71, 72, 74].iter().enumerate() {
+                        let c = -14.0 + ((i * 7) % 5) as f32 - 2.0 + if *k == 64 { 19.0 } else { 0.0 };
+                        self.tuner.inton.insert(*k, vec![c; 8]);
+                    }
                 }
                 if std::env::var("NOODLE_PIANO_FING").is_ok() {
                     self.s.scales_piano = true;

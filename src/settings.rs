@@ -188,6 +188,11 @@ pub struct Settings {
     pub bag_pipe: usize,
     /// Tunes › Practice: playback speed (the pitch stays)
     pub prac_speed: f32,
+    /// Learn › Tuner: chromatic / strings / intonation check, how to read notes, the tuning, a locked string
+    pub tuner_mode: u8,
+    pub tuner_trans: usize,
+    pub tuner_tuning: usize,
+    pub tuner_string: Option<usize>,
     /// Learn › Scales: root and group shown
     pub scales_root: usize,
     pub scales_group: String,
@@ -439,6 +444,10 @@ impl Default for Settings {
             g_mic: false,
             bag_pipe: 3,
             prac_speed: 1.0,
+            tuner_mode: 0,
+            tuner_trans: 0,
+            tuner_tuning: 0,
+            tuner_string: None,
             scales_root: 2,
             scales_group: String::new(),
             scales_piano: false,
