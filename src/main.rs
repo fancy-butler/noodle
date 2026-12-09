@@ -28,6 +28,7 @@ mod game;
 mod drone_rec;
 mod engine;
 mod export;
+mod groove_export;
 mod fm;
 mod ornament;
 mod fingering;

@@ -29,7 +29,7 @@ impl App {
         let p = self.p.clone();
         let t = now_s(&self.t0);
         let pulse = ((t * 6.0).sin() * 0.5 + 0.5) as f32;
-        card_h(ui, "GROOVE", 900.0, 150.0, |ui| {
+        card_h(ui, "GROOVE", 900.0, 190.0, |ui| {
             let k = knob_k().powf(0.8);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0 * k;
@@ -117,6 +117,7 @@ impl App {
             ui.add_space(2.0);
             self.groove_mixer(ui, k);
             self.scenes_row(ui, k);
+            self.export_row(ui, k);
             if self.groove_running() {
                 ui.ctx().request_repaint();
             }
@@ -170,5 +171,150 @@ impl App {
             }
             ui.label(RichText::new("Sidechain: the synth and bass duck on every kick and swell back").size(11.0).color(text_dim()));
         });
+    }
+
+    /// The groove's patterns as a MIDI file: drums, bassline, and the pads' progression.
+    fn export_midi(&mut self) {
+        use crate::groove_export::*;
+        let p = &self.p;
+        let slot = (p.drum_cur.load(Relaxed) as usize).min(DRUM_SLOTS - 1);
+        let rows: Vec<u16> = (0..DRUM_ROWS).map(|r| p.drum_bank[slot][r].load(Relaxed)).collect();
+        let bars = self.s.export_bars.clamp(1, 64) as u32;
+        let drums = drum_events(&rows, p.drum_accent[slot].load(Relaxed), p.drum_bank_len[slot].load(Relaxed), p.drum_eighth[slot].load(Relaxed), &crate::engine::DRUM_NOTES, bars);
+        let bass = if self.s.bass_on || self.s.bass_steps.iter().any(|s| s.note.is_some()) { bass_events(&self.s.bass_steps, self.s.bass_len, self.s.bass_root, bars) } else { vec![] };
+        let chords = if self.s.pads_src == 1 {
+            let g = &crate::progressions::GENRES[self.s.pads_genre.min(crate::progressions::GENRES.len() - 1)];
+            let pr = &g.progs[self.s.pads_prog.min(g.progs.len() - 1)];
+            let cs: Vec<Vec<u8>> = crate::progressions::chords(pr.numerals).iter().map(|c| crate::progressions::voicing(g.key, c)).collect();
+            chord_events(&cs, pr.beats, bars)
+        } else {
+            vec![]
+        };
+        let path = crate::export::file_for("Noodle groove", "mid");
+        let bpm = p.bpm.get();
+        self.groove_msg = Some(match write(&path, bpm, &[("Drums", 0, drums), ("Bass", 38, bass), ("Chords", 89, chords)]) {
+            Ok(()) => format!("Saved {} ({bars} bars)", path.display()),
+            Err(e) => e,
+        });
+    }
+
+    /// The bounce: start recording what you hear, or stop and save it.
+    fn bounce_toggle(&mut self) {
+        if self.grec.is_some() {
+            let _ = self.tx.send(Cmd::Bounce(None));
+            return;
+        }
+        // up to 10 minutes, made here so the audio thread never allocates
+        let sr = self.p.sample_rate.load(Relaxed).max(8000) as usize;
+        let buf: Vec<i16> = Vec::with_capacity(sr * 2 * 600);
+        let _ = self.tx.send(Cmd::Bounce(Some(buf)));
+        self.grec = Some(GrooveRec { t0: now_s(&self.t0), bpm: self.p.bpm.get(), notes: Vec::new() });
+        self.groove_msg = None;
+    }
+
+    /// The bounce is back from the engine: the WAV, and the notes played over it as MIDI.
+    pub(super) fn bounce_done(&mut self, pcm: Vec<i16>, sr: u32) {
+        let Some(rec) = self.grec.take() else { return };
+        let wav = crate::export::file_for("Noodle bounce", "wav");
+        let mid = wav.with_extension("mid");
+        let secs = pcm.len() as f32 / 2.0 / sr as f32;
+        // played notes → (start, len) in ticks at the tempo when recording started
+        let tick = |s: f64| (s * rec.bpm as f64 / 60.0 * crate::groove_export::PPQ as f64).max(0.0) as u32;
+        let mut open: std::collections::HashMap<(u8, u8), (f64, u8)> = Default::default();
+        let mut evs: Vec<crate::groove_export::Ev> = Vec::new();
+        let end = rec.notes.last().map(|n| n.0).unwrap_or(0.0);
+        for (t, key, vel, src) in &rec.notes {
+            let ch = if *src == crate::engine::src::ARP { 3 } else { 0 };
+            if let Some((t0, v0)) = open.remove(&(ch, *key)) {
+                evs.push(crate::groove_export::Ev { at: tick(t0), len: tick(*t).saturating_sub(tick(t0)).max(1), ch, key: *key, vel: v0 });
+            }
+            if *vel > 0 {
+                open.insert((ch, *key), (*t, *vel));
+            }
+        }
+        // anything still held when the bounce stopped
+        for ((ch, key), (t0, v0)) in open {
+            evs.push(crate::groove_export::Ev { at: tick(t0), len: tick(end).saturating_sub(tick(t0)).max(crate::groove_export::PPQ / 4), ch, key, vel: v0 });
+        }
+        evs.sort_by_key(|e| e.at);
+        let mk = |want: u8| -> Vec<crate::groove_export::Ev> { evs.iter().filter(|e| e.ch == want).copied().collect() };
+        let (keys, arp) = (mk(0), mk(3));
+        let n_notes = keys.len() + arp.len();
+        let bpm = rec.bpm;
+        let msg = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
+        let m2 = msg.clone();
+        std::thread::spawn(move || {
+            let r = crate::groove_export::write_wav(&wav, sr, &pcm);
+            let mut s = match r {
+                Ok(()) => format!("Saved {} ({:.0}:{:04.1})", wav.display(), (secs / 60.0).floor(), secs % 60.0),
+                Err(e) => format!("Couldn't save the bounce: {e}"),
+            };
+            if n_notes > 0 && crate::groove_export::write(&mid, bpm, &[("Played", 0, keys), ("Arpeggiator", 81, arp)]).is_ok() {
+                s.push_str(&format!(" · the notes played: {}", mid.file_name().unwrap_or_default().to_string_lossy()));
+            }
+            *m2.lock().unwrap() = Some(s);
+        });
+        self.groove_msg = Some("Saving the bounce…".into());
+        self.grec_done = Some(msg);
+    }
+
+    fn export_row(&mut self, ui: &mut egui::Ui, k: f32) {
+        if let Some(m) = self.grec_done.as_ref().and_then(|m| m.lock().ok().and_then(|g| g.clone())) {
+            self.groove_msg = Some(m);
+            self.grec_done = None;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0 * k;
+            ui.label(RichText::new("OUT").monospace().strong().color(text_dim()));
+            let rec = self.grec.is_some();
+            let t = now_s(&self.t0);
+            let pulse = ((t * 4.0).sin() * 0.5 + 0.5) as f32;
+            let label = if rec {
+                let f = self.p.bounce_frames.load(Relaxed) as f32 / self.p.sample_rate.load(Relaxed).max(1) as f32;
+                format!("■ STOP {:.0}:{:02.0}", (f / 60.0).floor(), f % 60.0)
+            } else {
+                "⏺ BOUNCE".to_string()
+            };
+            if big_toggle(ui, rec, &label, BAD.gamma_multiply(if rec { 0.55 + 0.45 * pulse } else { 1.0 }), Vec2::new(110.0, 28.0) * k)
+                .on_hover_text("Record what you hear (everything, through the effects) to a WAV in Music/Noodle; the notes you and the arpeggiator play are saved beside it as MIDI. Up to 10 minutes.")
+                .clicked()
+            {
+                self.bounce_toggle();
+            }
+            if rec {
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+            }
+            ui.separator();
+            if ui.button("⬇ MIDI").on_hover_text("The patterns as a MIDI file for a DAW: the drums, the bassline, and the chord pads' progression (when the pads are from a genre)").clicked() {
+                self.export_midi();
+            }
+            for b in [1u8, 2, 4, 8, 16] {
+                if ui.selectable_label(self.s.export_bars == b, format!("{b} bar{}", if b == 1 { "" } else { "s" })).clicked() {
+                    self.s.export_bars = b;
+                }
+            }
+            if ui.button("Open folder").on_hover_text("Open Music/Noodle, where bounces and MIDI go").clicked() {
+                let opener = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
+                let _ = std::process::Command::new(opener).arg(crate::export::out_dir()).spawn();
+            }
+            if let Some(m) = &self.groove_msg {
+                ui.label(RichText::new(m).size(11.5).color(GOOD));
+            }
+        });
+    }
+}
+
+/// A bounce in progress: when it started, the tempo, and the notes played (secs, key, vel, src).
+pub(super) struct GrooveRec {
+    t0: f64,
+    bpm: f32,
+    pub notes: Vec<(f64, u8, u8, u8)>,
+}
+
+impl GrooveRec {
+    pub fn note(&mut self, now: f64, key: u8, vel: u8, src: u8) {
+        if src == crate::engine::src::LIVE || src == crate::engine::src::ARP {
+            self.notes.push((now - self.t0, key, vel, src));
+        }
     }
 }

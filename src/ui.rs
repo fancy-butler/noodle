@@ -350,6 +350,10 @@ pub struct App {
     stylo: stylo_ui::StyloState,
     cpads: pads_ui::PadState,
     scenes: scenes_ui::SceneState,
+    /// the bounce being recorded, its save running, and the last export's message
+    grec: Option<groove_ui::GrooveRec>,
+    grec_done: Option<std::sync::Arc<std::sync::Mutex<Option<String>>>>,
+    groove_msg: Option<String>,
     trk: tracker_ui::TrkUi,
     drum_hist: crate::history::History<Vec<([u16; DRUM_ROWS], u8, u16)>>,
     music_font: bool,
@@ -1043,6 +1047,9 @@ impl App {
             stylo: Default::default(),
             cpads: Default::default(),
             scenes: Default::default(),
+            grec: None,
+            grec_done: None,
+            groove_msg: None,
             trk: Default::default(),
             drum_hist: Default::default(),
             music_font,
@@ -1779,6 +1786,9 @@ impl App {
         while let Ok(ev) = self.rx.try_recv() {
             match ev {
                 UiEvt::Note { key, vel, src, pos } => {
+                    if let Some(r) = self.grec.as_mut() {
+                        r.note(now, key, vel, src);
+                    }
                     if vel > 0 && src == src::LIVE && self.trk.focus && self.s.play_view == 5 {
                         // a MIDI keyboard types into the tracker
                         self.trk_put_note(key);
@@ -1837,6 +1847,7 @@ impl App {
                     }
                 }
                 UiEvt::Bend(v) => self.bend = v,
+                UiEvt::Bounce(pcm, sr) => self.bounce_done(pcm, sr),
                 UiEvt::ChordPad(i, on) => {
                     if (i as usize) < 8 {
                         self.cpads.lit[i as usize] = on;

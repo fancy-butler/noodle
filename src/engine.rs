@@ -204,6 +204,8 @@ pub struct Params {
     pub bass_knobs: [AF32; 5],
     pub bass_vol: AF32,
     pub bass_pos: AtomicU8,
+    /// the bounce: frames recorded so far (0 when not recording)
+    pub bounce_frames: AtomicU32,
     /// chord pads: on, the first key of the pad zone (eight white keys from a C), and each
     /// pad's notes (255 = none)
     pub pads_on: AtomicBool,
@@ -381,6 +383,7 @@ impl Params {
             bass_knobs: [AF32::new(0.35), AF32::new(0.7), AF32::new(0.6), AF32::new(0.35), AF32::new(0.5)],
             bass_vol: AF32::new(0.8),
             bass_pos: AtomicU8::new(255),
+            bounce_frames: AtomicU32::new(0),
             pads_on: AtomicBool::new(false),
             pads_zone: AtomicU8::new(48),
             pad_notes: std::array::from_fn(|_| std::array::from_fn(|_| AtomicU8::new(255))),
@@ -492,6 +495,9 @@ pub enum Cmd {
     DrumInst(Option<Arc<crate::native::InstDef>>),
     Tracker(crate::tracker::Msg),
     Practice(Prac),
+    /// the bounce: a buffer to record the output into (made on the UI thread, never here),
+    /// or None to stop and hand it back (UiEvt::Bounce)
+    Bounce(Option<Vec<i16>>),
     SongPlay(bool),
     SongSeek(f64),
     Acc(AccMsg),
@@ -532,6 +538,8 @@ pub enum UiEvt {
     Pad { note: u8, vel: u8 },
     /// a chord pad sounding (true) or let go
     ChordPad(u8, bool),
+    /// the bounce, finished: interleaved stereo 16-bit, and the sample rate
+    Bounce(Vec<i16>, u32),
     /// relative encoder: browse sounds / categories
     Browse(i8),
     Category(i8),
@@ -776,6 +784,8 @@ pub struct Engine {
     tape: crate::lofi::Tape,
     /// a key's chord pad went to the arpeggiator
     pad_arp: [bool; 128],
+    /// the bounce being recorded (it never grows past what it was made with)
+    bounce: Option<Vec<i16>>,
     /// the bass sequencer's voice, its buffers, and the sidechain pump's duck (1 on a kick)
     bass: crate::bass::Bass,
     bassl: Vec<f32>,
@@ -946,6 +956,7 @@ impl Engine {
             prac_play: false,
             tape: crate::lofi::Tape::new(sr),
             pad_arp: [false; 128],
+            bounce: None,
             bass: crate::bass::Bass::new(sr),
             bassl: vec![0.0; mb],
             bassr: vec![0.0; mb],
@@ -3048,6 +3059,16 @@ impl Engine {
                 }
                 Cmd::Tracker(m) => self.trk.msg(m),
                 Cmd::Practice(m) => self.prac_msg(m),
+                Cmd::Bounce(Some(b)) => {
+                    self.bounce = Some(b);
+                    self.p.bounce_frames.store(0, Relaxed);
+                }
+                Cmd::Bounce(None) => {
+                    if let Some(b) = self.bounce.take() {
+                        let _ = self.tx.try_send(UiEvt::Bounce(b, self.sr as u32));
+                    }
+                    self.p.bounce_frames.store(0, Relaxed);
+                }
                 Cmd::DrumInst(i) => {
                     self.drum_inst = i.clone();
                     if let Some(n) = self.native[DRUM_CH as usize].as_mut() {
@@ -3381,6 +3402,12 @@ impl Engine {
                 let r = soft_clip(dr_ * self.lim_g);
                 out_l[done + i] = l;
                 out_r[done + i] = r;
+                if let Some(b) = self.bounce.as_mut() {
+                    if b.len() + 2 <= b.capacity() {
+                        b.push((l.clamp(-1.0, 1.0) * 32767.0) as i16);
+                        b.push((r.clamp(-1.0, 1.0) * 32767.0) as i16);
+                    }
+                }
             }
             if blk_peak > self.p.out_peak.get() {
                 self.p.out_peak.set(blk_peak);
@@ -3388,6 +3415,9 @@ impl Engine {
             done += len;
         }
         self.p.beat.set(self.beat);
+        if let Some(b) = self.bounce.as_ref() {
+            self.p.bounce_frames.store((b.len() / 2) as u32, Relaxed);
+        }
         self.p.loop_state.store(self.lp_state, Relaxed);
         self.p.loop_passes.store(if self.lp_state == lstate::EMPTY { 0 } else { self.lp_pass as u8 + 1 }, Relaxed);
         self.p.song_playing.store(self.song_playing, Relaxed);

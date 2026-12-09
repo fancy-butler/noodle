@@ -548,3 +548,42 @@ mod pads_probe {
         assert_eq!(on, vec![62]);
     }
 }
+
+#[cfg(test)]
+mod bounce_probe {
+    use crate::engine::{Cmd, Engine, Params, UiEvt};
+    use std::sync::Arc;
+
+    /// The bounce records what comes out, never past the buffer it was given, and comes back.
+    #[test]
+    fn the_bounce_records_and_comes_back() {
+        let p = Arc::new(Params::new());
+        let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
+        let (utx, urx) = crossbeam_channel::bounded::<UiEvt>(1 << 14);
+        let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
+        // the engine only plays once it has its sounds
+        let sf = std::path::Path::new("/usr/share/sounds/sf2/FluidR3_GM.sf2");
+        if !sf.exists() {
+            return;
+        }
+        let l = crate::sounds::load_soundfont(sf, 48000).unwrap();
+        tx.send(Cmd::Synths(l.synths)).unwrap();
+        tx.send(Cmd::Bounce(Some(Vec::with_capacity(48000 * 2)))).unwrap();
+        let (mut a, mut b) = (vec![0.0f32; 480], vec![0.0f32; 480]);
+        for _ in 0..150 {
+            eng.process(&mut a, &mut b);
+        }
+        tx.send(Cmd::Bounce(None)).unwrap();
+        eng.process(&mut a, &mut b);
+        let mut got = None;
+        while let Ok(e) = urx.try_recv() {
+            if let UiEvt::Bounce(v, sr) = e {
+                got = Some((v.len(), v.capacity(), sr));
+            }
+        }
+        let (len, cap, sr) = got.expect("the bounce came back");
+        assert_eq!(sr, 48000);
+        assert_eq!(cap, 48000 * 2, "never reallocated");
+        assert_eq!(len, 48000 * 2, "one second, full");
+    }
+}
