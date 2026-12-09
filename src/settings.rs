@@ -132,6 +132,8 @@ pub struct Settings {
     /// chord pads: shown, on, where they come from (0 = a key, 1 = a genre's progression), the
     /// key and major/minor, the genre and progression, the zone's octave (C2 = 36 …)
     pub show_pads: bool,
+    /// eight scene slots: snapshots of the groove
+    pub scenes: Vec<Option<crate::ui::scenes_ui::Scene>>,
     pub pads_on: bool,
     pub pads_src: u8,
     pub pads_key: u8,
@@ -439,6 +441,7 @@ impl Default for Settings {
             groove_trk: false,
             show_bass: true,
             show_pads: true,
+            scenes: vec![None; 8],
             pads_on: false,
             pads_src: 1,
             pads_key: 0,

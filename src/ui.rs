@@ -52,6 +52,8 @@ mod groove_ui;
 mod bass_ui;
 #[path = "pads_ui.rs"]
 mod pads_ui;
+#[path = "scenes_ui.rs"]
+pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
 mod tracker_ui;
 #[path = "lofi_ui.rs"]
@@ -347,6 +349,7 @@ pub struct App {
     xy: xy_ui::XyState,
     stylo: stylo_ui::StyloState,
     cpads: pads_ui::PadState,
+    scenes: scenes_ui::SceneState,
     trk: tracker_ui::TrkUi,
     drum_hist: crate::history::History<Vec<([u16; DRUM_ROWS], u8, u16)>>,
     music_font: bool,
@@ -1039,6 +1042,7 @@ impl App {
             xy: Default::default(),
             stylo: Default::default(),
             cpads: Default::default(),
+            scenes: Default::default(),
             trk: Default::default(),
             drum_hist: Default::default(),
             music_font,
@@ -2259,6 +2263,7 @@ impl eframe::App for App {
         self.update_window(ctx);
         self.pump();
         self.keyboard_input(ctx);
+        self.scenes_tick();
         self.groove_push();
         // drag & drop
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());

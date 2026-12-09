@@ -29,7 +29,7 @@ impl App {
         let p = self.p.clone();
         let t = now_s(&self.t0);
         let pulse = ((t * 6.0).sin() * 0.5 + 0.5) as f32;
-        card_h(ui, "GROOVE", 900.0, 110.0, |ui| {
+        card_h(ui, "GROOVE", 900.0, 150.0, |ui| {
             let k = knob_k().powf(0.8);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0 * k;
@@ -116,6 +116,7 @@ impl App {
             });
             ui.add_space(2.0);
             self.groove_mixer(ui, k);
+            self.scenes_row(ui, k);
             if self.groove_running() {
                 ui.ctx().request_repaint();
             }
