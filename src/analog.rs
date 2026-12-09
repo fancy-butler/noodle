@@ -397,6 +397,14 @@ impl Player {
         self.trigger(key, vel);
     }
 
+    /// A mono voice jumps straight to its note (no glide from the last one).
+    pub fn snap(&mut self) {
+        if self.patch.mono {
+            let v = &mut self.v[0];
+            v.hz = v.target_hz;
+        }
+    }
+
     pub fn note_off(&mut self, key: u8) {
         self.held.retain(|h| h.0 != key);
         if self.patch.mono {

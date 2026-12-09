@@ -127,6 +127,21 @@ pub struct Settings {
     /// the GROOVE strip's ▶ PLAY starts the tracker song too
     #[serde(default)]
     pub groove_trk: bool,
+    /// the bass sequencer: on, its pattern, length, root key, sound, knobs and level
+    pub show_bass: bool,
+    pub bass_on: bool,
+    pub bass_steps: Vec<crate::bass::Step>,
+    pub bass_len: u8,
+    pub bass_root: u8,
+    pub bass_sound: u8,
+    pub bass_knobs: [f32; 5],
+    pub bass_vol: f32,
+    pub bass_seed: u64,
+    /// the GROOVE mixer: the synth's level, mute and solo bits, the sidechain pump
+    pub mix_synth: f32,
+    pub mix_mute: u8,
+    pub mix_solo: u8,
+    pub pump: f32,
     #[serde(default = "one_u8")]
     pub stylo_oct: u8,
     #[serde(default)]
@@ -411,6 +426,19 @@ impl Default for Settings {
             show_stylo: true,
             show_groove: true,
             groove_trk: false,
+            show_bass: true,
+            bass_on: false,
+            bass_steps: default_bass(),
+            bass_len: 16,
+            bass_root: 36,
+            bass_sound: 0,
+            bass_knobs: [0.35, 0.7, 0.6, 0.35, 0.5],
+            bass_vol: 0.8,
+            bass_seed: 1,
+            mix_synth: 1.0,
+            mix_mute: 0,
+            mix_solo: 0,
+            pump: 0.0,
             stylo_oct: 1,
             stylo_vib: false,
             gamepad_on: true,
@@ -646,6 +674,21 @@ impl Settings {
         p.chain_len.store(self.drum_chain.len().min(crate::engine::CHAIN_MAX) as u8, Relaxed);
         p.drum_kit.store(self.drum_kit, Relaxed);
         p.drum_vol.set(self.drum_vol);
+        p.bass_on.store(self.bass_on, Relaxed);
+        for i in 0..16 {
+            p.bass_steps[i].store(self.bass_steps.get(i).copied().unwrap_or_default().pack(), Relaxed);
+        }
+        p.bass_len.store(self.bass_len.clamp(1, 16), Relaxed);
+        p.bass_root.store(self.bass_root, Relaxed);
+        p.bass_patch.store(self.bass_sound, Relaxed);
+        for (i, k) in self.bass_knobs.iter().enumerate() {
+            p.bass_knobs[i].set(*k);
+        }
+        p.bass_vol.set(self.bass_vol);
+        p.mix_synth.set(self.mix_synth);
+        p.mix_mute.store(self.mix_mute, Relaxed);
+        p.mix_solo.store(self.mix_solo, Relaxed);
+        p.pump.set(self.pump);
         p.swing.set(self.swing);
         p.scale_snap.store(self.scale_snap, Relaxed);
         p.breath_src.store(self.breath_src, Relaxed);
@@ -714,4 +757,12 @@ fn yes() -> bool {
 
 fn one_u8() -> u8 {
     1
+}
+
+/// The bassline you start with: a little acid line in C minor.
+fn default_bass() -> Vec<crate::bass::Step> {
+    use crate::bass::Step;
+    let n = |x: i8, slide: bool, accent: bool| Step { note: Some(x), slide, accent };
+    let r = Step::default();
+    vec![n(0, false, true), r, n(0, false, false), n(12, true, false), n(0, false, false), r, n(10, false, false), n(0, false, true), r, n(7, false, false), n(0, false, false), n(12, false, true), r, n(3, true, false), n(5, false, false), n(7, false, false)]
 }

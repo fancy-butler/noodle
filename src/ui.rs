@@ -48,6 +48,8 @@ mod xy_ui;
 mod stylo_ui;
 #[path = "groove_ui.rs"]
 mod groove_ui;
+#[path = "bass_ui.rs"]
+mod bass_ui;
 #[path = "tracker_ui.rs"]
 mod tracker_ui;
 #[path = "lofi_ui.rs"]
@@ -549,6 +551,7 @@ fn rack_plate(title: &str) -> (Color32, Color32) {
         "TRACKER" => (Color32::from_rgb(0x20, 0x26, 0x2c), Color32::from_rgb(0xd6, 0xe4, 0xd8)),
         "LO-FI TAPE" => (Color32::from_rgb(0x4a, 0x3a, 0x30), Color32::from_rgb(0xf0, 0xe4, 0xc8)),
         "GROOVE" => (Color32::from_rgb(0x16, 0x17, 0x1a), Color32::from_gray(225)),
+        "BASS" => (Color32::from_rgb(0x1c, 0x26, 0x30), Color32::from_rgb(0xd8, 0xec, 0xf6)),
         "STYLOPHONE" => (Color32::from_rgb(0x30, 0x30, 0x34), Color32::from_gray(225)),
         _ => (Color32::from_rgb(0x2a, 0x2d, 0x31), Color32::from_gray(215)),
     }
@@ -565,6 +568,7 @@ fn rack_colour(title: &str) -> Color32 {
         "TRACKER" => Color32::from_rgb(0x6c, 0xff, 0x8c),
         "LO-FI TAPE" => Color32::from_rgb(0xe8, 0xa8, 0x5a),
         "GROOVE" => GOOD,
+        "BASS" => Color32::from_rgb(0x4d, 0xc8, 0xff),
         "STYLOPHONE" => Color32::from_rgb(0xe8, 0xc0, 0x50),
         _ => YOURS,
     }
@@ -2244,6 +2248,7 @@ impl eframe::App for App {
         self.update_window(ctx);
         self.pump();
         self.keyboard_input(ctx);
+        self.groove_push();
         // drag & drop
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         for f in dropped {

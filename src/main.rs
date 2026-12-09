@@ -11,6 +11,7 @@
 mod abc;
 mod accordion;
 mod analog;
+mod bass;
 mod arrange;
 mod chip;
 mod chipgen;

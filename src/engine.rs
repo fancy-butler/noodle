@@ -188,6 +188,22 @@ pub struct Params {
     /// the drums' own filter: 0.5 open, below a low-pass sweeping down, above a high-pass
     pub drum_filter: AF32,
     pub tape: [AF32; 5],
+    /// the GROOVE mixer: levels (synth, drums are drum_vol, bass, tracker is trk_vol), a mute
+    /// and a solo bit per part (MIX_SYNTH, MIX_DRUMS, MIX_BASS, MIX_TRK), and the sidechain pump
+    pub mix_synth: AF32,
+    pub mix_mute: AtomicU8,
+    pub mix_solo: AtomicU8,
+    pub pump: AF32,
+    /// the bass sequencer: on, the pattern (bass_step encodings), its length, the root key, the
+    /// sound, and its knobs (cutoff, resonance, env mod, decay, accent); the step playing now
+    pub bass_on: AtomicBool,
+    pub bass_steps: [AtomicU16; 16],
+    pub bass_len: AtomicU8,
+    pub bass_root: AtomicU8,
+    pub bass_patch: AtomicU8,
+    pub bass_knobs: [AF32; 5],
+    pub bass_vol: AF32,
+    pub bass_pos: AtomicU8,
     /// slot playing now (engine writes while playing; UI sets it when stopped)
     pub drum_cur: AtomicU8,
     /// slot to switch to at the next bar (255 = none)
@@ -348,6 +364,18 @@ impl Params {
             tape_drums: AtomicBool::new(true),
             drum_filter: AF32::new(0.5),
             tape: std::array::from_fn(|_| AF32::new(0.0)),
+            mix_synth: AF32::new(1.0),
+            mix_mute: AtomicU8::new(0),
+            mix_solo: AtomicU8::new(0),
+            pump: AF32::new(0.0),
+            bass_on: AtomicBool::new(false),
+            bass_steps: std::array::from_fn(|_| AtomicU16::new(0)),
+            bass_len: AtomicU8::new(16),
+            bass_root: AtomicU8::new(36),
+            bass_patch: AtomicU8::new(0),
+            bass_knobs: [AF32::new(0.35), AF32::new(0.7), AF32::new(0.6), AF32::new(0.35), AF32::new(0.5)],
+            bass_vol: AF32::new(0.8),
+            bass_pos: AtomicU8::new(255),
             drum_cur: AtomicU8::new(0),
             drum_queue: AtomicU8::new(255),
             drum_fill: AtomicBool::new(false),
@@ -646,6 +674,17 @@ struct LoopEv {
 }
 
 const SLICE: usize = 32;
+
+/// The GROOVE mixer's parts (bits in mix_mute / mix_solo).
+pub const MIX_SYNTH: u8 = 1;
+pub const MIX_DRUMS: u8 = 2;
+pub const MIX_BASS: u8 = 4;
+pub const MIX_TRK: u8 = 8;
+
+/// Whether a part is heard, from the mute and solo bits.
+pub fn audible(part: u8, mute: u8, solo: u8) -> bool {
+    mute & part == 0 && (solo == 0 || solo & part != 0)
+}
 const LOOP_CAP: usize = 60_000;
 
 pub struct Engine {
@@ -725,6 +764,11 @@ pub struct Engine {
     prac: Option<crate::stretch::Stretcher>,
     prac_play: bool,
     tape: crate::lofi::Tape,
+    /// the bass sequencer's voice, its buffers, and the sidechain pump's duck (1 on a kick)
+    bass: crate::bass::Bass,
+    bassl: Vec<f32>,
+    bassr: Vec<f32>,
+    sc_duck: f32,
     /// the drum bus filter's state (per channel) and its smoothed setting
     dfilt: [[f32; 2]; 2],
     dfilt_s: f32,
@@ -889,6 +933,10 @@ impl Engine {
             prac: None,
             prac_play: false,
             tape: crate::lofi::Tape::new(sr),
+            bass: crate::bass::Bass::new(sr),
+            bassl: vec![0.0; mb],
+            bassr: vec![0.0; mb],
+            sc_duck: 0.0,
             dfilt: [[0.0; 2]; 2],
             dfilt_s: 0.5,
             lp_evs: Vec::with_capacity(LOOP_CAP),
@@ -2364,6 +2412,8 @@ impl Engine {
             self.drum_bar_start(true);
         }
         if !on && self.drums_were_on {
+            self.bass.stop();
+            self.p.bass_pos.store(255, Relaxed);
             self.p.drum_step.store(255, Relaxed);
             self.p.drum_fill_now.store(false, Relaxed);
         }
@@ -2414,12 +2464,21 @@ impl Engine {
                 }
                 if mute & (1 << row) == 0 && bit(rows[row], step) {
                     if row == 0 {
-                        // the kick: the tape's pump ducks the music
+                        // the kick: the tape's pump and the sidechain pump duck the music
                         self.tape.duck = 1.0;
+                        self.sc_duck = 1.0;
                     }
                     let v = if acc { 127 } else if accents != 0 { DRUM_VEL[row] * 85 / 100 } else { DRUM_VEL[row] };
                     self.msg(DRUM_CH, 0x90, DRUM_NOTES[row] as i32, v);
                 }
+            }
+            // the bassline: its own length, counted from when the drums started
+            if self.p.bass_on.load(Relaxed) {
+                let blen = (self.p.bass_len.load(Relaxed) as u64).clamp(1, 16);
+                let bi = (k % blen) as usize;
+                let s = crate::bass::Step::unpack(self.p.bass_steps[bi].load(Relaxed));
+                self.bass.step(s, self.p.bass_root.load(Relaxed), t, dur);
+                self.p.bass_pos.store(bi as u8, Relaxed);
             }
             self.drum_k += 1;
             self.drum_t += dur;
@@ -2983,6 +3042,14 @@ impl Engine {
             let b0 = self.beat;
             let b1 = b0 + len as f64 * bps;
             self.tick_drums(b0, b1);
+            if self.p.bass_on.load(Relaxed) {
+                let k = std::array::from_fn(|i| self.p.bass_knobs[i].get());
+                self.bass.update(self.p.bass_patch.load(Relaxed), k);
+                self.bass.tick(b1);
+            } else if self.p.bass_pos.load(Relaxed) != 255 {
+                self.bass.stop();
+                self.p.bass_pos.store(255, Relaxed);
+            }
             self.trk.advance(b0, b1, if self.p.drums_on.load(Relaxed) { Some(self.drum_bar) } else { None });
             self.tick_arp(b0, b1);
             self.tick_looper(len as u32);
@@ -2999,12 +3066,25 @@ impl Engine {
             synths.main.render(&mut self.bl[..len], &mut self.br[..len]);
             // drums on the dry bus: the instrument's effects (filter, drive, delay, reverb) aren't theirs
             synths.drums.render(&mut self.xl[..len], &mut self.xr[..len]);
+            let (mute, solo) = (self.p.mix_mute.load(Relaxed), self.p.mix_solo.load(Relaxed));
+            let gd = if audible(MIX_DRUMS, mute, solo) { 1.0 } else { 0.0 };
+            let gs = if audible(MIX_SYNTH, mute, solo) { self.p.mix_synth.get() } else { 0.0 };
+            let gb = if audible(MIX_BASS, mute, solo) { self.p.bass_vol.get() } else { 0.0 };
+            let gt = if audible(MIX_TRK, mute, solo) { 1.0 } else { 0.0 };
+            if gd < 1.0 {
+                self.xl[..len].fill(0.0);
+                self.xr[..len].fill(0.0);
+            }
+            // the bass voice, on its own (no instrument effects; the pump takes it with the music)
+            self.bassl[..len].fill(0.0);
+            self.bassr[..len].fill(0.0);
+            self.bass.player.render(&mut self.bassl[..len], &mut self.bassr[..len]);
             // the tracker: chip voices on the dry bus too
             {
                 self.tl[..len].fill(0.0);
                 self.tr[..len].fill(0.0);
                 self.trk.render(&mut self.tl[..len], &mut self.tr[..len]);
-                let g = 0.13 * self.p.trk_vol.get();
+                let g = 0.13 * self.p.trk_vol.get() * gt;
                 for i in 0..len {
                     self.xl[i] += self.tl[i] * g;
                     self.xr[i] += self.tr[i] * g;
@@ -3039,7 +3119,7 @@ impl Engine {
                     tl[..len].fill(0.0);
                     tr[..len].fill(0.0);
                     n.render(&mut tl[..len], &mut tr[..len]);
-                    let g = n.loudness_trim() * if ch == ACC_CH as usize { acc_vol } else { 1.0 };
+                    let g = n.loudness_trim() * if ch == ACC_CH as usize { acc_vol } else if ch == DRUM_CH as usize { gd } else { 1.0 };
                     let (ol, or) = if ch == DRUM_CH as usize { (&mut self.xl, &mut self.xr) } else { (&mut nl, &mut nr) };
                     for i in 0..len {
                         ol[i] += tl[i] * g;
@@ -3126,6 +3206,9 @@ impl Engine {
             let dbeats = DELAY_TIMES[(self.p.delay_time.load(Relaxed) as usize).min(DELAY_TIMES.len() - 1)].1;
             let dlen = self.dl.len();
             let dsamp = ((dbeats / bps) as usize).clamp(1, dlen - 1);
+            // the sidechain pump: the music ducks on each kick and swells back over ~⅓ beat
+            let pump = self.p.pump.get().clamp(0.0, 1.0);
+            let sc_dec = (-1.0 / (0.35 / bps as f32)).exp();
             let mut blk_peak = 0f32;
             let lim_rel = 1.0 - (-1.0 / (0.15 * sr)).exp();
             let lim_att = 1.0 - (-5.0 / self.lim_buf.len() as f32).exp();
@@ -3192,7 +3275,10 @@ impl Engine {
                     }
                 }
                 let d = if tape_drums { self.tape.drums(d, &tk) } else { d };
-                let mut m = [(x[0] + rl * dmix) * pg + d[0], (x[1] + rr * dmix) * pg + d[1]];
+                let sc = 1.0 - pump * 0.8 * self.sc_duck;
+                self.sc_duck *= sc_dec;
+                let (bl_, br_) = (self.bassl[i] * gb, self.bassr[i] * gb);
+                let mut m = [((x[0] + rl * dmix) * gs + bl_) * pg * sc + d[0], ((x[1] + rr * dmix) * gs + br_) * pg * sc + d[1]];
                 if tape_on {
                     if tape_drums {
                         m = self.tape.process(m, &tk);

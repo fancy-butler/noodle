@@ -29,7 +29,7 @@ impl App {
         let p = self.p.clone();
         let t = now_s(&self.t0);
         let pulse = ((t * 6.0).sin() * 0.5 + 0.5) as f32;
-        card_h(ui, "GROOVE", 900.0, 60.0, |ui| {
+        card_h(ui, "GROOVE", 900.0, 110.0, |ui| {
             let k = knob_k().powf(0.8);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0 * k;
@@ -114,9 +114,60 @@ impl App {
                     let _ = self.tx.send(Cmd::LoopButton);
                 }
             });
+            ui.add_space(2.0);
+            self.groove_mixer(ui, k);
             if self.groove_running() {
                 ui.ctx().request_repaint();
             }
+        });
+    }
+
+    /// The mixer: a fader, mute and solo for each part, and the sidechain pump.
+    fn groove_mixer(&mut self, ui: &mut egui::Ui, k: f32) {
+        use crate::engine::{MIX_BASS, MIX_DRUMS, MIX_SYNTH, MIX_TRK};
+        let p = self.p.clone();
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0 * k;
+            ui.label(RichText::new("MIX").monospace().strong().color(text_dim()));
+            for (bit, name, col) in [(MIX_SYNTH, "SYNTH", YOURS), (MIX_DRUMS, "DRUMS", Color32::from_rgb(0xff, 0x4d, 0x5e)), (MIX_BASS, "BASS", Color32::from_rgb(0x4d, 0xc8, 0xff)), (MIX_TRK, "TRACKER", Color32::from_rgb(0x6c, 0xff, 0x8c))] {
+                egui::Frame::new().fill(Color32::from_rgb(0x22, 0x24, 0x28)).corner_radius(6.0).inner_margin(egui::Margin::symmetric(6, 3)).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        let heard = crate::engine::audible(bit, self.s.mix_mute, self.s.mix_solo);
+                        ui.label(RichText::new(name).monospace().size(12.0 * k).color(if heard { col } else { text_dim() }));
+                        let mut v = match bit {
+                            MIX_SYNTH => self.s.mix_synth,
+                            MIX_DRUMS => p.drum_vol.get(),
+                            MIX_BASS => self.s.bass_vol,
+                            _ => p.trk_vol.get(),
+                        };
+                        if ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false)).on_hover_text(format!("{name} level")).changed() {
+                            match bit {
+                                MIX_SYNTH => self.s.mix_synth = v,
+                                MIX_DRUMS => {
+                                    p.drum_vol.set(v);
+                                    self.s.drum_vol = v;
+                                }
+                                MIX_BASS => self.s.bass_vol = v,
+                                _ => p.trk_vol.set(v),
+                            }
+                        }
+                        let m = self.s.mix_mute & bit != 0;
+                        if ui.add(egui::Button::new(RichText::new("M").strong().color(if m { Color32::BLACK } else { fg() })).fill(if m { BAD } else { gray(50) })).on_hover_text(format!("Mute {name}")).clicked() {
+                            self.s.mix_mute ^= bit;
+                        }
+                        let s = self.s.mix_solo & bit != 0;
+                        if ui.add(egui::Button::new(RichText::new("S").strong().color(if s { Color32::BLACK } else { fg() })).fill(if s { YOURS } else { gray(50) })).on_hover_text(format!("Solo {name}: hear only the soloed parts")).clicked() {
+                            self.s.mix_solo ^= bit;
+                        }
+                    });
+                });
+            }
+            ui.separator();
+            let mut v = self.s.pump;
+            if knob(ui, "Pump", &mut v, 0.0, GOOD, pct) {
+                self.s.pump = v;
+            }
+            ui.label(RichText::new("Sidechain: the synth and bass duck on every kick and swell back").size(11.0).color(text_dim()));
         });
     }
 }

@@ -406,3 +406,100 @@ mod cozy_engine_probe {
         }
     }
 }
+
+#[cfg(test)]
+mod groove_probe {
+    use crate::engine::{Cmd, Engine, Params, UiEvt, MIX_BASS};
+    use std::sync::atomic::Ordering::Relaxed;
+    use std::sync::Arc;
+
+    /// Four bars of drums + the bass sequencer (+ a held pad pumped by the kick) through the real
+    /// engine. Returns the mono mix; GROOVE_WAV=path writes it.
+    fn run(bass: bool, mute_bass: bool, pump: f32, pad: bool) -> Vec<f32> {
+        let p = Arc::new(Params::new());
+        let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
+        let (utx, _urx) = crossbeam_channel::bounded::<UiEvt>(1 << 14);
+        let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
+        let l = crate::sounds::load_soundfont(std::path::Path::new("/usr/share/sounds/sf2/FluidR3_GM.sf2"), 48000).unwrap();
+        tx.send(Cmd::Synths(l.synths)).unwrap();
+        let padp = crate::analog::PATCHES.iter().find(|x| x.name == "Juno pad").unwrap();
+        tx.send(Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(crate::native::InstDef::Analog(*padp))) }).unwrap();
+        p.bpm.set(124.0);
+        let (_, rows, len) = *crate::drums::PATTERNS.iter().find(|x| x.0 == "Four on the floor").unwrap();
+        for (r, v) in rows.iter().enumerate() {
+            p.drum_bank[0][r].store(*v, Relaxed);
+        }
+        p.drum_bank_len[0].store(len, Relaxed);
+        let s = crate::settings::Settings::default();
+        for i in 0..16 {
+            p.bass_steps[i].store(s.bass_steps[i].pack(), Relaxed);
+        }
+        p.bass_on.store(bass, Relaxed);
+        p.pump.set(pump);
+        if mute_bass {
+            p.mix_mute.store(MIX_BASS, Relaxed);
+        }
+        let (mut a, mut b) = (vec![0.0f32; 480], vec![0.0f32; 480]);
+        eng.process(&mut a, &mut b);
+        p.drums_on.store(true, Relaxed);
+        if pad {
+            for k in [48, 55, 63] {
+                tx.send(Cmd::Midi([0x90, k, 80])).unwrap();
+            }
+        }
+        let mut out = Vec::new();
+        for _ in 0..(8.0 * 100.0) as usize {
+            a.fill(0.0);
+            b.fill(0.0);
+            eng.process(&mut a, &mut b);
+            out.extend(a.iter().zip(&b).map(|(x, y)| 0.5 * (x + y)));
+        }
+        if let Ok(f) = std::env::var("GROOVE_WAV") {
+            if bass && pad && !mute_bass {
+                let spec = hound::WavSpec { channels: 1, sample_rate: 48000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+                let mut w = hound::WavWriter::create(f, spec).unwrap();
+                for v in &out {
+                    w.write_sample((v * 1.4).clamp(-1.0, 1.0).mul_add(32767.0, 0.0) as i16).unwrap();
+                }
+            }
+        }
+        out
+    }
+
+    /// Energy below ~150 Hz (a crude one-pole low-pass), where the bass lives.
+    fn low(x: &[f32]) -> f32 {
+        let mut s = 0.0f32;
+        let mut acc = 0.0f64;
+        for v in x {
+            s += (v - s) * 0.02;
+            acc += (s * s) as f64;
+        }
+        (acc / x.len() as f64).sqrt() as f32
+    }
+
+    #[test]
+    #[ignore]
+    fn bass_plays_mutes_and_pumps() {
+        let with = run(true, false, 0.0, false);
+        let without = run(false, false, 0.0, false);
+        let muted = run(true, true, 0.0, false);
+        let (lw, lo, lm) = (low(&with), low(&without), low(&muted));
+        let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+        eprintln!("rms: bass {:.4} none {:.4}", rms(&with), rms(&without));
+        eprintln!("low end: bass {lw:.4} · none {lo:.4} · muted {lm:.4}");
+        assert!(lw > lo * 1.5, "the bass adds low end");
+        assert!((lm - lo).abs() < lo * 0.1 + 1e-4, "muted = not there");
+        // the pump: the pad's level swings more with it on
+        let swing = |x: &[f32]| {
+            let blocks: Vec<f32> = x[48000..].chunks(480).map(|c| (c.iter().map(|v| v * v).sum::<f32>() / c.len() as f32).sqrt()).collect();
+            let mx = blocks.iter().cloned().fold(0.0, f32::max);
+            let mn = blocks.iter().cloned().fold(f32::MAX, f32::min);
+            mx / mn.max(1e-6)
+        };
+        let flat = run(false, false, 0.0, true);
+        let pumped = run(false, false, 0.9, true);
+        eprintln!("pad swing: {:.2} → {:.2}", swing(&flat), swing(&pumped));
+        assert!(swing(&pumped) > swing(&flat) * 1.08, "the pump moves the pad");
+        let _ = run(true, false, 0.6, true);
+    }
+}
