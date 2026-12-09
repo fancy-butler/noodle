@@ -39,6 +39,7 @@ impl App {
         p.mix_mute.store(s.mix_mute, Relaxed);
         p.mix_solo.store(s.mix_solo, Relaxed);
         p.pump.set(s.pump);
+        self.pads_push();
     }
 
     /// The scale for a new line, as semitones above the bass root: the Play scale if it's on,

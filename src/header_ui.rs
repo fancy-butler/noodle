@@ -342,6 +342,7 @@ impl App {
         ui.menu_button("▦ Panels", |ui| {
             ui.checkbox(&mut self.s.show_groove, "Groove (play all · tempo)");
             ui.checkbox(&mut self.s.show_bass, "Bass sequencer");
+            ui.checkbox(&mut self.s.show_pads, "Chord pads");
             ui.checkbox(&mut self.s.show_loop, "Looper");
             ui.checkbox(&mut self.s.show_drums, "Drums");
             ui.checkbox(&mut self.s.show_arp, "Arpeggiator");

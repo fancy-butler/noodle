@@ -50,6 +50,7 @@ impl App {
             10 => self.stylo_card(ui),
             11 => self.groove_card(ui),
             12 => self.bass_card(ui),
+            13 => self.pads_card(ui),
             _ => self.arp_card(ui),
         }
     }
@@ -147,6 +148,7 @@ impl App {
                 (self.s.show_groove, 11u8),
                 (self.s.show_drums, 3),
                 (self.s.show_bass, 12),
+                (self.s.show_pads, 13),
                 (self.s.show_arp, 4),
                 (self.s.show_loop, 2),
                 (true, 0),
@@ -1274,7 +1276,7 @@ impl App {
 }
 
 /// Devices that always take a full row: the transport, the drums, the tracker.
-const WIDE: [u8; 4] = [11, 3, 12, 7];
+const WIDE: [u8; 5] = [11, 3, 12, 13, 7];
 
 /// How the rack's devices sit: two to a row (half-rack units) where they fit, a full row for a
 /// device too wide for half. Narrow devices pair up with the next narrow one, so a wide device

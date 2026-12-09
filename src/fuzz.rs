@@ -503,3 +503,48 @@ mod groove_probe {
         let _ = run(true, false, 0.6, true);
     }
 }
+
+#[cfg(test)]
+mod pads_probe {
+    use crate::engine::{Cmd, Engine, Params, UiEvt};
+    use std::sync::atomic::Ordering::Relaxed;
+    use std::sync::Arc;
+
+    /// A key in the pad zone plays the pad's chord and lets all of it go; a key outside plays itself.
+    #[test]
+    fn a_pad_key_plays_its_chord() {
+        let p = Arc::new(Params::new());
+        let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
+        let (utx, urx) = crossbeam_channel::bounded::<UiEvt>(1 << 14);
+        let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
+        p.pads_on.store(true, Relaxed);
+        p.pads_zone.store(48, Relaxed);
+        for (j, n) in [57u8, 60, 64, 255].iter().enumerate() {
+            p.pad_notes[5][j].store(*n, Relaxed); // pad 6 = A (the 6th white key)
+        }
+        let (mut a, mut b) = (vec![0.0f32; 256], vec![0.0f32; 256]);
+        let mut run = |m: [u8; 3]| {
+            tx.send(Cmd::Midi(m)).unwrap();
+            eng.process(&mut a, &mut b);
+            let mut on = vec![];
+            let mut pad = None;
+            while let Ok(e) = urx.try_recv() {
+                match e {
+                    UiEvt::Note { key, vel, .. } if vel > 0 => on.push(key),
+                    UiEvt::ChordPad(i, s) => pad = Some((i, s)),
+                    _ => {}
+                }
+            }
+            on.sort();
+            (on, pad)
+        };
+        let (on, pad) = run([0x90, 57, 100]);
+        assert_eq!(pad, Some((5, true)));
+        assert!(on.contains(&60) && on.contains(&64), "{on:?}");
+        let (_, pad) = run([0x80, 57, 0]);
+        assert_eq!(pad, Some((5, false)));
+        let (on, pad) = run([0x90, 62, 100]); // D4: outside the zone
+        assert_eq!(pad, None);
+        assert_eq!(on, vec![62]);
+    }
+}

@@ -50,6 +50,8 @@ mod stylo_ui;
 mod groove_ui;
 #[path = "bass_ui.rs"]
 mod bass_ui;
+#[path = "pads_ui.rs"]
+mod pads_ui;
 #[path = "tracker_ui.rs"]
 mod tracker_ui;
 #[path = "lofi_ui.rs"]
@@ -344,6 +346,7 @@ pub struct App {
     taps: Vec<f64>,
     xy: xy_ui::XyState,
     stylo: stylo_ui::StyloState,
+    cpads: pads_ui::PadState,
     trk: tracker_ui::TrkUi,
     drum_hist: crate::history::History<Vec<([u16; DRUM_ROWS], u8, u16)>>,
     music_font: bool,
@@ -552,6 +555,7 @@ fn rack_plate(title: &str) -> (Color32, Color32) {
         "LO-FI TAPE" => (Color32::from_rgb(0x4a, 0x3a, 0x30), Color32::from_rgb(0xf0, 0xe4, 0xc8)),
         "GROOVE" => (Color32::from_rgb(0x16, 0x17, 0x1a), Color32::from_gray(225)),
         "BASS" => (Color32::from_rgb(0x1c, 0x26, 0x30), Color32::from_rgb(0xd8, 0xec, 0xf6)),
+        "CHORD PADS" => (Color32::from_rgb(0x2e, 0x22, 0x34), Color32::from_rgb(0xf0, 0xe0, 0xf6)),
         "STYLOPHONE" => (Color32::from_rgb(0x30, 0x30, 0x34), Color32::from_gray(225)),
         _ => (Color32::from_rgb(0x2a, 0x2d, 0x31), Color32::from_gray(215)),
     }
@@ -569,6 +573,7 @@ fn rack_colour(title: &str) -> Color32 {
         "LO-FI TAPE" => Color32::from_rgb(0xe8, 0xa8, 0x5a),
         "GROOVE" => GOOD,
         "BASS" => Color32::from_rgb(0x4d, 0xc8, 0xff),
+        "CHORD PADS" => Color32::from_rgb(0xd0, 0x7c, 0xff),
         "STYLOPHONE" => Color32::from_rgb(0xe8, 0xc0, 0x50),
         _ => YOURS,
     }
@@ -1033,6 +1038,7 @@ impl App {
             taps: vec![],
             xy: Default::default(),
             stylo: Default::default(),
+            cpads: Default::default(),
             trk: Default::default(),
             drum_hist: Default::default(),
             music_font,
@@ -1827,6 +1833,11 @@ impl App {
                     }
                 }
                 UiEvt::Bend(v) => self.bend = v,
+                UiEvt::ChordPad(i, on) => {
+                    if (i as usize) < 8 {
+                        self.cpads.lit[i as usize] = on;
+                    }
+                }
                 UiEvt::OutOfRange(k) => self.wrong[k as usize] = now,
                 UiEvt::Learned(cc) => {
                     if let Some(t) = self.learning.take() {

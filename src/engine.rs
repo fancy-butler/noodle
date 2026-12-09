@@ -204,6 +204,11 @@ pub struct Params {
     pub bass_knobs: [AF32; 5],
     pub bass_vol: AF32,
     pub bass_pos: AtomicU8,
+    /// chord pads: on, the first key of the pad zone (eight white keys from a C), and each
+    /// pad's notes (255 = none)
+    pub pads_on: AtomicBool,
+    pub pads_zone: AtomicU8,
+    pub pad_notes: [[AtomicU8; 4]; 8],
     /// slot playing now (engine writes while playing; UI sets it when stopped)
     pub drum_cur: AtomicU8,
     /// slot to switch to at the next bar (255 = none)
@@ -376,6 +381,9 @@ impl Params {
             bass_knobs: [AF32::new(0.35), AF32::new(0.7), AF32::new(0.6), AF32::new(0.35), AF32::new(0.5)],
             bass_vol: AF32::new(0.8),
             bass_pos: AtomicU8::new(255),
+            pads_on: AtomicBool::new(false),
+            pads_zone: AtomicU8::new(48),
+            pad_notes: std::array::from_fn(|_| std::array::from_fn(|_| AtomicU8::new(255))),
             drum_cur: AtomicU8::new(0),
             drum_queue: AtomicU8::new(255),
             drum_fill: AtomicBool::new(false),
@@ -522,6 +530,8 @@ pub enum UiEvt {
     Bend(i16),
     /// drum pad hit: note number on channel 10, or mapped pad index
     Pad { note: u8, vel: u8 },
+    /// a chord pad sounding (true) or let go
+    ChordPad(u8, bool),
     /// relative encoder: browse sounds / categories
     Browse(i8),
     Category(i8),
@@ -764,6 +774,8 @@ pub struct Engine {
     prac: Option<crate::stretch::Stretcher>,
     prac_play: bool,
     tape: crate::lofi::Tape,
+    /// a key's chord pad went to the arpeggiator
+    pad_arp: [bool; 128],
     /// the bass sequencer's voice, its buffers, and the sidechain pump's duck (1 on a kick)
     bass: crate::bass::Bass,
     bassl: Vec<f32>,
@@ -933,6 +945,7 @@ impl Engine {
             prac: None,
             prac_play: false,
             tape: crate::lofi::Tape::new(sr),
+            pad_arp: [false; 128],
             bass: crate::bass::Bass::new(sr),
             bassl: vec![0.0; mb],
             bassr: vec![0.0; mb],
@@ -1212,6 +1225,28 @@ impl Engine {
             self.pipe_on(s);
             return;
         }
+        if let Some(pad) = self.pad_for(s) {
+            // a chord pad: its chord, to the arpeggiator if it's on
+            let mut slot = [-1i16; 4];
+            let arp = self.p.arp_on.load(Relaxed);
+            self.to_arp[k as usize] = false;
+            self.pad_arp[k as usize] = arp;
+            for i in 0..4 {
+                let n = self.p.pad_notes[pad][i].load(Relaxed);
+                if n < 128 {
+                    slot[i] = n as i16;
+                    if arp {
+                        self.arp_add(n, vel);
+                    } else {
+                        self.route(n, vel, true);
+                    }
+                    self.vis(n, vel, src::ARP);
+                }
+            }
+            self.chord_of[k as usize] = slot;
+            let _ = self.tx.try_send(UiEvt::ChordPad(pad as u8, true));
+            return;
+        }
         if self.p.chord_on.load(Relaxed) && !self.p.arp_on.load(Relaxed) {
             self.to_arp[k as usize] = false;
             let notes = crate::pipes::chord_for(s, self.p.scale_mask.load(Relaxed), self.p.chord_kind.load(Relaxed));
@@ -1265,6 +1300,22 @@ impl Engine {
         }
     }
 
+    /// The chord pad a key plays, if pads are on and it's one of the zone's eight white keys.
+    fn pad_for(&self, key: u8) -> Option<usize> {
+        if !self.p.pads_on.load(Relaxed) {
+            return None;
+        }
+        self.pad_of_key(key)
+    }
+
+    fn pad_of_key(&self, key: u8) -> Option<usize> {
+        let lo = self.p.pads_zone.load(Relaxed);
+        if key < lo || key > lo + 12 {
+            return None;
+        }
+        [0u8, 2, 4, 5, 7, 9, 11, 12].iter().position(|w| lo + w == key)
+    }
+
     fn live_off(&mut self, k: u8) {
         self.raw_held[k as usize] = false;
         let r = self.reg_of_key[k as usize];
@@ -1282,6 +1333,24 @@ impl Engine {
         self.sounded_for[k as usize] = -1;
         let s = s as u8;
         self.vis(s, 0, src::LIVE);
+        if self.chord_of[k as usize][0] >= 0 && self.pad_of_key(s).is_some() {
+            // a chord pad let go
+            let slot = self.chord_of[k as usize];
+            self.chord_of[k as usize] = [-1; 4];
+            for n in slot.iter().filter(|n| **n >= 0) {
+                if self.pad_arp[k as usize] {
+                    self.arp_remove(*n as u8);
+                } else {
+                    self.route(*n as u8, 0, false);
+                }
+                self.vis(*n as u8, 0, src::ARP);
+            }
+            self.pad_arp[k as usize] = false;
+            if let Some(pad) = self.pad_of_key(s) {
+                let _ = self.tx.try_send(UiEvt::ChordPad(pad as u8, false));
+            }
+            return;
+        }
         if self.chord_of[k as usize][0] >= 0 {
             let slot = self.chord_of[k as usize];
             self.chord_of[k as usize] = [-1; 4];
