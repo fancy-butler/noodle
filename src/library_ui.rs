@@ -541,7 +541,7 @@ impl App {
                             ui.label(RichText::new(e).color(BAD));
                         }
                         ui.label("The Session (thesession.org) is the big community tune book for Irish, Scottish and English trad: 11,000+ tunes, most with several settings, searchable by every name they go by.");
-                        ui.label(RichText::new(format!("Noodle downloads its public data export (about 27 MB) once into\n{}\nUpdate it whenever you like; it's refreshed weekly.", session::dir().display())).size(12.0).color(text_dim()));
+                        ui.label(RichText::new("One download (about 27 MB), then it all works offline. Update it whenever you like; it's refreshed weekly.").size(12.0).color(text_dim())).on_hover_text(format!("Saved in {}", session::dir().display()));
                         if ui.button(RichText::new("⬇ Download The Session's tunes").size(15.0)).clicked() {
                             self.tunes.start(true, ctx.clone());
                         }

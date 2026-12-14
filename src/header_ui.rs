@@ -63,27 +63,36 @@ impl App {
             }
         }));
         if pick != cur {
-            let is_synth = |b: i32| matches!(b, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::LOFI_BANK | sounds::CHIP_BANK | sounds::FM_BANK);
-            if pick == 5 {
-                // into the Synth view: your synth sound (a Synthwave one the first time); the
-                // instrument you had is kept for when you go back
-                if !is_synth(self.s.main.0) {
-                    self.s.trad_main = Some(self.s.main);
-                    let want = self.s.synth_main.unwrap_or((sounds::SYNTH_BANK, 0));
-                    self.set_preset(false, want);
-                }
-            } else if cur == 5 && is_synth(self.s.main.0) {
-                self.s.synth_main = Some(self.s.main);
-                if let Some(t) = self.s.trad_main.take() {
-                    self.set_preset(false, t);
-                }
-            }
-            if (pick == 5) != (cur == 5) {
-                self.fx_switch(pick == 5);
-            }
-            self.s.play_view = pick;
-            self.set_mode(pick as usize);
+            self.switch_play_view(pick);
         }
+    }
+
+    /// Go to one of Play's views (Keyboard, Synth, Accordion, Ocarina, Bagpipes).
+    pub(super) fn switch_play_view(&mut self, pick: u8) {
+        let cur = self.s.play_view;
+        if pick == cur {
+            return;
+        }
+        let is_synth = |b: i32| matches!(b, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::LOFI_BANK | sounds::CHIP_BANK | sounds::FM_BANK);
+        if pick == 5 {
+            // into the Synth view: your synth sound (a Synthwave one the first time); the
+            // instrument you had is kept for when you go back
+            if !is_synth(self.s.main.0) {
+                self.s.trad_main = Some(self.s.main);
+                let want = self.s.synth_main.unwrap_or((sounds::SYNTH_BANK, 0));
+                self.set_preset(false, want);
+            }
+        } else if cur == 5 && is_synth(self.s.main.0) {
+            self.s.synth_main = Some(self.s.main);
+            if let Some(t) = self.s.trad_main.take() {
+                self.set_preset(false, t);
+            }
+        }
+        if (pick == 5) != (cur == 5) {
+            self.fx_switch(pick == 5);
+        }
+        self.s.play_view = pick;
+        self.set_mode(pick as usize);
     }
 
     pub(super) fn header(&mut self, ui: &mut egui::Ui) {
@@ -287,6 +296,14 @@ impl App {
             });
             self.p.transpose.store(tr.clamp(-36, 36), Relaxed);
             ui.separator();
+            // the Synth view's GROOVE strip has the tempo, tap and click: not twice
+            if self.s.page == 0 && self.s.play_view == 5 && self.s.show_groove {
+                ui.separator();
+                if ui.add(egui::Button::new(RichText::new("🎷 Get sounds").strong().color(Color32::BLACK)).fill(YOURS).corner_radius(8.0)).clicked() {
+                    self.packs_open = !self.packs_open;
+                }
+                return;
+            }
             ui.label(RichText::new("Tempo").color(text_dim()));
             let mut bpm = self.p.bpm.get();
             if ui.add(egui::DragValue::new(&mut bpm).range(40.0..=260.0).speed(0.4).fixed_decimals(0).suffix(" bpm")).changed() {
@@ -371,9 +388,16 @@ impl App {
                 self.update_open = true;
             }
         });
-        if ui.button("?").on_hover_text("Keys & shortcuts (F1)").clicked() {
-            self.show_help = !self.show_help;
-        }
+        ui.menu_button("?", |ui| {
+            if ui.button("Keys & shortcuts (F1)").clicked() {
+                self.show_help = !self.show_help;
+                ui.close();
+            }
+            if ui.button("Welcome — what do you play?").clicked() {
+                self.s.welcomed = false;
+                ui.close();
+            }
+        });
         let (icon, tip) = match self.s.theme {
             1 => ("☀", "Light mode — click for follow-system"),
             2 => ("◐", "Following your system theme — click for dark"),

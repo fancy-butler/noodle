@@ -54,6 +54,11 @@ impl App {
             return;
         }
         if self.s.tunes_lib || self.song.is_none() && self.score_pending.is_none() {
+            if !self.s.tunes_lib {
+                // the Tune tab with nothing loaded: say so, and offer the library under it
+                ui.label(RichText::new("No tune loaded yet. Pick one below — or drop a MIDI, ABC, MusicXML or MuseScore file on the window.").size(14.0).color(YOURS));
+                ui.add_space(4.0);
+            }
             let r = ui.available_rect_before_wrap();
             ui.allocate_rect(r, Sense::hover());
             self.dock = Some((1, r));
@@ -74,13 +79,13 @@ impl App {
             cur,
             &[
                 (0, "🎮 Game", "Notes fall, you hit them on time"),
-                (1, "✦ Ornaments", "Cuts, taps, rolls, cranns, gracenotes, krekhtsn: on a staff, slowed down"),
-                (2, "🖐 Fingering charts", "Every note of 15 instruments' charts: pipes, whistle, flute, reeds, brass, ocarina"),
                 (4, "♯ Scales", "Every scale on a staff, up and down, with its notes and degrees — hear it or drill it"),
+                (5, "♫ Chords", "Chord progressions by style — city pop, blues, jazz, bossa, Balkan… — in any key: hear them, see them, drill them"),
+                (1, "✦ Ornaments", "Cuts, taps, rolls, cranns, gracenotes, krekhtsn: on a staff, slowed down"),
+                (2, "🖐 Fingering charts", "Every note of each instrument's chart: pipes, whistles, flutes, recorders, sopilkas, reeds, brass, ocarina"),
                 (7, "🎯 Tuner", "A tuner on your mic: chromatic to a tenth of a cent, string instruments in standard and alternate tunings, and an intonation check for a whole instrument"),
                 (8, "🎵 Harmonica", "Diatonic and chromatic harmonicas from Brendan Power's tuning charts — Richter, Paddy Richter, PowerBender, PowerDraw and more — in any key: blow, draw and bends, lit as you play"),
                 (6, "🎸 Strings", "Guitar, bass, ukuleles, mandolin, violin family, banjo: where every note is on the neck, lit as you play, and chord shapes"),
-                (5, "♫ Chords", "Chord progressions by style — city pop, blues, jazz, bossa, Balkan… — in any key: hear them, see them, drill them"),
                 (3, "∿ Synth basics", "How a synth makes its sound: oscillators, filter, envelopes, LFO, glide, supersaw, a dance beat — each with a demonstration"),
             ],
         );

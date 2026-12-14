@@ -54,6 +54,8 @@ mod bass_ui;
 mod pads_ui;
 #[path = "harp_ui.rs"]
 mod harp_ui;
+#[path = "welcome_ui.rs"]
+mod welcome_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -2130,7 +2132,8 @@ impl eframe::App for App {
                     self.set_mode(v);
                 }
                 if let Ok(v) = std::env::var("NOODLE_PAGE") {
-                    // screenshots/tests: "page[,sub]"
+                    // screenshots/tests: "page[,sub]" (and no welcome in the way)
+                    self.s.welcomed = std::env::var_os("NOODLE_WELCOME").is_none();
                     let n: Vec<u8> = v.split(',').filter_map(|x| x.parse().ok()).collect();
                     if let Some(&pg) = n.first() {
                         match (pg, n.get(1)) {
@@ -2453,6 +2456,7 @@ impl eframe::App for App {
         self.regs_window(ctx);
         self.orn_help_window(ctx);
         self.packs_window(ctx);
+        self.welcome(ctx);
         self.chain_window(ctx);
         let now = now_s(&self.t0);
         self.autosave(now);

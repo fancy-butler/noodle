@@ -744,7 +744,10 @@ impl App {
                         p.drums_on.store(true, Relaxed);
                     }
                 }
-                self.bpm_lcd(ui);
+                // the GROOVE strip has the tempo when it's showing
+                if !self.s.show_groove {
+                    self.bpm_lcd(ui);
+                }
                 let mut pick = None;
                 egui::ComboBox::from_id_salt("pattern").selected_text(format!("{} · {}", (b'A' + sel as u8) as char, self.s.drum_slot_names.get(sel).cloned().unwrap_or_default())).width(150.0).show_ui(ui, |ui| {
                     ui.label(RichText::new(format!("Load a style into slot {}", (b'A' + sel as u8) as char)).size(11.0).color(text_dim()));
