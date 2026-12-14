@@ -8,7 +8,7 @@
 // A child module of `ui`.
 
 use super::*;
-use crate::harp::{find, pitches, spots, Spot, TUNINGS};
+use crate::harp::{find, pitches, positions, spots, Spot, TUNINGS};
 
 const KEYS: [&str; 12] = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const NOTE: [&str; 12] = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
@@ -27,13 +27,16 @@ impl App {
                 for (i, x) in TUNINGS.iter().enumerate() {
                     if ui.selectable_label(ti == i, x.name).on_hover_text(x.about).clicked() {
                         self.s.harp_tuning = i;
+                        // its usual key (an Irish Session Harp is a D harp, a Melody Maker a G)
+                        self.s.harp_key = x.key;
                     }
                 }
             });
             ui.label(RichText::new("Key").color(text_dim()));
-            egui::ComboBox::from_id_salt("harp_key").selected_text(KEYS[key as usize]).width(56.0).show_ui(ui, |ui| {
+            let m = if t.minor { "m" } else { "" };
+            egui::ComboBox::from_id_salt("harp_key").selected_text(format!("{}{m}", KEYS[key as usize])).width(60.0).show_ui(ui, |ui| {
                 for (i, n) in KEYS.iter().enumerate() {
-                    ui.selectable_value(&mut self.s.harp_key, i as u8, *n);
+                    ui.selectable_value(&mut self.s.harp_key, i as u8, format!("{n}{m}"));
                 }
             });
             ui.separator();
@@ -48,6 +51,22 @@ impl App {
             self.mic_row(ui);
         });
         ui.label(RichText::new(t.about).size(12.5).color(text_dim()));
+        // the keys it plays in (a major-key diatonic)
+        if !t.slide && !t.minor && !t.name.starts_with("Lucky 13") && t.name != "Melody Maker" {
+            let p = positions(key);
+            let k = |(pc, mi): (u8, bool)| format!("{}{}", KEYS[pc as usize], if mi { "m" } else { "" });
+            ui.label(
+                RichText::new(format!(
+                    "This harp plays in:  1st {} (major — folk, country) · 2nd {} (Mixolydian — blues, rock, pop) · 3rd {} (Dorian — minor blues) · 4th {} (minor melodies)",
+                    k(p[0]),
+                    k(p[1]),
+                    k(p[2]),
+                    k(p[3])
+                ))
+                .size(13.0)
+                .color(YOURS),
+            );
+        }
         ui.add_space(6.0);
 
         // what's sounding: keys held, and the mic
