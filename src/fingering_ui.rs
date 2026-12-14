@@ -719,14 +719,14 @@ impl App {
         use crate::fingering::CHARTS;
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("PLAY AS").size(13.0).strong().color(text_dim()));
+            ui.label(RichText::new("Your keys play").size(13.0).strong().color(text_dim()));
             let inst = self.s.kb_inst.is_some();
             let mut want = inst;
             egui::Frame::new().fill(card_bg()).corner_radius(8.0).inner_margin(egui::Margin::same(3)).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for (v, n, tip) in [
-                    (false, "Free play", "Every key sounds, any sound you like: a regular synth"),
-                    (true, "Real instrument", "Only the notes a real instrument has; its fingering shows live as you play, and the sound switches to it"),
+                    (false, "Any sound, every key", "Every key sounds, any sound you like: a regular keyboard"),
+                    (true, "Like a real instrument", "Pick a whistle, flute, sax, pipes…: only the notes it really has, its sound, and its fingering shown live as you play"),
                 ] {
                     let on = inst == v;
                     let b = egui::Button::new(RichText::new(n).size(14.0).strong().color(if on { Color32::BLACK } else { fg() })).fill(if on { YOURS } else { Color32::TRANSPARENT }).min_size(Vec2::new(0.0, 24.0));
@@ -786,7 +786,7 @@ impl App {
                     }
                 } else { match crate::fingering::chart_for_sound(&self.preset_name(self.s.main)) {
                     Some((c, _)) => format!("Every key sounds. This sound has a {} chart: fingerings show, an octave in where needed.", CHARTS[c].name.split(" (").next().unwrap_or("").to_lowercase()),
-                    None => "Every key sounds, any sound: a regular synth. Pick Real instrument for a whistle, sax, flute… range with live fingerings.".into(),
+                    None => "Pick \"Like a real instrument\" to play a whistle, sax, flute, pipes… with only the notes it has and its fingering shown as you play.".into(),
                 } };
                 ui.label(RichText::new(hint).size(12.5).color(text_dim()));
             }

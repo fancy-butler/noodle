@@ -540,11 +540,50 @@ impl App {
                         if let Status::Failed(e) = self.tunes.status() {
                             ui.label(RichText::new(e).color(BAD));
                         }
-                        ui.label("The Session (thesession.org) is the big community tune book for Irish, Scottish and English trad: 11,000+ tunes, most with several settings, searchable by every name they go by.");
-                        ui.label(RichText::new("One download (about 27 MB), then it all works offline. Update it whenever you like; it's refreshed weekly.").size(12.0).color(text_dim())).on_hover_text(format!("Saved in {}", session::dir().display()));
-                        if ui.button(RichText::new("⬇ Download The Session's tunes").size(15.0)).clicked() {
-                            self.tunes.start(true, ctx.clone());
-                        }
+                        // the first visit: where tunes come from, side by side
+                        ui.add_space(6.0);
+                        ui.label(RichText::new("Where do you want tunes from?").size(18.0).strong());
+                        ui.add_space(6.0);
+                        ui.horizontal_top(|ui| {
+                            let card = |ui: &mut egui::Ui, title: &str, body: &str, add: &mut dyn FnMut(&mut egui::Ui)| {
+                                egui::Frame::new().fill(card_bg()).corner_radius(10.0).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+                                    ui.vertical(|ui| {
+                                        ui.set_width(300.0);
+                                        ui.label(RichText::new(title).size(16.0).strong());
+                                        ui.add(egui::Label::new(RichText::new(body).size(12.5).color(text_dim())).wrap());
+                                        ui.add_space(6.0);
+                                        add(ui);
+                                    });
+                                });
+                            };
+                            let mut go_session = false;
+                            let mut go_klez = false;
+                            let mut go_files = false;
+                            card(ui, "☘ The Session", "Irish, Scottish and English trad: 11,000+ tunes from thesession.org, searchable by every name they go by. One 27 MB download, then it works offline.", &mut |ui| {
+                                if ui.add(egui::Button::new(RichText::new("⬇ Get The Session's tunes").strong().color(Color32::BLACK)).fill(YOURS)).on_hover_text(format!("Saved in {}", session::dir().display())).clicked() {
+                                    go_session = true;
+                                }
+                            });
+                            card(ui, &format!("🎻 {}", crate::collections::SOURCES[0].tab), "A klezmer tune collection, ready to play along with.", &mut |ui| {
+                                if ui.button("Open it").clicked() {
+                                    go_klez = true;
+                                }
+                            });
+                            card(ui, "📁 Your own", "MIDI, ABC, MusicXML, MuseScore and PDF charts — your jam's setlist, your teacher's tunes. Drop them on the window, or add a folder.", &mut |ui| {
+                                if ui.button("Open My files").clicked() {
+                                    go_files = true;
+                                }
+                            });
+                            if go_session {
+                                self.tunes.start(true, ctx.clone());
+                            }
+                            if go_klez {
+                                self.tune_tab = 3;
+                            }
+                            if go_files {
+                                self.tune_tab = 4;
+                            }
+                        });
                     }
                     Status::Working(msg) => {
                         ui.horizontal(|ui| {

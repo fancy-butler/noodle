@@ -108,7 +108,7 @@ impl App {
                     self.hdr_right_w = used.min(700.0);
                 }
             });
-            self.header_rows(ui);
+            self.header_rows(ui, None);
             return;
         }
         // the status, pinned to the top-right corner
@@ -123,14 +123,18 @@ impl App {
             self.hdr_right_w = used;
             ui.ctx().request_repaint();
         }
-        // the rows, in the rest of the width
-        ui.allocate_ui_with_layout(Vec2::new(total - cw, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.set_max_width(total - cw);
-            self.header_rows(ui);
+        // the rows: the first one stops short of the status corner; the ones under it have the
+        // whole width
+        ui.allocate_ui_with_layout(Vec2::new(total, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            self.header_rows(ui, Some(total - cw));
         });
     }
 
-    pub(super) fn header_rows(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn header_rows(&mut self, ui: &mut egui::Ui, first_w: Option<f32>) {
+        ui.scope(|ui| {
+        if let Some(w) = first_w {
+            ui.set_max_width(w);
+        }
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("NOODLE").size(24.0).strong().color(LIVE));
             // the version, and the update when there is one: right by the name, never off the edge
@@ -163,6 +167,7 @@ impl App {
                 self.play_tabs(ui);
             }
         });
+        });
         ui.horizontal_wrapped(|ui| {
             // the sound: ◀ name ▶ ☆ family, kept together
             ui.horizontal(|ui| {
@@ -188,7 +193,8 @@ impl App {
                                 ui.add(egui::ProgressBar::new(n as f32 / t.max(1) as f32).desired_width(110.0).text("recording…"));
                             }
                             _ => {
-                                let b = egui::Button::new(RichText::new("⬇ Get the real recording").color(Color32::BLACK)).fill(YOURS);
+                                // an offer, not a shout: one yellow button (Get sounds) is enough
+                                let b = egui::Button::new(RichText::new("⬇ Real recording").color(YOURS)).stroke(Stroke::new(1.0_f32, YOURS)).fill(Color32::TRANSPARENT);
                                 if ui.add(b).on_hover_text(format!("{} — a free recorded instrument ({}). The General MIDI sound you're hearing is a cheap stand-in.", pk.name, pk.credit)).clicked() {
                                     self.dl.start(*pk, ui.ctx().clone());
                                 }
@@ -241,16 +247,53 @@ impl App {
             });
             });
             ui.separator();
+            // Single / Layer / Split and Transpose: tucked into one button that says what's set
             let mut mode = self.p.mode.load(Relaxed);
-            for (i, n) in ["Single", "Layer", "Split"].iter().enumerate() {
-                if ui.selectable_label(mode == i as u8, RichText::new(*n).size(14.0)).on_hover_text(match i {
-                    0 => "One sound across the keyboard",
-                    1 => "Two sounds stacked on every key",
-                    _ => "Second sound below the split point",
-                }).clicked() {
-                    mode = i as u8;
+            let mut tr = self.p.transpose.load(Relaxed);
+            let summary = {
+                let mut s = vec![];
+                if mode == 1 {
+                    s.push("Layer".to_string());
                 }
-            }
+                if mode == 2 {
+                    s.push("Split".to_string());
+                }
+                if tr != 0 {
+                    s.push(format!("{:+}", tr));
+                }
+                if s.is_empty() { "⚙ Layer · split · transpose".to_string() } else { format!("⚙ {}", s.join(" · ")) }
+            };
+            let lit = mode != 0 || tr != 0;
+            ui.menu_button(RichText::new(summary).color(if lit { YOURS } else { text_dim() }), |ui| {
+                ui.horizontal(|ui| {
+                    for (i, n) in ["Single", "Layer", "Split"].iter().enumerate() {
+                        if ui.selectable_label(mode == i as u8, RichText::new(*n).size(14.0)).on_hover_text(match i {
+                            0 => "One sound across the keyboard",
+                            1 => "Two sounds stacked on every key",
+                            _ => "Second sound below the split point",
+                        }).clicked() {
+                            mode = i as u8;
+                        }
+                    }
+                });
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Transpose").color(text_dim()));
+                    if ui.small_button("−8va").clicked() {
+                        tr -= 12;
+                    }
+                    if ui.small_button("−").clicked() {
+                        tr -= 1;
+                    }
+                    ui.label(RichText::new(format!("{:+}", tr)).strong().monospace());
+                    if ui.small_button("+").clicked() {
+                        tr += 1;
+                    }
+                    if ui.small_button("+8va").clicked() {
+                        tr += 12;
+                    }
+                });
+            });
             self.p.mode.store(mode, Relaxed);
             if mode > 0 {
                 if ui.small_button("◀").clicked() {
@@ -276,37 +319,14 @@ impl App {
                     }
                 }
             }
-            ui.separator();
-            let mut tr = self.p.transpose.load(Relaxed);
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Transpose").color(text_dim()));
-                if ui.small_button("−8va").clicked() {
-                    tr -= 12;
-                }
-                if ui.small_button("−").clicked() {
-                    tr -= 1;
-                }
-                ui.label(RichText::new(format!("{:+}", tr)).strong().monospace());
-                if ui.small_button("+").clicked() {
-                    tr += 1;
-                }
-                if ui.small_button("+8va").clicked() {
-                    tr += 12;
-                }
-            });
             self.p.transpose.store(tr.clamp(-36, 36), Relaxed);
             ui.separator();
             // the Synth view's GROOVE strip has the tempo, tap and click: not twice
             if self.s.page == 0 && self.s.play_view == 5 && self.s.show_groove {
-                ui.separator();
-                if ui.add(egui::Button::new(RichText::new("🎷 Get sounds").strong().color(Color32::BLACK)).fill(YOURS).corner_radius(8.0)).clicked() {
-                    self.packs_open = !self.packs_open;
-                }
                 return;
             }
-            ui.label(RichText::new("Tempo").color(text_dim()));
             let mut bpm = self.p.bpm.get();
-            if ui.add(egui::DragValue::new(&mut bpm).range(40.0..=260.0).speed(0.4).fixed_decimals(0).suffix(" bpm")).changed() {
+            if ui.add(egui::DragValue::new(&mut bpm).range(40.0..=260.0).speed(0.4).fixed_decimals(0).suffix(" bpm")).on_hover_text("Tempo: drag, or double-click to type").changed() {
                 self.p.bpm.set(bpm);
             }
             if ui.button("Tap").on_hover_text("Tap 3+ times").clicked() {
@@ -346,10 +366,6 @@ impl App {
                     self.s.metro_vol = v / 100.0;
                     self.p.metro_vol.set(self.s.metro_vol);
                 }
-            }
-            ui.separator();
-            if ui.add(egui::Button::new(RichText::new("🎷 Get sounds").strong().color(Color32::BLACK)).fill(YOURS).corner_radius(8.0)).on_hover_text("Free, real-instrument sample libraries: flutes, recorders, whistles' cousins, bagpipe, brass, strings, harps…").clicked() {
-                self.packs_open = !self.packs_open;
             }
 
         });
@@ -505,6 +521,10 @@ impl App {
             if let Ok(mut b) = self.blocked.lock() {
                 *b = self.s.midi_off.clone();
             }
+        }
+        // the sounds: always in the corner, the one yellow button
+        if ui.add(egui::Button::new(RichText::new("🎷 Get sounds").strong().color(Color32::BLACK)).fill(YOURS).corner_radius(8.0)).on_hover_text("Free recorded instruments to download: whistles, pipes, harmonicas, flutes, reeds, brass, strings, pianos — one at a time or all at once").clicked() {
+            self.packs_open = !self.packs_open;
         }
     }
 
