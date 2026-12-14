@@ -208,6 +208,7 @@ impl App {
                         for (i, c) in CHARTS.iter().enumerate() {
                             if ui.selectable_label(self.s.learn_chart == Some(i), c.name).clicked() {
                                 self.s.learn_chart = Some(i);
+                                self.s.learn_tr = 0;
                             }
                         }
                     });

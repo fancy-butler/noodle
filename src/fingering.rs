@@ -45,6 +45,10 @@ pub struct Chart {
     pub trans: &'static [(&'static str, i8)],
 }
 
+/// The chromatic sopilka family: one fingering, written in C, sounding in each size's key
+/// (sopranino F5, prima/soprano C5, alto G4 or F4, tenor C4, bass F3).
+const SOPILKAS: &[(&str, i8)] = &[("Prima / soprano in C", 12), ("Alto in G", 7), ("Alto in F", 5), ("Sopranino in F", 17), ("Tenor in C", 0), ("Bass in F", -7), ("Written pitch", 0)];
+
 const fn f(midi: u8, states: &'static str) -> Fing {
     Fing { midi, states, check: false, alt: false }
 }
@@ -237,8 +241,8 @@ pub const CHARTS: &[Chart] = &[
             (End, "Bottom end (×)"),
         ],
         breaks: &[5],
-        note: "10-hole chromatic sopilka. × = close the bottom end.",
-        trans: &[],
+        note: "10-hole chromatic sopilka. × = close the bottom end. Written in C; pick your sopilka's size and key — the fingerings are the same across the family.",
+        trans: SOPILKAS,
         fings: &[
             f(60, "C CCCC C CCCC O"),
             f(61, "C CCCC C CCCO O"),
@@ -815,8 +819,8 @@ pub const CHARTS: &[Chart] = &[
             (End, "Bottom end (×)"),
         ],
         breaks: &[5],
-        note: "10-hole chromatic sopilka in C. Written an octave below where it sounds. The low and middle octaves share fingerings (overblow); this chart never closes the bottom end — the Kyiv chart (Sopilka (prima)) does for some top notes.",
-        trans: &[],
+        note: "10-hole chromatic sopilka, written in C (the prima sounds an octave higher). The same fingerings work on every size and key — pick yours. The low and middle octaves share fingerings (overblow); this chart never closes the bottom end — the Kyiv chart (Sopilka (prima)) does for some top notes.",
+        trans: SOPILKAS,
         fings: &[
             f(60, "C CCCC C CCCC O"),
             f(61, "C CCCC C CCCO O"),
