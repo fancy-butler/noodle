@@ -132,6 +132,10 @@ pub struct Settings {
     /// chord pads: shown, on, where they come from (0 = a key, 1 = a genre's progression), the
     /// key and major/minor, the genre and progression, the zone's octave (C2 = 36 …)
     pub show_pads: bool,
+    /// Learn › Harmonica: the tuning, the harp's key, tab instead of note names
+    pub harp_tuning: usize,
+    pub harp_key: u8,
+    pub harp_tab: bool,
     /// the groove's MIDI export: how many bars
     pub export_bars: u8,
     /// eight scene slots: snapshots of the groove
@@ -161,6 +165,9 @@ pub struct Settings {
     pub stylo_oct: u8,
     #[serde(default)]
     pub stylo_vib: bool,
+    /// the pen goes through the arpeggiator / chord modes (off: plain notes, like the real thing)
+    #[serde(default)]
+    pub stylo_arp: bool,
     /// play with game controllers
     pub gamepad_on: bool,
     pub tape_on: bool,
@@ -443,6 +450,9 @@ impl Default for Settings {
             groove_trk: false,
             show_bass: true,
             show_pads: true,
+            harp_tuning: 0,
+            harp_key: 0,
+            harp_tab: false,
             export_bars: 4,
             scenes: vec![None; 8],
             pads_on: false,
@@ -467,6 +477,7 @@ impl Default for Settings {
             pump: 0.0,
             stylo_oct: 1,
             stylo_vib: false,
+            stylo_arp: false,
             gamepad_on: true,
             tape_on: false,
             tape_drums: true,

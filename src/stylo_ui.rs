@@ -62,6 +62,9 @@ impl App {
                         self.set_preset(false, to);
                     }
                 }
+                if ui.checkbox(&mut self.s.stylo_arp, "Through the arp").on_hover_text("Off (like a real stylophone): the pen plays plain notes even with the arpeggiator or chords on. On: the pen goes through them like a key.").changed() {
+                    self.stylo_off();
+                }
                 ui.separator();
                 // what the pads play, and the way back to your sound
                 if self.stylo_on() {
@@ -91,7 +94,17 @@ impl App {
 
     fn stylo_off(&mut self) {
         if let Some(n) = self.stylo.note.take() {
-            self.send_note(n, false);
+            self.stylo_note(n, false);
+        }
+    }
+
+    /// A pen note: straight to the sound (a stylophone doesn't arpeggiate or chord), unless
+    /// "Through the arp" is on, when it goes the way a key does.
+    fn stylo_note(&self, n: u8, on: bool) {
+        if self.s.stylo_arp {
+            self.send_note(n, on);
+        } else {
+            let _ = self.tx.send(Cmd::RawNote { key: n, vel: if on { 100 } else { 0 } });
         }
     }
 
@@ -146,9 +159,9 @@ impl App {
                         let to = self.stylo_voice();
                         self.set_preset(false, to);
                     }
-                    self.send_note(n, true);
+                    self.stylo_note(n, true);
                     if let Some(o) = self.stylo.note {
-                        self.send_note(o, false);
+                        self.stylo_note(o, false);
                     }
                     self.stylo.note = Some(n);
                 }

@@ -78,6 +78,7 @@ impl App {
                 (2, "🖐 Fingering charts", "Every note of 15 instruments' charts: pipes, whistle, flute, reeds, brass, ocarina"),
                 (4, "♯ Scales", "Every scale on a staff, up and down, with its notes and degrees — hear it or drill it"),
                 (7, "🎯 Tuner", "A tuner on your mic: chromatic to a tenth of a cent, string instruments in standard and alternate tunings, and an intonation check for a whole instrument"),
+                (8, "🎵 Harmonica", "Diatonic and chromatic harmonicas from Brendan Power's tuning charts — Richter, Paddy Richter, PowerBender, PowerDraw and more — in any key: blow, draw and bends, lit as you play"),
                 (6, "🎸 Strings", "Guitar, bass, ukuleles, mandolin, violin family, banjo: where every note is on the neck, lit as you play, and chord shapes"),
                 (5, "♫ Chords", "Chord progressions by style — city pop, blues, jazz, bossa, Balkan… — in any key: hear them, see them, drill them"),
                 (3, "∿ Synth basics", "How a synth makes its sound: oscillators, filter, envelopes, LFO, glide, supersaw, a dance beat — each with a demonstration"),
@@ -114,6 +115,10 @@ impl App {
             7 => {
                 let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
                 egui::ScrollArea::vertical().id_salt("tuner_page").auto_shrink([false, false]).show(&mut c, |ui| self.tuner_page(ui));
+            }
+            8 => {
+                let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+                egui::ScrollArea::vertical().id_salt("harp_page").auto_shrink([false, false]).show(&mut c, |ui| self.harp_page(ui));
             }
             6 => {
                 let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));

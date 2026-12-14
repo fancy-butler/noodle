@@ -52,6 +52,8 @@ mod groove_ui;
 mod bass_ui;
 #[path = "pads_ui.rs"]
 mod pads_ui;
+#[path = "harp_ui.rs"]
+mod harp_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -2170,6 +2172,12 @@ impl eframe::App for App {
                 }
                 if let Some(k) = std::env::var("NOODLE_HOLD").ok().and_then(|v| v.parse::<usize>().ok()) {
                     self.held[0][k.min(127)] = 100;
+                }
+                if let Ok(v) = std::env::var("NOODLE_HARP") {
+                    let n: Vec<usize> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+                    self.s.harp_tuning = n.first().copied().unwrap_or(0);
+                    self.s.harp_key = n.get(1).copied().unwrap_or(0) as u8;
+                    self.s.harp_tab = n.get(2) == Some(&1);
                 }
                 if std::env::var("NOODLE_DIAL").is_ok() {
                     self.s.tuner_dial = true;
