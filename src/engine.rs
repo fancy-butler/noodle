@@ -499,6 +499,8 @@ pub enum Cmd {
     /// or None to stop and hand it back (UiEvt::Bounce)
     Bounce(Option<Vec<i16>>),
     SongPlay(bool),
+    /// a note heard through the mic (the song's pitch): counts for "Wait for me" without sounding
+    Heard(u8),
     SongSeek(f64),
     Acc(AccMsg),
     /// a recorded drone set (None = put it away)
@@ -3014,6 +3016,15 @@ impl Engine {
                     self.song_playing = false;
                     self.song_seek(0.0);
                     self.p.song_pos.set(0.0);
+                }
+                Cmd::Heard(key) => {
+                    let k = (key as i32 - self.p.transpose.load(Relaxed)).clamp(0, 127) as usize;
+                    if self.waiting && self.wait_keys[k] {
+                        self.wait_keys[k] = false;
+                        if !self.wait_keys.iter().any(|x| *x) {
+                            self.waiting = false;
+                        }
+                    }
                 }
                 Cmd::SongPlay(on) => {
                     if on {

@@ -30,6 +30,8 @@ pub struct TuneInfo {
     pub key_label: String,
     /// chord symbols and when they start (seconds)
     pub chords: Vec<(f64, String)>,
+    /// the chords were worked out from the melody (the tune had none written)
+    pub chords_guessed: bool,
 }
 
 /// Split an ABC file into tunes (each starts at an `X:` line). A file with no
@@ -446,15 +448,99 @@ pub struct Opts {
     pub backing: bool,
     /// backing instrument (General MIDI program)
     pub backing_prog: i32,
+    /// a tune with no chords written: work them out from the melody (Jam)
+    pub guess: bool,
 }
 
 impl Default for Opts {
     fn default() -> Self {
-        Opts { feel: true, backing: true, backing_prog: 25 }
+        Opts { feel: true, backing: true, backing_prog: 25, guess: false }
     }
 }
 
 /// Root pitch class and the chord's notes (semitones above the root), plus an optional bass note.
+/// Chords for a melody that has none written: for each stretch of `seg` seconds (from
+/// `start`), the triad of the tune's mode whose notes the melody spends the most time on —
+/// the first note of the stretch counting extra — leaning towards the chords trad backing
+/// uses most (the home chord, IV, V, the flat VII, the relative major/minor), staying put when
+/// it's a close call, and coming home at the end.
+pub fn guess_chords(notes: &[SongNote], tonic: u8, steps: &[u8], start: f64, seg: f64, end: f64) -> Vec<(f64, String)> {
+    const NAMES: [&str; 12] = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+    if steps.len() != 7 || seg <= 0.0 {
+        return vec![];
+    }
+    // the mode's triads, skipping diminished ones: (root pc, minor?, prior)
+    let mut cands: Vec<(u8, bool, f64)> = Vec::new();
+    for d in 0..7 {
+        let r = steps[d];
+        let third = (steps[(d + 2) % 7] + 12 - r) % 12;
+        let fifth = (steps[(d + 4) % 7] + 12 - r) % 12;
+        if fifth != 7 {
+            continue;
+        }
+        let prior = match (d, r) {
+            (0, _) => 0.6,
+            (3, _) | (4, _) => 0.3,
+            (6, 10) => 0.3,
+            (2, 3) | (5, 9) => 0.18,
+            (5, _) => 0.12,
+            _ => 0.04,
+        };
+        cands.push(((tonic + r) % 12, third == 3, prior));
+    }
+    let melody: Vec<&SongNote> = notes.iter().filter(|n| n.ch == 0).collect();
+    let mut out: Vec<(f64, String)> = Vec::new();
+    let mut prev: Option<usize> = None;
+    // a pickup before the first full bar takes the home chord
+    let mut s0 = if start > 0.05 { 0.0 } else { start };
+    let mut first = true;
+    while s0 < end - 0.05 {
+        let s1 = if first && start > 0.05 { start } else { s0 + seg };
+        first = false;
+        let last = s1 >= end - 0.05;
+        let mut best = (f64::MIN, 0usize);
+        for (ci, &(root, minor, prior)) in cands.iter().enumerate() {
+            let tones = [root, (root + if minor { 3 } else { 4 }) % 12, (root + 7) % 12];
+            let mut score = 0.0;
+            let mut total = 0.0;
+            for n in &melody {
+                let a = n.start.max(s0);
+                let b = n.end.min(s1);
+                if b <= a {
+                    continue;
+                }
+                let w = (b - a) * if (n.start - s0).abs() < 0.02 { 1.6 } else { 1.0 };
+                total += w;
+                if tones.contains(&(n.key % 12)) {
+                    score += w;
+                    if n.key % 12 == root {
+                        score += w * 0.15;
+                    }
+                } else {
+                    score -= w * 0.35;
+                }
+            }
+            let mut s = if total > 0.0 { score / total } else { 0.0 } + prior * 0.5;
+            if prev == Some(ci) {
+                s += 0.08;
+            }
+            if last && root == tonic % 12 {
+                s += 0.5;
+            }
+            if s > best.0 {
+                best = (s, ci);
+            }
+        }
+        if prev != Some(best.1) {
+            let (root, minor, _) = cands[best.1];
+            out.push((s0, format!("{}{}", NAMES[root as usize], if minor { "m" } else { "" })));
+            prev = Some(best.1);
+        }
+        s0 = s1;
+    }
+    out
+}
+
 pub fn parse_chord(s: &str) -> Option<(u8, Vec<u8>, Option<u8>)> {
     let s = s.trim();
     let mut ch = s.chars().peekable();
@@ -971,6 +1057,18 @@ pub fn to_song_opts(text: &str, bank: i32, program: i32, opts: Opts) -> Result<(
     for n in notes.iter_mut() {
         n.end = n.end.max(n.start + 0.03);
     }
+    // no chord symbols (most session tunes): work them out from the melody, a bar or half a
+    // bar at a time, so there's something to back you with
+    let mut guessed = false;
+    if opts.backing && opts.guess && chords.is_empty() && !notes.is_empty() {
+        let steps = crate::theory::SCALES[crate::theory::scale_index(info.scale)].steps;
+        let pickup = pos_in_bar.first().copied().unwrap_or(0.0);
+        let first_bar_t = if pickup > 0.0 { (bar_len - pickup) * sec_per_whole } else { 0.0 };
+        let split = (num == 4 && den == 4) || (num == 12 && den == 8);
+        let seg = bar_len * sec_per_whole / if split { 2.0 } else { 1.0 };
+        chords = guess_chords(&notes, info.tonic, steps, first_bar_t, seg, t);
+        guessed = !chords.is_empty();
+    }
     // backing from the chord symbols: bass on the strong beats, chords on the others
     let mut backing: Vec<SongNote> = Vec::new();
     if opts.backing && !chords.is_empty() {
@@ -1052,8 +1150,38 @@ pub fn to_song_opts(text: &str, bank: i32, program: i32, opts: Opts) -> Result<(
         npc[1] = n_back;
     }
     info.chords = chords;
+    info.chords_guessed = guessed;
     let song = Song { name: format!("{} ({})", info.title, info.key_label), notes, evs, dur, channels: if has_backing { 0b11 } else { 1 }, programs, notes_per_ch: npc, own_sound: false, qpm: qpm as f32, bars, compound: meter_compound(&info.meter), rhythm: info.rhythm.to_lowercase() };
     Ok((song, info))
+}
+
+#[cfg(test)]
+mod jam_tests {
+    use super::*;
+
+    /// A plain D major tune with no chords gets sensible ones: D first and last, mostly the
+    /// home chord, IV and V.
+    #[test]
+    fn chords_are_guessed_for_a_bare_tune() {
+        let abc = "X:1\nT:Test reel\nR:reel\nM:4/4\nL:1/8\nK:D\n|:DFAF dFAF|GBdB GBdB|AcecA2ce|d2fd A2FA:|\n";
+        let opts = Opts { feel: false, backing: true, backing_prog: 25, guess: true };
+        let (song, info) = to_song_opts(abc, 0, 0, opts).unwrap();
+        assert!(info.chords_guessed);
+        let names: Vec<&str> = info.chords.iter().map(|c| c.1.as_str()).collect();
+        assert_eq!(names.first(), Some(&"D"), "{names:?}");
+        assert_eq!(names.last(), Some(&"D"), "{names:?}");
+        assert!(names.contains(&"G") && names.contains(&"A"), "{names:?}");
+        assert!(song.notes.iter().any(|n| n.ch == 1), "a backing part");
+    }
+
+    /// Written chords are left alone.
+    #[test]
+    fn written_chords_win() {
+        let abc = "X:1\nT:T\nM:4/4\nL:1/8\nK:G\n\"Em\"GABc dedB|\"D\"A4 A4|\n";
+        let (_, info) = to_song_opts(abc, 0, 0, Opts { feel: false, backing: true, backing_prog: 25, guess: true }).unwrap();
+        assert!(!info.chords_guessed);
+        assert_eq!(info.chords[0].1, "Em");
+    }
 }
 
 #[cfg(test)]
@@ -1187,5 +1315,22 @@ mod tests {
         assert_eq!(i.key_label, "G major");
         assert_eq!(s.notes.len(), 16);
         assert_eq!(split_tunes("X:1\nT:a\nK:C\nC\n\nX:2\nT:b\nK:D\nD\n").len(), 2);
+    }
+}
+
+#[cfg(test)]
+mod jam_probe {
+    #[test]
+    #[ignore]
+    fn print_guesses() {
+        for abc in [
+            "X:1\nT:The Kesh\nR:jig\nM:6/8\nL:1/8\nK:G\n|:G3 GAB|A3 ABd|edd gdd|edB dBA|GAG GAB|A3 ABd|edd gdB|AGF G3:|\n",
+            "X:2\nT:Drowsy Maggie\nR:reel\nM:4/4\nL:1/8\nK:Edor\n|:E2BE dEBE|E2BE AFDF|E2BE dEBE|1 BABc dAFD:|2 BABc dAFA||\n",
+            "X:3\nT:Freylekhs\nM:2/4\nL:1/8\nK:Dphr ^F\n|:DE ^FG|A2 A2|GF ED|E2 D2:|\n",
+        ] {
+            let (_, info) = super::to_song_opts(abc, 0, 0, super::Opts { feel: false, backing: true, backing_prog: 25, guess: true }).unwrap();
+            let names: Vec<String> = info.chords.iter().map(|c| format!("{:.2}:{}", c.0, c.1)).collect();
+            eprintln!("{} [{}] {}", info.title, info.key_label, names.join(" "));
+        }
     }
 }

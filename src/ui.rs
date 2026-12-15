@@ -56,6 +56,8 @@ mod pads_ui;
 mod harp_ui;
 #[path = "welcome_ui.rs"]
 mod welcome_ui;
+#[path = "jam_ui.rs"]
+mod jam_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -354,6 +356,7 @@ pub struct App {
     stylo: stylo_ui::StyloState,
     cpads: pads_ui::PadState,
     scenes: scenes_ui::SceneState,
+    jam: jam_ui::JamState,
     /// the bounce being recorded, its save running, and the last export's message
     grec: Option<groove_ui::GrooveRec>,
     grec_done: Option<std::sync::Arc<std::sync::Mutex<Option<String>>>>,
@@ -1051,6 +1054,7 @@ impl App {
             stylo: Default::default(),
             cpads: Default::default(),
             scenes: Default::default(),
+            jam: Default::default(),
             grec: None,
             grec_done: None,
             groove_msg: None,
@@ -1671,7 +1675,7 @@ impl App {
     /// Load one ABC tune: play it as a song and set the Scale (and so the drones) to its key.
     fn load_abc(&mut self, text: &str) {
         self.last_abc = Some(text.to_string());
-        let opts = crate::abc::Opts { feel: self.s.abc_feel, backing: self.s.abc_backing, backing_prog: self.s.abc_backing_prog };
+        let opts = crate::abc::Opts { feel: self.s.abc_feel, backing: self.s.abc_backing || self.jam.on, backing_prog: self.s.abc_backing_prog, guess: self.jam.on };
         let (b, pg) = if self.s.main.0 >= sounds::SAMPLE_BANK { (0, 0) } else { self.s.main };
         match crate::abc::to_song_opts(text, b, pg, opts) {
             Ok((song, info)) => {
@@ -2121,6 +2125,9 @@ impl eframe::App for App {
                         if let Some(k) = std::env::var("NOODLE_SONG_KEY").ok().and_then(|v| v.parse().ok()) {
                             self.set_song_key(k);
                         }
+                        if std::env::var_os("NOODLE_JAM").is_some() {
+                            self.jam_toggle();
+                        }
                         if let Some(i) = std::env::var("NOODLE_ARRANGE").ok().and_then(|v| v.parse::<usize>().ok()) {
                             self.arr_start(crate::arrange::STYLES[i.min(3)].0, 5, ctx.clone());
                         }
@@ -2286,6 +2293,7 @@ impl eframe::App for App {
         self.pump();
         self.keyboard_input(ctx);
         self.scenes_tick();
+        self.jam_tick();
         self.groove_push();
         // drag & drop
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());

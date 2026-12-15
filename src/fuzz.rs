@@ -587,3 +587,86 @@ mod bounce_probe {
         assert_eq!(len, 48000 * 2, "one second, full");
     }
 }
+
+#[cfg(test)]
+mod jam_probe {
+    use crate::engine::{Cmd, Engine, Params, UiEvt};
+    use std::sync::atomic::Ordering::Relaxed;
+    use std::sync::Arc;
+
+    /// "Wait for me" waits at your first note, and a note heard through the mic lets it go on.
+    #[test]
+    fn a_heard_note_releases_the_wait() {
+        let sf = std::path::Path::new("/usr/share/sounds/sf2/FluidR3_GM.sf2");
+        if !sf.exists() {
+            return;
+        }
+        let p = Arc::new(Params::new());
+        let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
+        let (utx, _urx) = crossbeam_channel::bounded::<UiEvt>(1 << 14);
+        let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
+        let l = crate::sounds::load_soundfont(sf, 48000).unwrap();
+        tx.send(Cmd::Synths(l.synths)).unwrap();
+        let abc = "X:1\nT:t\nM:4/4\nL:1/4\nK:D\nD E F G|A4|\n";
+        let (song, _) = crate::abc::to_song_opts(abc, 0, 0, crate::abc::Opts { feel: false, backing: true, backing_prog: 25, guess: true }).unwrap();
+        tx.send(Cmd::LoadSong(Some(Arc::new(song)))).unwrap();
+        p.song_user.store(1, Relaxed);
+        p.song_wait.store(true, Relaxed);
+        tx.send(Cmd::SongPlay(true)).unwrap();
+        let (mut a, mut b) = (vec![0.0f32; 480], vec![0.0f32; 480]);
+        for _ in 0..20 {
+            eng.process(&mut a, &mut b);
+        }
+        assert!(p.song_waiting.load(Relaxed), "waiting at the first note");
+        let stuck = p.song_pos.get();
+        for _ in 0..20 {
+            eng.process(&mut a, &mut b);
+        }
+        assert!((p.song_pos.get() - stuck).abs() < 1e-9, "still waiting without the note");
+        tx.send(Cmd::Heard(62)).unwrap(); // the D
+        for _ in 0..20 {
+            eng.process(&mut a, &mut b);
+        }
+        assert!(p.song_pos.get() > stuck + 0.05, "the heard D let it go on");
+        tx.send(Cmd::Heard(70)).unwrap(); // a wrong note does nothing
+    }
+}
+
+#[cfg(test)]
+mod jam_render {
+    use crate::engine::{Cmd, Engine, Params, UiEvt};
+    use std::sync::atomic::Ordering::Relaxed;
+    use std::sync::Arc;
+
+    /// The Kesh with its worked-out backing, melody on a whistle, to /tmp/jam.wav.
+    #[test]
+    #[ignore]
+    fn render_a_jam() {
+        let p = Arc::new(Params::new());
+        let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
+        let (utx, _urx) = crossbeam_channel::bounded::<UiEvt>(1 << 14);
+        let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
+        let l = crate::sounds::load_soundfont(std::path::Path::new("/usr/share/sounds/sf2/FluidR3_GM.sf2"), 48000).unwrap();
+        tx.send(Cmd::Synths(l.synths)).unwrap();
+        let abc = "X:1\nT:The Kesh\nR:jig\nM:6/8\nL:1/8\nQ:3/8=110\nK:G\n|:G3 GAB|A3 ABd|edd gdd|edB dBA|GAG GAB|A3 ABd|edd gdB|AGF G3:|\n";
+        let (song, info) = crate::abc::to_song_opts(abc, 0, 78, crate::abc::Opts { feel: true, backing: true, backing_prog: 25, guess: true }).unwrap();
+        eprintln!("{:?}", info.chords);
+        let dur = song.dur;
+        tx.send(Cmd::LoadSong(Some(Arc::new(song)))).unwrap();
+        p.song_user.store(0, Relaxed);
+        tx.send(Cmd::SongPlay(true)).unwrap();
+        let (mut a, mut b) = (vec![0.0f32; 480], vec![0.0f32; 480]);
+        let spec = hound::WavSpec { channels: 2, sample_rate: 48000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut w = hound::WavWriter::create("/tmp/jam.wav", spec).unwrap();
+        for _ in 0..((dur + 1.0) * 100.0) as usize {
+            a.fill(0.0);
+            b.fill(0.0);
+            eng.process(&mut a, &mut b);
+            for i in 0..480 {
+                w.write_sample((a[i] * 32767.0) as i16).unwrap();
+                w.write_sample((b[i] * 32767.0) as i16).unwrap();
+            }
+        }
+        w.finalize().unwrap();
+    }
+}

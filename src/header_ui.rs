@@ -761,6 +761,7 @@ impl App {
             if ui.add(egui::Slider::new(&mut spd, 25.0..=150.0).suffix("%").integer().text("speed")).changed() {
                 self.p.song_speed.set(spd / 100.0);
             }
+            self.jam_controls(ui);
             let waiting = self.p.song_waiting.load(Relaxed);
             let wlabel = if waiting { "⏳ Waiting for you" } else { "Wait for me" };
             if ui
