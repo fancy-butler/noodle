@@ -574,6 +574,15 @@ impl App {
                                     go_files = true;
                                 }
                             });
+                            let mut go_rec = false;
+                            card(ui, "🎧 A recording or YouTube link", "Learn it by ear: slow it down, loop the hard bit, and have Noodle write the melody down with chords.", &mut |ui| {
+                                if ui.button("Open a recording").clicked() {
+                                    go_rec = true;
+                                }
+                            });
+                            if go_rec {
+                                self.tunes_prac = true;
+                            }
                             if go_session {
                                 self.tunes.start(true, ctx.clone());
                             }

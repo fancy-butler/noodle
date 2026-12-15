@@ -26,10 +26,78 @@ pub(super) struct PracUi {
     pub link: String,
     pub drag_from: Option<f64>,
     pub ytdlp: Option<bool>,
+    /// fetching yt-dlp: (bytes so far, total) while it runs, Err(why) if it failed
+    pub ytdlp_get: Option<Arc<std::sync::Mutex<Result<(u64, u64), String>>>>,
 }
 
-fn has_ytdlp() -> bool {
-    std::process::Command::new("yt-dlp").arg("--version").output().map(|o| o.status.success()).unwrap_or(false)
+/// Noodle's own copy of yt-dlp (in the Noodle folder, tools/).
+fn own_ytdlp() -> std::path::PathBuf {
+    crate::sounds::user_dir().join("tools").join(if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" })
+}
+
+/// The yt-dlp to run: Noodle's own copy if it fetched one, else one installed on the system.
+fn ytdlp_cmd() -> Option<std::path::PathBuf> {
+    let runs = |p: &std::path::Path| std::process::Command::new(p).arg("--version").output().map(|o| o.status.success()).unwrap_or(false);
+    let own = own_ytdlp();
+    if own.exists() && runs(&own) {
+        return Some(own);
+    }
+    let sys = std::path::PathBuf::from("yt-dlp");
+    runs(&sys).then_some(sys)
+}
+
+/// The single-file yt-dlp build for this computer (no Python needed), from yt-dlp's releases.
+fn ytdlp_url() -> &'static str {
+    if cfg!(windows) {
+        "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
+    } else if cfg!(target_os = "macos") {
+        "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos"
+    } else if cfg!(target_arch = "aarch64") {
+        "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux_aarch64"
+    } else {
+        "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"
+    }
+}
+
+/// Download yt-dlp into the Noodle folder. Blocking; reports progress into `st`.
+fn fetch_ytdlp(st: &std::sync::Mutex<Result<(u64, u64), String>>, ctx: &egui::Context) -> Result<(), String> {
+    use std::io::Read;
+    let dest = own_ytdlp();
+    std::fs::create_dir_all(dest.parent().unwrap()).map_err(|e| e.to_string())?;
+    let mut resp = ureq::get(ytdlp_url()).call().map_err(|e| format!("Couldn't download yt-dlp: {e}"))?;
+    let total: u64 = resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()).unwrap_or(0);
+    let part = dest.with_extension("part");
+    {
+        let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
+        let mut rd = resp.body_mut().with_config().limit(200 << 20).reader();
+        let mut buf = vec![0u8; 1 << 16];
+        let mut got = 0u64;
+        loop {
+            let n = rd.read(&mut buf).map_err(|e| format!("Download cut off: {e}"))?;
+            if n == 0 {
+                break;
+            }
+            std::io::Write::write_all(&mut out, &buf[..n]).map_err(|e| e.to_string())?;
+            got += n as u64;
+            *st.lock().unwrap() = Ok((got, total));
+            ctx.request_repaint();
+        }
+        if total > 0 && got != total {
+            return Err(format!("Download cut off ({got} of {total} bytes). Try again."));
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&part, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+    }
+    std::fs::rename(&part, &dest).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    {
+        // downloaded files are quarantined; this one was fetched on purpose
+        let _ = std::process::Command::new("xattr").args(["-d", "com.apple.quarantine"]).arg(&dest).output();
+    }
+    Ok(())
 }
 
 fn fmt_t(s: f64) -> String {
@@ -53,7 +121,8 @@ impl App {
                         let dir = crate::sounds::user_dir().join("practice");
                         let _ = std::fs::create_dir_all(&dir);
                         // m4a needs no converting (and Noodle reads it)
-                        let out = std::process::Command::new("yt-dlp")
+                        let exe = ytdlp_cmd().ok_or("yt-dlp isn't there any more — get it again in Tunes › From a recording.")?;
+                        let out = std::process::Command::new(exe)
                             .args(["-f", "bestaudio[ext=m4a]/bestaudio", "--no-playlist", "--print", "after_move:filepath", "-o"])
                             .arg(dir.join("%(title)s.%(ext)s"))
                             .arg(&url)
@@ -119,7 +188,21 @@ impl App {
             }
         }
         if self.prac.ytdlp.is_none() {
-            self.prac.ytdlp = Some(has_ytdlp());
+            self.prac.ytdlp = Some(ytdlp_cmd().is_some());
+        }
+        // a yt-dlp download finishing
+        if let Some(g) = self.prac.ytdlp_get.clone() {
+            let st = g.lock().unwrap().clone();
+            if st == Ok((u64::MAX, u64::MAX)) {
+                self.prac.ytdlp_get = None;
+                self.prac.ytdlp = Some(ytdlp_cmd().is_some());
+                if self.prac.ytdlp != Some(true) {
+                    self.prac.err = Some("yt-dlp downloaded but won't run on this computer. Install it yourself from github.com/yt-dlp/yt-dlp.".into());
+                }
+            } else if let Err(e) = st {
+                self.prac.ytdlp_get = None;
+                self.prac.err = Some(e);
+            }
         }
         ui.horizontal_wrapped(|ui| {
             if ui.button(RichText::new("📂 Open a recording…").size(15.0)).clicked() {
@@ -130,13 +213,39 @@ impl App {
             ui.separator();
             if self.prac.ytdlp == Some(true) {
                 ui.label(RichText::new("or a link").color(text_dim()));
-                ui.add(egui::TextEdit::singleline(&mut self.prac.link).hint_text("https://…").desired_width(360.0));
+                let te = ui.add(egui::TextEdit::singleline(&mut self.prac.link).hint_text("paste a YouTube, Bandcamp, SoundCloud… link").desired_width(360.0));
+                let enter = te.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if enter && !self.prac.link.trim().is_empty() {
+                    let l = self.prac.link.trim().to_string();
+                    self.prac_load(None, Some(l));
+                }
                 if ui.button("⬇ Fetch").on_hover_text("Fetches the audio with yt-dlp into your Noodle folder (practice/). Whether that's allowed depends on the site's terms — your call.").clicked() && !self.prac.link.trim().is_empty() {
                     let l = self.prac.link.trim().to_string();
                     self.prac_load(None, Some(l));
                 }
+            } else if let Some(g) = &self.prac.ytdlp_get {
+                ui.spinner();
+                let (got, total) = g.lock().unwrap().clone().unwrap_or((0, 0));
+                if total > 0 && total != u64::MAX {
+                    ui.add(egui::ProgressBar::new(got as f32 / total as f32).desired_width(200.0).text(format!("Getting yt-dlp… {} of {} MB", got >> 20, total >> 20)));
+                } else {
+                    ui.label(format!("Getting yt-dlp… {} MB", got >> 20));
+                }
             } else {
-                ui.label(RichText::new("To fetch from a link, install yt-dlp (it's free) and restart Noodle.").size(12.0).color(text_dim()));
+                let b = ui
+                    .add(egui::Button::new(RichText::new("⬇ Get yt-dlp — play from YouTube links").size(14.0).strong().color(egui::Color32::BLACK)).fill(YOURS))
+                    .on_hover_text("yt-dlp is the free tool that fetches the audio from a YouTube (or Bandcamp, SoundCloud…) link. Noodle downloads its single-file version (about 40 MB, from github.com/yt-dlp/yt-dlp) into your Noodle folder — nothing else on your computer changes.");
+                if b.clicked() {
+                    let g = Arc::new(std::sync::Mutex::new(Ok((0, 0))));
+                    self.prac.ytdlp_get = Some(g.clone());
+                    self.prac.err = None;
+                    let ctx = ui.ctx().clone();
+                    std::thread::spawn(move || {
+                        let r = fetch_ytdlp(&g, &ctx);
+                        *g.lock().unwrap() = r.map(|_| (u64::MAX, u64::MAX));
+                        ctx.request_repaint();
+                    });
+                }
             }
             if let Some(l) = &self.prac.loading {
                 ui.spinner();
@@ -147,8 +256,27 @@ impl App {
             ui.label(RichText::new(e).color(BAD));
         }
         let Some(t) = self.prac.track.clone() else {
-            ui.add_space(30.0);
-            ui.label(RichText::new("Open an MP3, WAV, FLAC, OGG or M4A. Slow it down (the pitch stays put), drag across the waveform to loop the bit you're learning, and play along on top.").size(15.0).color(text_dim()));
+            // nothing open yet: say what this page is for
+            ui.add_space(24.0);
+            ui.label(RichText::new("Learn a tune from a recording").size(22.0).strong());
+            ui.label(RichText::new("Any MP3, WAV, FLAC, OGG or M4A — or a YouTube link once yt-dlp is in.").size(14.0).color(text_dim()));
+            ui.add_space(10.0);
+            ui.horizontal_wrapped(|ui| {
+                for (title, body) in [
+                    ("🐢 Slow it down", "Down to half speed and the pitch stays where it is, so you can still play along in tune."),
+                    ("🔁 Loop the hard bit", "Drag across the waveform to loop just the bar you're learning, over and over."),
+                    ("🎼 Write it down", "Noodle listens and writes the melody out as notation, finds chords that fit, and says which tune it sounds like."),
+                    ("🎻 Jam with it", "Turn what it wrote into a tune with a backing band and drums, and play along with the mic listening."),
+                ] {
+                    egui::Frame::new().fill(card_bg()).corner_radius(10.0).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+                        ui.vertical(|ui| {
+                            ui.set_width(230.0);
+                            ui.label(RichText::new(title).size(16.0).strong());
+                            ui.add(egui::Label::new(RichText::new(body).size(12.5).color(text_dim())).wrap());
+                        });
+                    });
+                }
+            });
             return;
         };
         ui.add_space(6.0);

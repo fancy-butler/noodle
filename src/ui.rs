@@ -2148,7 +2148,10 @@ impl eframe::App for App {
                     let n: Vec<u8> = v.split(',').filter_map(|x| x.parse().ok()).collect();
                     if let Some(&pg) = n.first() {
                         match (pg, n.get(1)) {
-                            (1, Some(&t)) => self.s.tunes_lib = t == 0,
+                            (1, Some(&t)) => {
+                                self.s.tunes_lib = t == 0;
+                                self.tunes_prac = t == 2;
+                            }
                             (2, Some(&t)) => self.s.learn_tab = t,
                             (3, Some(&t)) => self.s.setup_tab = t,
                             (0, Some(&t)) => {

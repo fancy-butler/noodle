@@ -36,7 +36,7 @@ impl App {
             &[
                 (0, "📚 Library", "Your files, The Session, the klezmer collection, sets, or paste ABC"),
                 (1, "🎼 Tune", "The loaded tune: score, transport, Feel, ornaments, Arrange, mix"),
-                (2, "🎧 Practice", "Learn from a recording: slow it down without changing the pitch, loop a passage, play along"),
+                (2, "🎧 From a recording", "Learn a tune from a recording or YouTube link: slow it down without changing the pitch, loop a passage, write it down as notation, play along"),
             ],
         );
         if pick != cur {
