@@ -132,6 +132,8 @@ pub struct Settings {
     /// chord pads: shown, on, where they come from (0 = a key, 1 = a genre's progression), the
     /// key and major/minor, the genre and progression, the zone's octave (C2 = 36 …)
     pub show_pads: bool,
+    /// Jam: a hand-drum part under the tune
+    pub jam_drums: bool,
     /// the welcome has been seen (or dismissed)
     pub welcomed: bool,
     /// Learn › Harmonica: the tuning, the harp's key, tab instead of note names
@@ -452,6 +454,7 @@ impl Default for Settings {
             groove_trk: false,
             show_bass: true,
             show_pads: true,
+            jam_drums: true,
             welcomed: false,
             harp_tuning: 0,
             harp_key: 0,

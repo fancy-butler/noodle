@@ -1675,7 +1675,7 @@ impl App {
     /// Load one ABC tune: play it as a song and set the Scale (and so the drones) to its key.
     fn load_abc(&mut self, text: &str) {
         self.last_abc = Some(text.to_string());
-        let opts = crate::abc::Opts { feel: self.s.abc_feel, backing: self.s.abc_backing || self.jam.on, backing_prog: self.s.abc_backing_prog, guess: self.jam.on };
+        let opts = crate::abc::Opts { feel: self.s.abc_feel, backing: self.s.abc_backing || self.jam.on, backing_prog: self.s.abc_backing_prog, guess: self.jam.on, drums: self.jam.on && self.s.jam_drums };
         let (b, pg) = if self.s.main.0 >= sounds::SAMPLE_BANK { (0, 0) } else { self.s.main };
         match crate::abc::to_song_opts(text, b, pg, opts) {
             Ok((song, info)) => {

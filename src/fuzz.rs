@@ -608,7 +608,7 @@ mod jam_probe {
         let l = crate::sounds::load_soundfont(sf, 48000).unwrap();
         tx.send(Cmd::Synths(l.synths)).unwrap();
         let abc = "X:1\nT:t\nM:4/4\nL:1/4\nK:D\nD E F G|A4|\n";
-        let (song, _) = crate::abc::to_song_opts(abc, 0, 0, crate::abc::Opts { feel: false, backing: true, backing_prog: 25, guess: true }).unwrap();
+        let (song, _) = crate::abc::to_song_opts(abc, 0, 0, crate::abc::Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true }).unwrap();
         tx.send(Cmd::LoadSong(Some(Arc::new(song)))).unwrap();
         p.song_user.store(1, Relaxed);
         p.song_wait.store(true, Relaxed);
@@ -648,8 +648,9 @@ mod jam_render {
         let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
         let l = crate::sounds::load_soundfont(std::path::Path::new("/usr/share/sounds/sf2/FluidR3_GM.sf2"), 48000).unwrap();
         tx.send(Cmd::Synths(l.synths)).unwrap();
-        let abc = "X:1\nT:The Kesh\nR:jig\nM:6/8\nL:1/8\nQ:3/8=110\nK:G\n|:G3 GAB|A3 ABd|edd gdd|edB dBA|GAG GAB|A3 ABd|edd gdB|AGF G3:|\n";
-        let (song, info) = crate::abc::to_song_opts(abc, 0, 78, crate::abc::Opts { feel: true, backing: true, backing_prog: 25, guess: true }).unwrap();
+        let abc = std::env::var("JAM_ABC").ok().and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_else(|| "X:1\nT:The Kesh\nR:jig\nM:6/8\nL:1/8\nQ:3/8=110\nK:G\n|:G3 GAB|A3 ABd|edd gdd|edB dBA|GAG GAB|A3 ABd|edd gdB|AGF G3:|\n".to_string());
+        let abc = abc.as_str();
+        let (song, info) = crate::abc::to_song_opts(abc, 0, 78, crate::abc::Opts { feel: true, backing: true, backing_prog: 25, guess: true, drums: true }).unwrap();
         eprintln!("{:?}", info.chords);
         let dur = song.dur;
         tx.send(Cmd::LoadSong(Some(Arc::new(song)))).unwrap();

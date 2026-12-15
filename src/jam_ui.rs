@@ -113,6 +113,17 @@ impl App {
         {
             self.jam_toggle();
         }
+        let mut d = self.s.jam_drums;
+        if ui.toggle_value(&mut d, "🥁").on_hover_text("A hand drum under the jam (bodhrán-style), in the tune's rhythm: jig, reel, polka, waltz, slip jig, bulgar/freylekhs 3+3+2").changed() {
+            self.s.jam_drums = d;
+            if on {
+                if let Some(t) = self.last_abc.clone() {
+                    self.load_abc(&t);
+                    self.song_user = 1;
+                    self.p.song_user.store(1, Relaxed);
+                }
+            }
+        }
         if on {
             let pct = if self.jam.notes > 0 { 100 * self.jam.hits / self.jam.notes } else { 0 };
             let now = match self.reading(0) {

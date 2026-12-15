@@ -450,11 +450,13 @@ pub struct Opts {
     pub backing_prog: i32,
     /// a tune with no chords written: work them out from the melody (Jam)
     pub guess: bool,
+    /// a hand-drum part that fits the tune type (Jam)
+    pub drums: bool,
 }
 
 impl Default for Opts {
     fn default() -> Self {
-        Opts { feel: true, backing: true, backing_prog: 25, guess: false }
+        Opts { feel: true, backing: true, backing_prog: 25, guess: false, drums: false }
     }
 }
 
@@ -668,6 +670,58 @@ pub fn strength(rhythm: &str, num: u32, den: u32, pos: f64) -> f64 {
 }
 
 /// Swing (hornpipes, barndances, schottisches): straight eighths become long-short.
+/// A hand-drum (bodhrán / frame drum, on General MIDI toms and a rim) pattern for a bar of
+/// this tune type: (position in the bar in whole notes, drum, velocity). The low drum is the
+/// "DUM", the rim the light taps between.
+pub fn drum_pattern(rhythm: &str, num: u32, den: u32) -> Vec<(f64, u8, u8)> {
+    const DUM: u8 = 41; // low floor tom
+    const MID: u8 = 45; // low tom
+    const TAP: u8 = 37; // side stick
+    let r = rhythm.to_lowercase();
+    let bar = num as f64 / den.max(1) as f64;
+    let eighths = (bar / 0.125).round() as u32;
+    // klezmer and Balkan 3+3+2 (bulgar, freylekhs, terkish): the accents fall 1, 4, 7 of 8
+    let three_three_two = ["bulgar", "freylekh", "freilach", "freylach", "terkish", "khosidl"].iter().any(|w| r.contains(w)) && (eighths == 8 || eighths == 4);
+    if three_three_two {
+        let unit = bar / 8.0;
+        return (0..8u32).map(|i| match i {
+            0 => (0.0, DUM, 108),
+            3 => (3.0 * unit, MID, 92),
+            6 => (6.0 * unit, DUM, 96),
+            _ => (i as f64 * unit, TAP, 44),
+        }).collect();
+    }
+    let jig_like = den == 8 && num % 3 == 0;
+    if jig_like {
+        // 6/8 jig, 9/8 slip jig, 12/8 slide: DUM on each dotted beat, two taps after
+        return (0..eighths).map(|i| {
+            let x = i as f64 * 0.125;
+            if i % 3 == 0 {
+                (x, if i == 0 { DUM } else { MID }, if i == 0 { 108 } else { 90 })
+            } else {
+                (x, TAP, if i % 3 == 2 { 52 } else { 40 })
+            }
+        }).collect();
+    }
+    if num == 3 && den == 4 {
+        // waltz, mazurka: DUM, tap, tap
+        return vec![(0.0, DUM, 104), (0.25, TAP, 50), (0.5, TAP, 46)];
+    }
+    if bar <= 0.5 + 1e-9 {
+        // polka, 2/4 marches: DUM, tap, mid, tap
+        return vec![(0.0, DUM, 108), (0.125, TAP, 44), (0.25, MID, 88), (0.375, TAP, 48)];
+    }
+    // reels, hornpipes, 4/4: DUM on 1 and 3, the mid drum on 2 and 4, taps on the eighths
+    (0..eighths).map(|i| {
+        let x = i as f64 * 0.125;
+        match i % 4 {
+            0 => (x, DUM, if i == 0 { 108 } else { 96 }),
+            2 => (x, MID, 84),
+            _ => (x, TAP, 44),
+        }
+    }).collect()
+}
+
 fn swing_ratio(rhythm: &str) -> f64 {
     let r = rhythm.to_lowercase();
     if r.contains("hornpipe") || r.contains("barndance") || r.contains("schottis") || r.contains("scottish") || r.contains("fling") {
@@ -1122,6 +1176,36 @@ pub fn to_song_opts(text: &str, bank: i32, program: i32, opts: Opts) -> Result<(
             bar_i += 1;
         }
     }
+    // a hand-drum part, from the tune type: (where in the bar, which drum, how hard)
+    let mut drums: Vec<SongNote> = Vec::new();
+    if opts.drums && t > 0.0 {
+        let pat = drum_pattern(&info.rhythm, num, den);
+        let pickup = pos_in_bar.first().copied().unwrap_or(0.0);
+        let first_bar_t = if pickup > 0.0 { (bar_len - pickup) * sec_per_whole } else { 0.0 };
+        let total = t;
+        let mut bar_i = 0u32;
+        let mut seed = 0x2545_f491u32;
+        loop {
+            let b0 = first_bar_t + bar_i as f64 * bar_len * sec_per_whole;
+            if b0 >= total - 1e-6 {
+                break;
+            }
+            for &(x, key, vel) in &pat {
+                let at = b0 + swing_pos(x, swing) * sec_per_whole;
+                if at >= total - 1e-6 {
+                    continue;
+                }
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                let v = (vel as i32 + (seed % 9) as i32 - 4).clamp(1, 127) as u8;
+                drums.push(SongNote { start: at, end: at + 0.08, key, vel: v, ch: 9 });
+            }
+            bar_i += 1;
+        }
+    }
+    let n_drums = drums.len() as u32;
+    notes.extend(drums);
     let has_backing = !backing.is_empty();
     let n_back = backing.len() as u32;
     notes.extend(backing);
@@ -1144,14 +1228,15 @@ pub fn to_song_opts(text: &str, bank: i32, program: i32, opts: Opts) -> Result<(
     let mut programs = [-1i16; 16];
     programs[0] = program as i16;
     let mut npc = [0u32; 16];
-    npc[0] = notes.len() as u32 - n_back;
+    npc[0] = notes.len() as u32 - n_back - n_drums;
     if has_backing {
         programs[1] = opts.backing_prog as i16;
         npc[1] = n_back;
     }
+    npc[9] = n_drums;
     info.chords = chords;
     info.chords_guessed = guessed;
-    let song = Song { name: format!("{} ({})", info.title, info.key_label), notes, evs, dur, channels: if has_backing { 0b11 } else { 1 }, programs, notes_per_ch: npc, own_sound: false, qpm: qpm as f32, bars, compound: meter_compound(&info.meter), rhythm: info.rhythm.to_lowercase() };
+    let song = Song { name: format!("{} ({})", info.title, info.key_label), notes, evs, dur, channels: (if has_backing { 0b11 } else { 1 }) | if n_drums > 0 { 1 << 9 } else { 0 }, programs, notes_per_ch: npc, own_sound: false, qpm: qpm as f32, bars, compound: meter_compound(&info.meter), rhythm: info.rhythm.to_lowercase() };
     Ok((song, info))
 }
 
@@ -1164,7 +1249,7 @@ mod jam_tests {
     #[test]
     fn chords_are_guessed_for_a_bare_tune() {
         let abc = "X:1\nT:Test reel\nR:reel\nM:4/4\nL:1/8\nK:D\n|:DFAF dFAF|GBdB GBdB|AcecA2ce|d2fd A2FA:|\n";
-        let opts = Opts { feel: false, backing: true, backing_prog: 25, guess: true };
+        let opts = Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true };
         let (song, info) = to_song_opts(abc, 0, 0, opts).unwrap();
         assert!(info.chords_guessed);
         let names: Vec<&str> = info.chords.iter().map(|c| c.1.as_str()).collect();
@@ -1174,11 +1259,31 @@ mod jam_tests {
         assert!(song.notes.iter().any(|n| n.ch == 1), "a backing part");
     }
 
+    /// The drum part follows the tune type.
+    #[test]
+    fn drum_patterns_fit_the_rhythm() {
+        let jig = drum_pattern("jig", 6, 8);
+        assert_eq!(jig.iter().filter(|x| x.1 != 37).count(), 2, "DUM on each dotted beat");
+        let reel = drum_pattern("reel", 4, 4);
+        assert_eq!(reel.len(), 8);
+        let bulgar = drum_pattern("Bulgar", 4, 4);
+        let accents: Vec<f64> = bulgar.iter().filter(|x| x.1 != 37).map(|x| x.0).collect();
+        assert_eq!(accents, vec![0.0, 0.375, 0.75], "3+3+2");
+        let slip = drum_pattern("slip jig", 9, 8);
+        assert_eq!(slip.iter().filter(|x| x.1 != 37).count(), 3);
+        assert_eq!(drum_pattern("waltz", 3, 4).len(), 3);
+        // in a song: channel 9, through the whole tune
+        let abc = "X:1\nT:t\nR:jig\nM:6/8\nL:1/8\nK:G\nG3 GAB|A3 ABd|\n";
+        let (s, _) = to_song_opts(abc, 0, 0, Opts { feel: true, backing: true, backing_prog: 25, guess: true, drums: true }).unwrap();
+        assert_eq!(s.notes.iter().filter(|n| n.ch == 9).count(), 12);
+        assert!(s.channels & (1 << 9) != 0);
+    }
+
     /// Written chords are left alone.
     #[test]
     fn written_chords_win() {
         let abc = "X:1\nT:T\nM:4/4\nL:1/8\nK:G\n\"Em\"GABc dedB|\"D\"A4 A4|\n";
-        let (_, info) = to_song_opts(abc, 0, 0, Opts { feel: false, backing: true, backing_prog: 25, guess: true }).unwrap();
+        let (_, info) = to_song_opts(abc, 0, 0, Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true }).unwrap();
         assert!(!info.chords_guessed);
         assert_eq!(info.chords[0].1, "Em");
     }
@@ -1328,7 +1433,7 @@ mod jam_probe {
             "X:2\nT:Drowsy Maggie\nR:reel\nM:4/4\nL:1/8\nK:Edor\n|:E2BE dEBE|E2BE AFDF|E2BE dEBE|1 BABc dAFD:|2 BABc dAFA||\n",
             "X:3\nT:Freylekhs\nM:2/4\nL:1/8\nK:Dphr ^F\n|:DE ^FG|A2 A2|GF ED|E2 D2:|\n",
         ] {
-            let (_, info) = super::to_song_opts(abc, 0, 0, super::Opts { feel: false, backing: true, backing_prog: 25, guess: true }).unwrap();
+            let (_, info) = super::to_song_opts(abc, 0, 0, super::Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true }).unwrap();
             let names: Vec<String> = info.chords.iter().map(|c| format!("{:.2}:{}", c.0, c.1)).collect();
             eprintln!("{} [{}] {}", info.title, info.key_label, names.join(" "));
         }
