@@ -13,6 +13,7 @@ mod accordion;
 mod analog;
 mod bass;
 mod harp;
+mod transcribe;
 mod arrange;
 mod chip;
 mod chipgen;

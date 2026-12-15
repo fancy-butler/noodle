@@ -650,7 +650,10 @@ mod jam_render {
         tx.send(Cmd::Synths(l.synths)).unwrap();
         let abc = std::env::var("JAM_ABC").ok().and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_else(|| "X:1\nT:The Kesh\nR:jig\nM:6/8\nL:1/8\nQ:3/8=110\nK:G\n|:G3 GAB|A3 ABd|edd gdd|edB dBA|GAG GAB|A3 ABd|edd gdB|AGF G3:|\n".to_string());
         let abc = abc.as_str();
-        let (song, info) = crate::abc::to_song_opts(abc, 0, 78, crate::abc::Opts { feel: true, backing: true, backing_prog: 25, guess: true, drums: true }).unwrap();
+        let (song, info) = crate::abc::to_song_opts(abc, 0, std::env::var("JAM_PROG").ok().and_then(|x| x.parse().ok()).unwrap_or(78), {
+            let band = std::env::var_os("JAM_SOLO").is_none();
+            crate::abc::Opts { feel: true, backing: band, backing_prog: 25, guess: band, drums: band }
+        }).unwrap();
         eprintln!("{:?}", info.chords);
         let dur = song.dur;
         tx.send(Cmd::LoadSong(Some(Arc::new(song)))).unwrap();

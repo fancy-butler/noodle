@@ -287,6 +287,7 @@ impl App {
         });
         ui.add_space(6.0);
         ui.label(RichText::new("Play along on your keyboard or instrument: it mixes with the recording. 🎤 Listen in Learn › Fingering charts shows the note you're playing while this runs.").size(12.0).color(text_dim()));
+        self.write_panel(ui);
         if playing {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(30));
         }

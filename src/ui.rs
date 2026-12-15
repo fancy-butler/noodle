@@ -58,6 +58,8 @@ mod harp_ui;
 mod welcome_ui;
 #[path = "jam_ui.rs"]
 mod jam_ui;
+#[path = "write_ui.rs"]
+mod write_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -357,6 +359,7 @@ pub struct App {
     cpads: pads_ui::PadState,
     scenes: scenes_ui::SceneState,
     jam: jam_ui::JamState,
+    write: write_ui::WriteState,
     /// the bounce being recorded, its save running, and the last export's message
     grec: Option<groove_ui::GrooveRec>,
     grec_done: Option<std::sync::Arc<std::sync::Mutex<Option<String>>>>,
@@ -1055,6 +1058,7 @@ impl App {
             cpads: Default::default(),
             scenes: Default::default(),
             jam: Default::default(),
+            write: Default::default(),
             grec: None,
             grec_done: None,
             groove_msg: None,
