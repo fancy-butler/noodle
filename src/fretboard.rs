@@ -39,10 +39,140 @@ pub const INSTRUMENTS: &[Strung] = &[
 ];
 
 /// Every place a note can be played: (string index, fret).
+/// Tunings people actually use, per instrument (the first is the instrument's own).
+pub fn tunings(ii: usize) -> &'static [(&'static str, &'static [u8])] {
+    match ii {
+        0 => &[
+            ("Standard  E A D G B E", &[40, 45, 50, 55, 59, 64]),
+            ("Half-step down  E♭ A♭ D♭ G♭ B♭ E♭", &[39, 44, 49, 54, 58, 63]),
+            ("Whole-step down  D G C F A D", &[38, 43, 48, 53, 57, 62]),
+            ("Drop D  D A D G B E", &[38, 45, 50, 55, 59, 64]),
+            ("Double drop D  D A D G B D", &[38, 45, 50, 55, 59, 62]),
+            ("Drop C  C G C F A D", &[36, 43, 48, 53, 57, 62]),
+            ("DADGAD", &[38, 45, 50, 55, 57, 62]),
+            ("Open D  D A D F♯ A D", &[38, 45, 50, 54, 57, 62]),
+            ("Open D minor  D A D F A D", &[38, 45, 50, 53, 57, 62]),
+            ("Open G  D G D G B D", &[38, 43, 50, 55, 59, 62]),
+            ("Open C  C G C G C E", &[36, 43, 48, 55, 60, 64]),
+            ("Open E  E B E G♯ B E", &[40, 47, 52, 56, 59, 64]),
+        ],
+        1 => &[
+            ("Standard  E A D G", &[28, 33, 38, 43]),
+            ("Drop D  D A D G", &[26, 33, 38, 43]),
+            ("Half-step down  E♭ A♭ D♭ G♭", &[27, 32, 37, 42]),
+            ("B E A D (a 5-string's low four)", &[23, 28, 33, 38]),
+        ],
+        2 => &[("Standard  B E A D G", &[23, 28, 33, 38, 43]), ("High C  E A D G C", &[28, 33, 38, 43, 48])],
+        3 | 4 => &[("Standard  G C E A", &[67, 60, 64, 69]), ("D tuning  A D F♯ B", &[69, 62, 66, 71])],
+        5 => &[("Low G  G C E A", &[55, 60, 64, 69])],
+        6 => &[("Standard  D G B E", &[50, 55, 59, 64])],
+        7 => &[("Standard  E A D G", &[28, 33, 38, 43])],
+        8 | 9 => &[
+            ("Standard  G D A E", &[55, 62, 69, 76]),
+            ("Cross A  A E A E", &[57, 64, 69, 76]),
+            ("A D A E", &[57, 62, 69, 76]),
+            ("G D A D", &[55, 62, 69, 74]),
+            ("Cross G  G D G D", &[55, 62, 67, 74]),
+            ("Calico  A E A C♯", &[57, 64, 69, 73]),
+            ("D D A D", &[50, 62, 69, 74]),
+        ],
+        10 => &[("Standard  C G D A", &[48, 55, 62, 69])],
+        11 => &[("Standard  C G D A", &[36, 43, 50, 57])],
+        12 => &[
+            ("Open G  g D G B D", &[67, 50, 55, 59, 62]),
+            ("Double C  g C G C D", &[67, 48, 55, 60, 62]),
+            ("Sawmill (G modal)  g D G C D", &[67, 50, 55, 60, 62]),
+            ("Open D  f♯ D F♯ A D", &[66, 50, 54, 57, 62]),
+            ("Standard C  g C G B D", &[67, 48, 55, 59, 62]),
+        ],
+        _ => &[],
+    }
+}
+
+/// The instrument retuned. Cached for the life of the program (there are only so many tunings
+/// anyone tries), so it can be passed around like the built-in ones.
+pub fn tuned(ii: usize, strings: &[u8]) -> &'static Strung {
+    use std::sync::Mutex;
+    static CACHE: Mutex<Vec<&'static Strung>> = Mutex::new(Vec::new());
+    let base = &INSTRUMENTS[ii.min(INSTRUMENTS.len() - 1)];
+    if strings.len() != base.strings.len() || strings == base.strings {
+        return base;
+    }
+    let mut c = CACHE.lock().unwrap();
+    if let Some(s) = c.iter().find(|s| s.name == base.name && s.strings == strings) {
+        return s;
+    }
+    let s: &'static Strung = Box::leak(Box::new(Strung { strings: Box::leak(strings.to_vec().into_boxed_slice()), ..*base }));
+    c.push(s);
+    s
+}
+
+/// Finger numbers for one-finger-per-fret playing, in the position whose 1st finger sits on
+/// fret `pos` (0 = open strings and the first four frets). Violin family: first position and up,
+/// two semitones a finger the way it's taught (low/high 2nd and 3rd fingers).
+pub fn finger(inst: &Strung, pos: u8, fret: u8) -> Option<u8> {
+    if fret == 0 {
+        return Some(0);
+    }
+    if inst.fretted {
+        let p = pos.max(1);
+        (fret >= p && fret <= p + 3).then(|| fret - p + 1)
+    } else {
+        // first position: 1 on 1–2, 2 on 3–4, 3 on 5–6, 4 on 7; higher positions slide it all up
+        let rel = fret as i32 - pos as i32;
+        match rel {
+            1 | 2 => Some(1),
+            3 | 4 => Some(2),
+            5 | 6 => Some(3),
+            7 => Some(4),
+            _ => None,
+        }
+    }
+}
+
+/// The notes of a scale in one position: (string, fret, finger), each pitch once (on the lower
+/// string where a note could go on two), low to high.
+pub fn scale_in_position(inst: &Strung, pos: u8, mask: u16) -> Vec<(usize, u8, u8)> {
+    let mut out: Vec<(usize, u8, u8, u8)> = Vec::new();
+    for (i, &s) in inst.strings.iter().enumerate() {
+        let st = starts_at(inst, i);
+        let open_ok = pos <= 1 || !inst.fretted || (st > 0 && pos <= st + 1);
+        for f in 0..=(inst.frets - st) {
+            if f == 0 && !open_ok {
+                continue;
+            }
+            if mask & (1 << ((s + f) % 12)) == 0 {
+                continue;
+            }
+            // fingers go by where on the neck the note is
+            let nf = if f == 0 { 0 } else { f + st };
+            if let Some(fi) = finger(inst, if pos == 0 && inst.fretted { 1 } else { pos }, nf) {
+                if f == 0 || !inst.fretted || pos > 0 || nf <= 4 {
+                    let pitch = s + f;
+                    // an open string beats a 4th finger on the string below (as you'd first learn it)
+                    match out.iter().position(|o| o.3 == pitch) {
+                        Some(j) if f == 0 => out[j] = (i, f, fi, pitch),
+                        Some(_) => {}
+                        None => out.push((i, f, fi, pitch)),
+                    }
+                }
+            }
+        }
+    }
+    out.sort_by_key(|o| o.3);
+    out.into_iter().map(|o| (o.0, o.1, o.2)).collect()
+}
+
+/// Where a string starts on the neck: a 5-string banjo's short drone string comes out at the
+/// 5th fret, so its "open" is there and its frets count from there.
+pub fn starts_at(inst: &Strung, i: usize) -> u8 {
+    if i == 0 && inst.name.starts_with("Banjo") { 5 } else { 0 }
+}
+
 pub fn positions(inst: &Strung, midi: u8) -> Vec<(usize, u8)> {
     inst.strings.iter().enumerate().filter_map(|(i, &s)| {
         let f = midi as i32 - s as i32;
-        (0..=inst.frets as i32).contains(&f).then_some((i, f as u8))
+        (0..=(inst.frets - starts_at(inst, i)) as i32).contains(&f).then_some((i, f as u8))
     }).collect()
 }
 
@@ -348,6 +478,50 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn every_tuning_has_the_right_number_of_strings() {
+        for (ii, inst) in INSTRUMENTS.iter().enumerate() {
+            let t = tunings(ii);
+            assert!(!t.is_empty(), "{}", inst.name);
+            assert_eq!(t[0].1, inst.strings, "{}: the first tuning is the instrument's own", inst.name);
+            for (n, s) in t {
+                assert_eq!(s.len(), inst.strings.len(), "{} {n}", inst.name);
+            }
+        }
+    }
+
+    #[test]
+    fn drop_d_finds_its_own_shapes() {
+        let dd = tuned(0, &[38, 45, 50, 55, 59, 64]);
+        assert_eq!(dd.strings[0], 38);
+        // a D major in drop D still plays D F# A, and the open-E shapes aren't offered
+        let sh = chord_shapes(dd, 2, "", &[0, 4, 7], 3);
+        assert!(!sh.is_empty());
+        for s in &sh {
+            assert!(shape_fits(dd, s, 2, &[0, 4, 7]));
+        }
+        assert!(std::ptr::eq(tuned(0, &[38, 45, 50, 55, 59, 64]), dd), "cached");
+    }
+
+    #[test]
+    fn first_position_scale_fingers() {
+        // G major in open position on guitar: low string G on fret 3 = 3rd finger, A on 5th string open
+        let g = INSTRUMENTS[0].strings;
+        let _ = g;
+        let mask: u16 = [7u8, 9, 11, 0, 2, 4, 6].iter().map(|p| 1u16 << p).sum();
+        let v = scale_in_position(&INSTRUMENTS[0], 0, mask);
+        assert_eq!(v[0], (0, 0, 0)); // E open
+        assert!(v.contains(&(0, 3, 3)));
+        assert!(v.contains(&(0, 2, 2)));
+        // pitches go up, no repeats
+        let p: Vec<u8> = v.iter().map(|(i, f, _)| INSTRUMENTS[0].strings[*i] + f).collect();
+        assert!(p.windows(2).all(|w| w[0] < w[1]));
+        // violin, D major first position: E string F# is a high 2nd finger
+        let mask: u16 = [2u8, 4, 6, 7, 9, 11, 1].iter().map(|p| 1u16 << p).sum();
+        let v = scale_in_position(&INSTRUMENTS[9], 0, mask);
+        assert!(v.contains(&(3, 2, 1)) && v.contains(&(3, 3, 2)) && v.contains(&(2, 0, 0)), "{v:?}");
     }
 
     #[test]

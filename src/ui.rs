@@ -375,6 +375,7 @@ pub struct App {
     jam: jam_ui::JamState,
     orb: orb_ui::OrbState,
     flex: flex_ui::FlexState,
+    str_walk: Option<strings_ui::StrWalk>,
     write: write_ui::WriteState,
     /// the bounce being recorded, its save running, and the last export's message
     grec: Option<groove_ui::GrooveRec>,
@@ -1086,6 +1087,7 @@ impl App {
             jam: Default::default(),
             orb: Default::default(),
             flex: Default::default(),
+            str_walk: None,
             write: Default::default(),
             grec: None,
             grec_done: None,
@@ -2250,6 +2252,22 @@ impl eframe::App for App {
                 if std::env::var_os("NOODLE_GRAIN").is_some() {
                     self.s.show_grain = true;
                     self.s.gran_on = true;
+                }
+                if let Ok(v) = std::env::var("NOODLE_STRUNG") {
+                    // instrument,scale,root,label,position[,tuning index]
+                    let f: Vec<i32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                    if f.len() >= 5 {
+                        self.s.strung = f[0] as usize;
+                        self.s.strung_sc = f[1] as usize;
+                        self.s.strung_sc_root = f[2] as u8;
+                        self.s.strung_label = f[3] as u8;
+                        self.s.strung_pos = f[4] as i8;
+                    }
+                    if let Some(ti) = f.get(5) {
+                        if let Some(tu) = crate::fretboard::tunings(self.s.strung).get(*ti as usize) {
+                            self.s.strung_tune.insert(self.s.strung, tu.1.to_vec());
+                        }
+                    }
                 }
                 if std::env::var_os("NOODLE_FLEX").is_some() {
                     self.s.show_flex = true;

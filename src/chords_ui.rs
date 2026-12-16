@@ -109,7 +109,7 @@ impl App {
                                 ui.horizontal_wrapped(|ui| {
                                     for (ci, c) in cs.iter().enumerate() {
                                         let root = (key as i32 + c.root).rem_euclid(12) as u8;
-                                        let shapes = super::strings_ui::shapes_for(si, root, &c.sym, 1);
+                                        let shapes = super::strings_ui::shapes_for(self.strung_inst(si), root, &c.sym, 1);
                                         let (br, _) = ui.allocate_exact_size(Vec2::new(104.0, 140.0), Sense::hover());
                                         match shapes.first() {
                                             Some(sh) => super::strings_ui::draw_box(ui.painter(), br, sh, &staff[ci].0, lit == ci as i32, self.s.score_dark),

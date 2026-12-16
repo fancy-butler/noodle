@@ -307,6 +307,14 @@ pub struct Settings {
     pub strung: usize,
     pub strung_root: u8,
     pub strung_q: String,
+    /// Learn › Strings: each instrument's tuning (missing = its standard one), the scale on the
+    /// neck (index, root, shown), dot labels (0 note, 1 degree, 2 finger), position (−1 whole neck)
+    pub strung_tune: std::collections::BTreeMap<usize, Vec<u8>>,
+    pub strung_sc: usize,
+    pub strung_sc_root: u8,
+    pub strung_sc_on: bool,
+    pub strung_label: u8,
+    pub strung_pos: i8,
     pub chords_shapes: Option<usize>,
     /// the tuner's input and reference pitch
     pub mic_name: Option<String>,
@@ -614,6 +622,12 @@ impl Default for Settings {
             strung: 0,
             strung_root: 0,
             strung_q: String::new(),
+            strung_tune: Default::default(),
+            strung_sc: 0,
+            strung_sc_root: 7,
+            strung_sc_on: true,
+            strung_label: 0,
+            strung_pos: -1,
             chords_shapes: None,
             mic_name: None,
             a4: 440.0,
