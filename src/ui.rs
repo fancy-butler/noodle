@@ -249,6 +249,8 @@ pub struct App {
     load_rx: Receiver<Result<Loaded, String>>,
     loading: Option<String>,
     load_err: Option<String>,
+    /// no SoundFont anywhere at first start: Noodle is fetching GeneralUser GS by itself
+    sf_auto: bool,
     sf_paths: Vec<PathBuf>,
     sf_current: Option<PathBuf>,
     presets: Vec<PresetInfo>,
@@ -972,6 +974,7 @@ impl App {
             load_rx,
             loading: None,
             load_err: None,
+            sf_auto: false,
             sf_paths,
             sf_current: None,
             presets: vec![],
@@ -1134,10 +1137,12 @@ impl App {
         let pick = app.s.soundfont.clone().filter(|p| p.exists()).or_else(|| app.sf_paths.first().cloned());
         match pick {
             Some(p) => app.load_sf(p),
-            None => app.load_err = Some(format!(
-                "No SoundFont (.sf2) found. Drop one onto this window, or put it in {}",
-                sounds::user_dir().join("soundfonts").display()
-            )),
+            // a fresh install with no sound bank anywhere (Arch, CachyOS and friends ship none):
+            // fetch the recommended free one straight away rather than greet you with silence
+            None => {
+                app.sf_auto = true;
+                app.dl.start(crate::packs::PACKS[0], app.egui_ctx.clone());
+            }
         }
         app.add_native_presets();
         app.p.metro_beats.store(app.s.metro_beats, Relaxed);
@@ -1229,6 +1234,37 @@ impl App {
                 self.audio = Some(a);
             }
             Err(e) => self.audio_info = Err(format!("No audio: {e}")),
+        }
+    }
+
+    /// First start with no sound bank: say it's on its way, or why it isn't.
+    fn sf_auto_row(&mut self, ui: &mut egui::Ui) {
+        use crate::packs::{Status, PACKS};
+        let gu = PACKS[0];
+        match self.dl.status(gu.name) {
+            Some(Status::Done(_)) | None if self.loading.is_none() => self.sf_auto = false,
+            Some(Status::Failed(e)) => {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(format!("No sound bank yet, and getting one failed ({e}).")).color(BAD));
+                    if ui.button("↻ Try again").clicked() {
+                        self.dl.start(gu, ui.ctx().clone());
+                    }
+                    ui.label(
+                        RichText::new(format!(
+                            "Or drop any .sf2 on this window, put one in {}, or install your system's (Arch/CachyOS: sudo pacman -S soundfont-fluid).",
+                            sounds::user_dir().join("soundfonts").display()
+                        ))
+                        .size(12.0)
+                        .color(text_dim()),
+                    );
+                });
+            }
+            _ => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new("Getting your sounds ready — downloading the free GeneralUser GS sound bank (about 30 MB, first start only)…").color(YOURS));
+                });
+            }
         }
     }
 
@@ -2348,7 +2384,9 @@ impl eframe::App for App {
                 self.sync_play_as();
                 self.play_as_row(ui);
             }
-            if let Some(e) = &self.load_err {
+            if self.sf_auto {
+                self.sf_auto_row(ui);
+            } else if let Some(e) = &self.load_err {
                 ui.label(RichText::new(e).color(BAD));
             }
         });

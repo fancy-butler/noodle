@@ -139,6 +139,10 @@ fn exe_dir() -> Option<PathBuf> {
 
 pub fn soundfont_dirs() -> Vec<PathBuf> {
     let mut v = vec![user_dir().join("soundfonts")];
+    // tests: act like a fresh install with nothing on the system (NOODLE_FRESH)
+    if std::env::var_os("NOODLE_FRESH").is_some() {
+        return v;
+    }
     if let Some(e) = exe_dir() {
         v.push(e.join("soundfonts"));
         // macOS: Noodle.app/Contents/MacOS/noodle → Contents/Resources/soundfonts
