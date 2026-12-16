@@ -9,7 +9,15 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-const BASE: &str = "https://raw.githubusercontent.com/adactio/TheSession-data/main/json/";
+/// The data files are kept in Git LFS, so the plain "raw" address only gives a small pointer
+/// file; the media address serves the real thing (raw is still tried if media fails).
+const BASE: &str = "https://media.githubusercontent.com/media/adactio/TheSession-data/main/json/";
+const BASE_RAW: &str = "https://raw.githubusercontent.com/adactio/TheSession-data/main/json/";
+
+/// A real data file (JSON), not an LFS pointer or an error page.
+fn looks_like_json(b: &[u8]) -> bool {
+    matches!(b.iter().find(|c| !c.is_ascii_whitespace()), Some(b'[') | Some(b'{'))
+}
 const FILES: [&str; 3] = ["tunes.json", "tune_popularity.json", "aliases.json"];
 
 pub struct Setting {
@@ -66,7 +74,11 @@ pub fn dir() -> PathBuf {
 }
 
 pub fn downloaded() -> bool {
-    dir().join("tunes.json").exists()
+    // a pointer file saved by an older Noodle (before the data moved to LFS) doesn't count
+    use std::io::Read;
+    let mut head = [0u8; 16];
+    let n = std::fs::File::open(dir().join("tunes.json")).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+    n > 0 && looks_like_json(&head[..n])
 }
 
 #[derive(Clone, Default)]
@@ -134,9 +146,21 @@ fn download(me: &Loader, ctx: &eframe::egui::Context) -> Result<(), String> {
     for (n, f) in FILES.iter().enumerate() {
         me.set(Status::Working(format!("Downloading {} ({}/{})…", f, n + 1, FILES.len())));
         ctx.request_repaint();
-        let url = format!("{BASE}{f}");
-        let mut resp = ureq::get(&url).call().map_err(|e| format!("Couldn't download {f}: {e}"))?;
-        let bytes = resp.body_mut().with_config().limit(200 * 1024 * 1024).read_to_vec().map_err(|e| format!("Download of {f} failed: {e}"))?;
+        let get = |base: &str| -> Result<Vec<u8>, String> {
+            let url = format!("{base}{f}");
+            let mut resp = ureq::get(&url).call().map_err(|e| format!("Couldn't download {f}: {e}"))?;
+            resp.body_mut().with_config().limit(200 * 1024 * 1024).read_to_vec().map_err(|e| format!("Download of {f} failed: {e}"))
+        };
+        let bytes = match get(BASE) {
+            Ok(b) if looks_like_json(&b) => b,
+            first => match get(BASE_RAW) {
+                Ok(b) if looks_like_json(&b) => b,
+                _ => return Err(match first {
+                    Err(e) => e,
+                    Ok(_) => format!("{f}: The Session's download came back as something other than tune data — try again later"),
+                }),
+            },
+        };
         // write then rename so a half download never replaces a good file
         let tmp = d.join(format!("{f}.part"));
         std::fs::write(&tmp, &bytes).map_err(|e| e.to_string())?;
@@ -252,5 +276,25 @@ mod net {
         let mut r = ureq::get(&format!("{}tune_popularity.json", super::BASE)).call().unwrap();
         let b = r.body_mut().with_config().limit(50 * 1024 * 1024).read_to_vec().unwrap();
         assert!(b.len() > 100_000);
+        assert!(super::looks_like_json(&b), "an LFS pointer, not the data");
+    }
+
+    /// The whole thing, as the button does it: download, then read the tune book.
+    #[test]
+    #[ignore]
+    fn download_and_read_everything() {
+        let tmp = std::env::temp_dir().join("noodle-session-test");
+        if std::env::var_os("SESSION_SKIP_DOWNLOAD").is_none() {
+            let _ = std::fs::remove_dir_all(&tmp);
+        }
+        std::env::set_var("XDG_DATA_HOME", &tmp);
+        std::env::set_var("HOME", &tmp);
+        let l = super::Loader::default();
+        if std::env::var_os("SESSION_SKIP_DOWNLOAD").is_none() {
+            super::download(&l, &eframe::egui::Context::default()).unwrap();
+        }
+        assert!(super::downloaded());
+        let book = super::load().unwrap();
+        assert!(book.tunes.len() > 10_000, "{} tunes", book.tunes.len());
     }
 }

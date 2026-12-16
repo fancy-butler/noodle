@@ -15,6 +15,7 @@ mod bass;
 mod harp;
 mod jianpu;
 mod kern;
+// mod wind; (modelled winds: in progress)
 mod transcribe;
 mod arrange;
 mod chip;

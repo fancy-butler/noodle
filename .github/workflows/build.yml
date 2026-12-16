@@ -23,6 +23,9 @@ jobs:
       - name: sheet-music reader downloads, unpacks and runs (Audiveris)
         continue-on-error: true
         run: cargo test --release -- --ignored omr_fetch_live --nocapture
+      - name: The Session's tune book downloads and reads
+        continue-on-error: true
+        run: cargo test --release -- --ignored session::net --nocapture
       - name: recorded Highland chanter builds from Freesound
         continue-on-error: true
         run: cargo test --release -- --ignored highland_live --nocapture
