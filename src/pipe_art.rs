@@ -441,7 +441,7 @@ const fn sp(x: f32, y: f32, w: f32, h: f32, shape: Shp, label: &'static str) -> 
 fn chart_layout(chart: &crate::fingering::Chart) -> (f32, Vec<Spot>, Vec<f32>, Vec<(f32, &'static str)>) {
     use crate::fingering::Hole;
     use Shp::*;
-    if chart.name.starts_with("Flute") {
+    if chart.name.starts_with("Flute (Boehm") {
         // Boehm flute, drawn like the classic vertical flute chart:
         // thumb keys left, LH 1-2-3, G♯ for the pinky, RH 1-2-3 with trill keys, E♭, foot rollers
         let v = vec![
@@ -610,13 +610,17 @@ fn chart_layout(chart: &crate::fingering::Chart) -> (f32, Vec<Spot>, Vec<f32>, V
     // hole diameter: most of a row's height, in box-width units (the box is 0.42 wide per 1 tall)
     let d = (step * 0.72 / 0.42).min(0.34);
     let mut v = vec![];
+    // keys in a run (a flute's foot keys) stack down beside their hole instead of piling up
+    let mut run = 0;
     for (i, h) in chart.holes.iter().enumerate() {
+        run = if matches!(h.0, Hole::Key) && i > 0 && matches!(chart.holes[i - 1].0, Hole::Key) { run + 1 } else { 0 };
         let spot = match h.0 {
             Hole::Front => sp(0.58, ys[i], d, d, Hole, ""),
             Hole::Double => sp(0.58, ys[i], d, d, Double, ""),
             Hole::Thumb => sp(0.24, ys[i], d * 0.85, d * 0.85, Hole, ""),
             Hole::Small => sp(0.80, (ys[i] - step * 0.5).max(0.03), d * 0.45, d * 0.45, Dot, ""),
-            Hole::Key => sp(0.85, ys[i] - step, d * 0.75, d * 0.45, Key, ""),
+            // named, so the caption under the picture says which keys are down
+            Hole::Key => sp(0.85, ys[i] - step + run as f32 * step * 0.42, d * 0.75, d * 0.45, Key, h.1),
             Hole::End => sp(0.58, 0.985 - step * 0.35, d * 1.4, d * 0.55, End, "×"),
         };
         v.push(spot);

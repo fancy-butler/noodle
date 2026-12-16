@@ -754,9 +754,12 @@ impl App {
                     if ui.add(egui::TextEdit::singleline(&mut self.coll_q).hint_text(format!("🔍 search {} {}…", book.tunes.len(), src.noun)).desired_width(300.0)).changed() {
                         self.coll_sel = None;
                     }
-                    let kl = if self.coll_kind.is_empty() { "All types".to_string() } else { cap(&self.coll_kind) };
+                    let kl = if self.coll_kind.is_empty() { "All types".to_string() } else if self.coll_kind == "★" { "★ Well known".to_string() } else { cap(&self.coll_kind) };
                     egui::ComboBox::from_id_salt("coll_kind").selected_text(kl).show_ui(ui, |ui| {
                         if ui.selectable_value(&mut self.coll_kind, String::new(), "All types").changed() {
+                            self.coll_sel = None;
+                        }
+                        if !src.famous.is_empty() && ui.selectable_value(&mut self.coll_kind, "★".to_string(), "★ Well known").on_hover_text("The songs most people know by name: Jasmine Flower, Kangding Love Song, Zou Xikou…").changed() {
                             self.coll_sel = None;
                         }
                         for k in &book.kinds {
@@ -766,7 +769,7 @@ impl App {
                         }
                     });
                 });
-                let hits = coll::search(&book, &self.coll_q, &self.coll_kind, 600);
+                let hits = coll::search_in(&book, Some(src), &self.coll_q, &self.coll_kind, 600);
                 if self.coll_sel.is_none() {
                     self.coll_sel = hits.first().copied();
                     self.coll_ver = 0;
@@ -783,7 +786,12 @@ impl App {
                                 let t = &book.tunes[i];
                                 let key = t.versions.first().map(|v| v.key.as_str()).unwrap_or("");
                                 let kind = if t.kind.is_empty() { String::new() } else { format!("  ·  {}", cap(&t.kind)) };
-                                let r = ui.selectable_label(self.coll_sel == Some(i), format!("{}{} · {}", t.name, kind, key));
+                                let label = match coll::famous(src, &t.name) {
+                                    Some(en) if en.to_lowercase().replace(' ', "") != t.name.to_lowercase().replace(' ', "") => format!("★ {} ({en}){} · {}", t.name, kind, key),
+                                    Some(_) => format!("★ {}{} · {}", t.name, kind, key),
+                                    None => format!("{}{} · {}", t.name, kind, key),
+                                };
+                                let r = ui.selectable_label(self.coll_sel == Some(i), label);
                                 if r.clicked() {
                                     self.coll_sel = Some(i);
                                     self.coll_ver = 0;

@@ -19,9 +19,17 @@ impl App {
     /// picked, a xiao reads in its own key (1=G on a G xiao); the chart's range sets which
     /// octave is undotted.
     pub(super) fn jp_chart_text(&self, chart: &crate::fingering::Chart, tr: i32, key: u8) -> String {
-        let d = if self.tune_info.is_none() && self.s.jianpu_do < 0 && chart.name.starts_with("Xiao") { ((7 + tr).rem_euclid(12)) as u8 } else { self.jp_do() };
-        let keys: Vec<u8> = chart.fings.iter().map(|f| (f.midi as i32 + tr).clamp(0, 127) as u8).collect();
-        let base = jianpu::base_for(&keys, d);
+        // Chinese flutes read in their own key, as on their charts: a G xiao is 1=G with G4
+        // undotted, a D dizi 1=D with D5 undotted
+        let own = if chart.name.starts_with("Xiao") { Some(67) } else if chart.name.starts_with("Dizi") { Some(74) } else { None };
+        let base = match own {
+            Some(b) if self.tune_info.is_none() && self.s.jianpu_do < 0 => b + tr,
+            _ => {
+                let d = self.jp_do();
+                let keys: Vec<u8> = chart.fings.iter().map(|f| (f.midi as i32 + tr).clamp(0, 127) as u8).collect();
+                jianpu::base_for(&keys, d)
+            }
+        };
         let (dg, acc, oct) = jianpu::degree(key, base);
         let mut s = String::new();
         s.push_str(match acc {

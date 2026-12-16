@@ -28,6 +28,39 @@ pub struct Source {
     pub list: Option<fn() -> Vec<(String, String)>>,
     /// each downloaded file turned into ABC (saved as name.abc)
     pub convert: Option<fn(&[u8]) -> Option<String>>,
+    /// well-known tunes: (title as letters only, lower case — matched at the start; English name)
+    pub famous: &'static [(&'static str, &'static str)],
+}
+
+/// The Chinese songs most people know by name, as they're spelled in the collection.
+const FAMOUS_CHINA: &[(&str, &str)] = &[
+    ("molihua", "Jasmine Flower"),
+    ("yiduomolihua", "Jasmine Flower"),
+    ("kangdingqingge", "Kangding Love Song"),
+    ("xiaohetangshui", "The Flowing Stream"),
+    ("lanhuahua", "Lan Huahua"),
+    ("zouxikou", "Going Beyond the Western Pass"),
+    ("fengyanghuagu", "Fengyang Flower Drum"),
+    ("xiuhebao", "The Embroidered Purse"),
+    ("dongfanghong", "The East Is Red"),
+    ("mengjiangnu", "Lady Meng Jiang"),
+    ("caichadiao", "Tea-Picking Tune"),
+    ("alamuhan", "Alamuhan"),
+    ("xiaofangniu", "The Little Cowherd"),
+    ("fangmashange", "Horse-Herding Mountain Song"),
+    ("sijige", "Song of the Four Seasons"),
+    ("yueerwanwan", "The Crescent Moon Shines on the Nine Provinces"),
+    ("xiaobaicai", "Little Cabbage"),
+    ("gadameiling", "Gada Meilin"),
+    ("xintianyou", "Xintianyou"),
+    ("sanshilipu", "Thirty-Li Village"),
+    ("ganmadiao", "Horse-Driving Tune"),
+];
+
+/// A tune's English name if it's one of the collection's well-known ones.
+pub fn famous(src: &Source, title: &str) -> Option<&'static str> {
+    let k: String = title.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    src.famous.iter().find(|(p, _)| k.starts_with(p)).map(|x| x.1)
 }
 
 /// The Essen collection's Chinese songs: (folder, file prefix, count, digits) plus the
@@ -63,6 +96,7 @@ pub const SOURCES: [Source; 2] = [Source {
     noun: "klezmer tunes",
     list: None,
     convert: None,
+    famous: &[],
 },
 Source {
     key: "china",
@@ -76,6 +110,7 @@ Source {
     noun: "Chinese folk songs",
     list: Some(essen_china),
     convert: Some(kern_abc),
+    famous: FAMOUS_CHINA,
 }];
 
 pub struct Version {
@@ -396,16 +431,29 @@ pub fn load_dir(d: &std::path::Path) -> Result<Book, String> {
     Ok(Book { tunes, kinds: kinds.into_iter().map(|k| k.0).collect(), files: names.len() })
 }
 
-pub fn search(book: &Book, q: &str, kind: &str, limit: usize) -> Vec<usize> {
+#[cfg(test)]
+fn search(book: &Book, q: &str, kind: &str, limit: usize) -> Vec<usize> {
+    search_in(book, None, q, kind, limit)
+}
+
+/// Search, knowing the collection: kind "★" is its well-known tunes, and with no search
+/// typed the well-known ones come first.
+pub fn search_in(book: &Book, src: Option<&Source>, q: &str, kind: &str, limit: usize) -> Vec<usize> {
     let words: Vec<String> = q.to_lowercase().split_whitespace().map(|w| w.to_string()).collect();
-    book.tunes
+    let fam = |t: &Tune| src.map(|s| famous(s, &t.name).is_some()).unwrap_or(false);
+    let mut v: Vec<usize> = book
+        .tunes
         .iter()
         .enumerate()
-        .filter(|(_, t)| kind.is_empty() || t.kind == kind)
+        .filter(|(_, t)| kind.is_empty() || t.kind == kind || (kind == "★" && fam(t)))
         .filter(|(_, t)| words.iter().all(|w| t.search.contains(w.as_str())))
         .map(|(i, _)| i)
-        .take(limit)
-        .collect()
+        .collect();
+    if words.is_empty() {
+        v.sort_by_key(|i| !fam(&book.tunes[*i]));
+    }
+    v.truncate(limit);
+    v
 }
 
 #[cfg(test)]
@@ -428,6 +476,16 @@ mod tests {
         let names: Vec<&str> = l.iter().map(|x| x.1.as_str()).collect();
         assert_eq!(names, vec!["Bulg_Odessa1.abc", "Boiereasca_Bb.abc", "Oi Shloimele.abc", "Freylekhs.ABC"]);
         assert_eq!(l[2].0, "Oi%20Shloimele.abc");
+    }
+
+    #[test]
+    fn well_known_songs() {
+        let s = &SOURCES[1];
+        assert_eq!(famous(s, "Molihua"), Some("Jasmine Flower"));
+        assert_eq!(famous(s, "Xiao He tang shui  (Midu Shangge)"), Some("The Flowing Stream"));
+        assert_eq!(famous(s, "Zou xikou, 2)"), Some("Going Beyond the Western Pass"));
+        assert_eq!(famous(s, "Hong xiu xie , cf. Dong fang Hong!)"), None);
+        assert_eq!(famous(&SOURCES[0], "Molihua"), None);
     }
 
     #[test]

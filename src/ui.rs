@@ -2228,6 +2228,9 @@ impl eframe::App for App {
                 if let Some(c) = std::env::var("NOODLE_CHART").ok().and_then(|v| v.parse().ok()) {
                     self.s.learn_chart = Some(c);
                 }
+                if let Some(t) = std::env::var("NOODLE_TRILL").ok().and_then(|v| v.parse().ok()) {
+                    self.s.dizi_trill = t;
+                }
                 if let Some(i) = std::env::var("NOODLE_SHAPES").ok().and_then(|v| v.parse().ok()) {
                     self.s.chords_shapes = Some(i);
                     self.s.strung = i;

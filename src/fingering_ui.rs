@@ -195,6 +195,7 @@ impl App {
         let mut open = true;
         let mut hear: Option<u8> = None;
         let mut aim: Option<u8> = None;
+        let mut trill: Option<(u8, u8)> = None;
         let tr = chart.trans.get(self.s.learn_tr.min(chart.trans.len().saturating_sub(1))).map(|t| t.1).unwrap_or(0) as i32;
         self.dockable(egui::Window::new(title).open(&mut open).collapsible(false).resizable(true).default_width(980.0), 3).show(ctx, |ui| {
             if learn {
@@ -244,6 +245,21 @@ impl App {
                 self.tuner_panel(ui, chart, tr);
                 ui.add_space(6.0);
             }
+            if learn && chart.name.starts_with("Dizi") {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Show").color(text_dim()));
+                    ui.selectable_value(&mut self.s.dizi_trill, 0, "The notes");
+                    for (n, l) in [(1, "〰 Trills: a semitone"), (2, "a tone"), (3, "a minor 3rd"), (4, "a major 3rd")] {
+                        ui.selectable_value(&mut self.s.dizi_trill, n, l).on_hover_text("Trill fingerings from the 6-hole dizi tremolo chart: start on the left one, alternate with the right one. Click to hear it.");
+                    }
+                });
+                if self.s.dizi_trill > 0 {
+                    if let Some(p) = self.dizi_trill_grid(ui, chart, tr) {
+                        trill = Some(p);
+                    }
+                    return;
+                }
+            }
             let heard = if learn { self.reading(tr).map(|r| r.written.round() as i32) } else { None };
             // a wide instrument (the ocarina, seen from above) gets wide cells
             let cw = if chart.name.starts_with("Ocarina") { 156.0 } else { 78.0 };
@@ -279,6 +295,18 @@ impl App {
             }
             });
         });
+        if let Some((a, b)) = trill {
+            // a trill: the two notes alternating, quickly, a dozen times
+            let tx = self.tx.clone();
+            std::thread::spawn(move || {
+                for i in 0..14 {
+                    let k = if i % 2 == 0 { a } else { b };
+                    let _ = tx.send(Cmd::RawNote { key: k, vel: 92 });
+                    std::thread::sleep(std::time::Duration::from_millis(if i == 0 { 260 } else { 80 }));
+                    let _ = tx.send(Cmd::RawNote { key: k, vel: 0 });
+                }
+            });
+        }
         if let Some(a) = aim {
             // click the note you're aiming for again to stop aiming
             self.tune_target = if self.tune_target == Some(a) { None } else { Some(a) };
@@ -294,6 +322,52 @@ impl App {
         if !open {
             self.show_chart = false;
         }
+    }
+
+    /// The dizi's trill fingerings for one interval: each start note with its two fingerings
+    /// side by side. Returns the two notes to play when one is clicked.
+    fn dizi_trill_grid(&mut self, ui: &mut egui::Ui, chart: &crate::fingering::Chart, tr: i32) -> Option<(u8, u8)> {
+        use crate::fingering::{DIZI_TRILLS, TRILL_NOTES};
+        let by = self.s.dizi_trill;
+        let low = chart.fings.iter().map(|f| f.midi).min().unwrap_or(69) as i32;
+        let mut play = None;
+        let (cw, ch) = (78.0, 230.0);
+        let pair_w = cw * 2.0 + 14.0;
+        let per_row = ((ui.available_width() / pair_w) as usize).clamp(2, 8);
+        let list: Vec<&crate::fingering::Trill> = DIZI_TRILLS.iter().filter(|t| t.by == by).collect();
+        egui::ScrollArea::vertical().max_height(ui.ctx().content_rect().height() - 160.0).show(ui, |ui| {
+            for row in list.chunks(per_row) {
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(pair_w * per_row as f32, ch + 34.0), Sense::click());
+                for (i, t) in row.iter().enumerate() {
+                    let from = low + t.from as i32;
+                    let to = from + by as i32;
+                    let x = r.min.x + i as f32 * pair_w;
+                    let head = Rect::from_min_size(Pos2::new(x, r.min.y), Vec2::new(pair_w - 14.0, 20.0));
+                    let jp = |k: i32| if self.s.jianpu { format!(" {}", self.jp_chart_text(chart, tr, (k + tr).clamp(0, 127) as u8)) } else { String::new() };
+                    ui.painter().text(head.center(), Align2::CENTER_CENTER, format!("{}{} tr {}{}", theory::note_name_oct(from.clamp(0, 127) as u8), jp(from), theory::note_name_oct(to.clamp(0, 127) as u8), jp(to)), FontId::proportional(14.0), fg());
+                    let a = Rect::from_min_size(Pos2::new(x, r.min.y + 18.0), Vec2::new(cw - 2.0, ch));
+                    let b = Rect::from_min_size(Pos2::new(x + cw, r.min.y + 18.0), Vec2::new(cw - 2.0, ch));
+                    let note = TRILL_NOTES[t.note as usize];
+                    let hovered = resp.hover_pos().map(|p| a.union(b).contains(p)).unwrap_or(false);
+                    if hovered {
+                        ui.painter().rect_filled(a.union(b), 6.0, LIVE.gamma_multiply(0.12));
+                    }
+                    let ink = if t.note == 4 || t.note == 1 { YOURS } else { fg() };
+                    crate::pipe_art::draw_fingering(ui.painter(), a, chart, Some(&crate::fingering::parse(t.before)), "start", false, ink);
+                    crate::pipe_art::draw_fingering(ui.painter(), b, chart, Some(&crate::fingering::parse(t.after)), "⇄ trill", false, ink);
+                    if !note.is_empty() {
+                        let nr = Rect::from_min_size(Pos2::new(x, a.bottom() - 2.0), Vec2::new(pair_w - 14.0, 18.0));
+                        let g = ui.painter().layout(note.to_string(), FontId::proportional(11.0), Color32::from_rgb(0xe0, 0x7a, 0x20), nr.width());
+                        ui.painter().galley(nr.min, g, fg());
+                    }
+                    if resp.clicked() && resp.interact_pointer_pos().map(|p| a.union(b).contains(p)).unwrap_or(false) {
+                        play = Some(((from + tr).clamp(0, 127) as u8, (to + tr).clamp(0, 127) as u8));
+                    }
+                }
+            }
+            ui.label(RichText::new("From the 6-hole dizi tremolo chart. Wider than a major 3rd, alternate the two notes' ordinary fingerings.").size(11.0).color(text_dim()));
+        });
+        play
     }
 
     /// Fingering charts when your instrument is the piano: the scale on a keyboard with the

@@ -113,6 +113,8 @@ pub struct Settings {
     pub jianpu: bool,
     /// jianpu: where "1" is (pitch class), -1 = from the tune's key
     pub jianpu_do: i8,
+    /// dizi chart: show trill fingerings for this interval (1–4 semitones), 0 = the notes
+    pub dizi_trill: u8,
     pub hide_modules: bool,
     pub show_loop: bool,
     pub show_drums: bool,
@@ -448,6 +450,7 @@ impl Default for Settings {
             score_dark: false,
             jianpu: false,
             jianpu_do: -1,
+            dizi_trill: 0,
             hide_modules: false,
             show_loop: true,
             show_drums: true,

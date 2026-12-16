@@ -931,6 +931,34 @@ pub const CHARTS: &[Chart] = &[
             f(91, "CCOOOCOOOOOOCCOOOOOCO"), // G6  RT -2-|12-G#
         ],
     },    Chart {
+        name: "Flute (8-key simple system)",
+        source: "Grey Larsen, The Essential Guide to Irish Flute and Tin Whistle, p. 454 (low register)",
+        holes: &[(Front, "T1"), (Key, "C♮ key"), (Front, "T2"), (Key, "B♭ key"), (Front, "T3"), (Key, "G♯ key"), (Key, "long F♮ key"), (Front, "B1"), (Front, "B2"), (Key, "short F♮ key"), (Front, "B3"), (Key, "E♭ key"), (Key, "C♯ key"), (Key, "low C♮ key")],
+        breaks: &[7],
+        note: "Keyed wooden flute in D (Irish flute): the low register, from Grey Larsen's chart. The second octave is the same fingerings blown harder. 'alt' fingerings are the lesser-used ones (small circles on the chart).",
+        trans: &[("Flute in D", 0)],
+        fings: &[
+            f(60, "C O C O C O O C C O C O C C"), // C4
+            f(61, "C O C O C O O C C O C O C O"), // C#4
+            f(62, "C O C O C O O C C O C O O O"), // D4
+            f(63, "C O C O C O O C C O C C O O"), // D#4
+            f(64, "C O C O C O O C C O O O O O"), // E4
+            f(65, "C O C O C O O C C C O O O O"), // F4
+            a(65, "C O C O C O C C C O O O O O"), // F4
+            a(65, "C O C O C O O C H O O O O O"), // F4
+            f(66, "C O C O C O O C O O O O O O"), // F#4
+            f(67, "C O C O C O O O O O O O O O"), // G4
+            f(68, "C O C O C C O O O O O O O O"), // G#4
+            f(69, "C O C O O O O O O O O O O O"), // A4
+            f(70, "C O C C O O O O O O O O O O"), // A#4
+            f(71, "C O O O O O O O O O O O O O"), // B4
+            f(72, "O O C O C O O O O O O O O O"), // C5
+            a(72, "C C O O O O O O O O O O O O"), // C5
+            a(72, "H O O O O O O O O O O O O O"), // C5
+            f(73, "O O O O O O O O O O O O O O"), // C#5
+        ],
+    },
+    Chart {
         name: "Xiao (8-hole, in G)",
         source: "Fancy Butler's 8-hole xiao chart (slow, normal and strong octaves)",
         holes: &[(Thumb, "8 · thumb"), (Front, "7"), (Front, "6"), (Front, "5"), (Front, "4"), (Front, "3"), (Front, "2"), (Front, "1")],
@@ -971,12 +999,42 @@ pub const CHARTS: &[Chart] = &[
         ],
     },
     Chart {
+        name: "Dizi (6-hole, D qudi)",
+        source: "Yueqi D qudi chart (Thrasher & Wong, 2011), sent by Fancy Butler",
+        holes: &[(Front, "6"), (Front, "5"), (Front, "4"), (Front, "3"), (Front, "2"), (Front, "1")],
+        breaks: &[3],
+        note: "6-hole dizi in D (1=D): all holes closed is A4, the 5 below 1. Left hand on 6 5 4, right hand on 3 2 1; the membrane hole stays open. The second octave is the same fingerings overblown; G and B up top have two fingerings each. Turn on Jianpu to read the numbers.",
+        trans: &[("D qudi", 0), ("C qudi", -2), ("E qudi", 2), ("A qudi", -5), ("G qudi", -7), ("F bangdi", 3), ("G bangdi", 5)],
+        fings: &[
+            f(69, "CCC CCC"), // A4
+            f(71, "CCC CCO"), // B4
+            f(73, "CCC COO"), // C#5
+            f(74, "CCC OOO"), // D5
+            f(76, "CCO OOO"), // E5
+            f(78, "COO OOO"), // F#5
+            f(79, "OCC OOO"), // G5
+            f(80, "OOO OOO"), // G#5
+            f(81, "OCC CCC"), // A5
+            f(83, "CCC CCO"), // B5
+            f(85, "CCC COO"), // C#6
+            f(86, "CCC OOO"), // D6
+            f(88, "CCO OOO"), // E6
+            f(90, "COO OOO"), // F#6
+            f(91, "OCC CCO"), // G6
+            a(91, "HOO OOO"), // G6
+            f(92, "OOO CCC"), // G#6
+            f(93, "OCC CCC"), // A6
+            f(95, "CCO CCO"), // B6
+            a(95, "CCO OOC"), // B6
+        ],
+    },
+    Chart {
         name: "Shakuhachi (5-hole, 1.8 in D)",
-        source: "Fancy Butler's 5-hole shakuhachi chart (otsu, kan and dai kan, with meri)",
+        source: "Fancy Butler's 5-hole shakuhachi chart (otsu, kan and dai kan, with meri), kan ro and dai kan ha checked against the Renzoh Studio chart; sizes from the shaku length table",
         holes: &[(Thumb, "5 · thumb"), (Front, "4"), (Front, "3"), (Front, "2"), (Front, "1")],
         breaks: &[3],
         note: "1.8 shakuhachi: ro (all closed) is D4. meri = chin down (lip covers more of the utaguchi) to bend the note down, dai meri = further; kari = chin up. The kan octave is the otsu fingerings blown harder; dai kan has its own. ◒ = hole mostly covered.",
-        trans: &[("1.8 in D", 0), ("1.6 in E", 2), ("2.0 in C", -2), ("2.1 in B", -3), ("2.4 in A", -5)],
+        trans: &[("1.8 in D", 0), ("1.3 in G", 5), ("1.4 in F♯", 4), ("1.5 in F", 3), ("1.6 in E", 2), ("1.7 in E♭", 1), ("1.9 in C♯", -1), ("2.0 in C", -2), ("2.1 in B", -3), ("2.3 in B♭", -4), ("2.4 in A", -5), ("2.6 in G♯", -6), ("2.8 in G", -7)],
         fings: &[
             f(60, "C CC CC|dai meri"), // C4
             f(61, "C CC CC|meri"), // C#4
@@ -992,7 +1050,7 @@ pub const CHARTS: &[Chart] = &[
             f(71, "C HO CC|meri"), // B4
             f(72, "C OO CC|ri"), // C5
             f(73, "H OO CC|hi · meri"), // C#5
-            q(74, "C TC CC|ro"), // D5
+            f(74, "C CC CC|ro"), // D5
             f(75, "C CC CT|dai meri"), // D#5
             f(76, "C CC CH|meri"), // E5
             f(77, "C CC CO|tsu"), // F5
@@ -1004,7 +1062,7 @@ pub const CHARTS: &[Chart] = &[
             f(83, "C HO CC|meri"), // B5
             f(84, "C OO CC|hi"), // C6
             f(85, "H OO CC|meri"), // C#6
-            q(86, "T CC CC|ha · meri"), // D6
+            f(86, "H CC CC|ha"), // D6
             f(87, "O CC OC"), // D#6
             f(88, "H CO OO"), // E6
             f(89, "C CC CT"), // F6
@@ -1079,6 +1137,9 @@ pub fn chart_for_sound(name: &str) -> Option<(usize, usize)> {
     if n.contains("shakuhachi") {
         return find("Shakuhachi").map(|c| (c, 0));
     }
+    if n.contains("dizi") || n.contains("bangdi") || n.contains("qudi") {
+        return find("Dizi").map(|c| (c, 0));
+    }
     if n.contains("xiao") {
         return find("Xiao").map(|c| (c, 0));
     }
@@ -1093,6 +1154,9 @@ pub fn chart_for_sound(name: &str) -> Option<(usize, usize)> {
     if n.contains("recorder") && !n.contains("alto") && !n.contains("bass") {
         // soprano and tenor recorders share the C fingering
         return find("Recorder").map(|c| (c, 0));
+    }
+    if n.contains("irish flute") || n.contains("wooden flute") || n.contains("keyed flute") || n.contains("simple system") {
+        return find("Flute (8-key").map(|c| (c, 0));
     }
     if (n.contains("flute") || n.contains("piccolo")) && !n.contains("pan") && !n.contains("shakuhachi") {
         return find("Flute").map(|c| (c, 0));
@@ -1161,6 +1225,165 @@ pub fn pipe_for_chart(chart: usize) -> Option<usize> {
 pub fn chart_is_closed(chart: usize) -> bool {
     CHARTS.get(chart).map(|c| c.name.contains("(covered)")).unwrap_or(false)
 }
+
+
+/// One trill (颤音) fingering on the 6-hole dizi, from the tremolo chart Fancy Butler sent
+/// (6-hole-dizi-tr): start on `before`, alternate with `after`. `from` counts semitones above
+/// all holes closed (5̣, the dizi's lowest note); `by` is the interval in semitones.
+pub struct Trill {
+    pub from: u8,
+    pub by: u8,
+    pub before: &'static str,
+    pub after: &'static str,
+    /// a footnote from the chart (TRILL_NOTES), 0 for none
+    pub note: u8,
+}
+
+/// The chart's footnotes, translated.
+pub const TRILL_NOTES: [&str; 6] = [
+    "",
+    "awkward: avoid if you can",
+    "blow softly to bring the pitch down",
+    "tends flat: give it more air",
+    "overblown fingering, uncommon; most likely to work on a qudi",
+    "start on the basic fingering, trill to the second one, then trill between the two",
+];
+
+pub const DIZI_TRILLS: &[Trill] = &[
+    Trill { from: 0, by: 1, before: "CCC CCC", after: "CCC CCH", note: 1 },
+    Trill { from: 0, by: 2, before: "CCC CCC", after: "CCC CCO", note: 0 },
+    Trill { from: 0, by: 3, before: "CCC CCC", after: "CCC COC", note: 0 },
+    Trill { from: 0, by: 4, before: "CCC CCC", after: "CCC COO", note: 0 },
+    Trill { from: 1, by: 1, before: "CCC CCH", after: "CCC CCO", note: 0 },
+    Trill { from: 1, by: 2, before: "CCC CCH", after: "CCC CHH", note: 1 },
+    Trill { from: 1, by: 3, before: "CCC CCH", after: "CCC COH", note: 0 },
+    Trill { from: 1, by: 4, before: "CCC CCH", after: "CCC OOH", note: 0 },
+    Trill { from: 2, by: 1, before: "CCC CCO", after: "CCC COC", note: 0 },
+    Trill { from: 2, by: 2, before: "CCC CCO", after: "CCC COO", note: 0 },
+    Trill { from: 2, by: 3, before: "CCC CCO", after: "CCC OOO", note: 0 },
+    Trill { from: 2, by: 4, before: "CCC CCO", after: "CCO CCC", note: 0 },
+    Trill { from: 3, by: 1, before: "CCC CHO", after: "CCC COO", note: 0 },
+    Trill { from: 3, by: 2, before: "CCC CHO", after: "CCC OHO", note: 0 },
+    Trill { from: 3, by: 3, before: "CCC COC", after: "CCO CCC", note: 0 },
+    Trill { from: 3, by: 4, before: "CCC CHO", after: "CCO OHO", note: 0 },
+    Trill { from: 4, by: 1, before: "CCC COO", after: "CCC OOO", note: 0 },
+    Trill { from: 4, by: 2, before: "CCC COO", after: "CCO CCO", note: 2 },
+    Trill { from: 4, by: 3, before: "CCC COO", after: "CCO COO", note: 0 },
+    Trill { from: 4, by: 4, before: "CCC COO", after: "COC COO", note: 0 },
+    Trill { from: 5, by: 1, before: "CCC OOO", after: "CCO CCC", note: 0 },
+    Trill { from: 5, by: 2, before: "CCC OOO", after: "CCO OOO", note: 0 },
+    Trill { from: 5, by: 3, before: "CCC OOO", after: "COC OOO", note: 2 },
+    Trill { from: 5, by: 4, before: "CCC OOO", after: "COO OOO", note: 0 },
+    Trill { from: 6, by: 1, before: "CCO CCC", after: "CCO OOO", note: 0 },
+    Trill { from: 6, by: 2, before: "CCO CCC", after: "COC CCC", note: 0 },
+    Trill { from: 6, by: 3, before: "CCO CCC", after: "COO CCC", note: 0 },
+    Trill { from: 6, by: 4, before: "CCO CCC", after: "OCC OCC", note: 0 },
+    Trill { from: 7, by: 1, before: "CCO CCO", after: "COC CCO", note: 0 },
+    Trill { from: 7, by: 2, before: "CCO OOO", after: "COO OOO", note: 0 },
+    Trill { from: 7, by: 3, before: "CCO OOO", after: "OCO CCC", note: 2 },
+    Trill { from: 7, by: 4, before: "CCO OOO", after: "OOO OOO", note: 3 },
+    Trill { from: 8, by: 1, before: "COC CCO", after: "COO OOO", note: 0 },
+    Trill { from: 8, by: 2, before: "COC CCO", after: "OOO CCO", note: 2 },
+    Trill { from: 8, by: 3, before: "COC CCC", after: "OOO CCC", note: 3 },
+    Trill { from: 8, by: 4, before: "COC OCC", after: "CCC CCC", note: 0 },
+    Trill { from: 9, by: 1, before: "OCC CCH", after: "OCC OCH", note: 0 },
+    Trill { from: 9, by: 2, before: "COO OOO", after: "OOO OOO", note: 3 },
+    Trill { from: 9, by: 3, before: "COO CCC", after: "OCC CCC", note: 3 },
+    Trill { from: 9, by: 4, before: "COO OOH", after: "CCC CCH", note: 0 },
+    Trill { from: 10, by: 1, before: "OCC OOO", after: "OOO OOO", note: 2 },
+    Trill { from: 10, by: 2, before: "OCC OCC", after: "OCC CCC", note: 0 },
+    Trill { from: 10, by: 3, before: "OCC OCH", after: "CCC CCH", note: 0 },
+    Trill { from: 10, by: 4, before: "OCC OCO", after: "CCC CCO", note: 0 },
+    Trill { from: 11, by: 1, before: "OOO CCC", after: "OCC CCC", note: 3 },
+    Trill { from: 11, by: 2, before: "OOO CCH", after: "HCC CCH", note: 3 },
+    Trill { from: 11, by: 3, before: "OOO CCO", after: "HCC CCO", note: 3 },
+    Trill { from: 11, by: 4, before: "OOO OOO", after: "HCC CHO", note: 0 },
+    Trill { from: 12, by: 1, before: "CCC CCC", after: "CCC CCH", note: 1 },
+    Trill { from: 12, by: 2, before: "CCC CCC", after: "CCC CCO", note: 0 },
+    Trill { from: 12, by: 3, before: "CCC CCC", after: "CCC COC", note: 0 },
+    Trill { from: 12, by: 4, before: "CCC CCC", after: "CCC COO", note: 0 },
+    Trill { from: 13, by: 1, before: "CCC CCH", after: "CCC CCO", note: 0 },
+    Trill { from: 13, by: 2, before: "CCC CCH", after: "CCC CHH", note: 1 },
+    Trill { from: 13, by: 3, before: "CCC CCH", after: "CCC COH", note: 0 },
+    Trill { from: 13, by: 4, before: "CCC CCH", after: "CCC OOH", note: 0 },
+    Trill { from: 14, by: 1, before: "CCC CCO", after: "CCC COC", note: 0 },
+    Trill { from: 14, by: 2, before: "CCC CCO", after: "CCC COO", note: 0 },
+    Trill { from: 14, by: 3, before: "CCC CCO", after: "CCC OOO", note: 0 },
+    Trill { from: 14, by: 4, before: "CCC CCO", after: "CCO COC", note: 0 },
+    Trill { from: 15, by: 1, before: "CCC CHO", after: "CCC COO", note: 0 },
+    Trill { from: 15, by: 2, before: "CCC COC", after: "CCC OOC", note: 0 },
+    Trill { from: 15, by: 3, before: "CCC COC", after: "CCO COC", note: 2 },
+    Trill { from: 15, by: 4, before: "CCC CHO", after: "CCO OHO", note: 0 },
+    Trill { from: 16, by: 1, before: "CCC COO", after: "CCC OOO", note: 0 },
+    Trill { from: 16, by: 2, before: "CCC COO", after: "CCO COC", note: 2 },
+    Trill { from: 16, by: 3, before: "CCC COO", after: "CCO OOO", note: 0 },
+    Trill { from: 16, by: 4, before: "CCC COO", after: "COC OOO", note: 0 },
+    Trill { from: 17, by: 1, before: "CCC OOO", after: "CCO COO", note: 2 },
+    Trill { from: 17, by: 2, before: "CCC OOO", after: "CCO OOO", note: 0 },
+    Trill { from: 17, by: 3, before: "CCC OOO", after: "COC OOO", note: 2 },
+    Trill { from: 17, by: 4, before: "CCC OOO", after: "COO OOO", note: 0 },
+    Trill { from: 18, by: 1, before: "CCO COC", after: "CCO OOO", note: 0 },
+    Trill { from: 18, by: 2, before: "CCH OOO", after: "CHH OOO", note: 2 },
+    Trill { from: 18, by: 3, before: "CCO COC", after: "COO COC", note: 0 },
+    Trill { from: 18, by: 4, before: "CCO COC", after: "OCO CCC", note: 0 },
+    Trill { from: 19, by: 1, before: "CCO OOO", after: "COC OOO", note: 0 },
+    Trill { from: 19, by: 2, before: "CCO OOO", after: "COO OOO", note: 0 },
+    Trill { from: 19, by: 3, before: "CCO OOO", after: "OCO OOO", note: 2 },
+    Trill { from: 19, by: 4, before: "CCO OOO", after: "OOO OOO", note: 3 },
+    Trill { from: 20, by: 1, before: "COC OOO", after: "COO OOO", note: 0 },
+    Trill { from: 20, by: 2, before: "CHO OOO", after: "OHO OOO", note: 2 },
+    Trill { from: 20, by: 3, before: "COC OOO", after: "OOC COO", note: 3 },
+    Trill { from: 20, by: 4, before: "COC OOO", after: "OCC OOO", note: 0 },
+    Trill { from: 21, by: 1, before: "COO CCC", after: "OCO CCC", note: 2 },
+    Trill { from: 21, by: 2, before: "COO OOO", after: "OOO OOO", note: 3 },
+    Trill { from: 21, by: 3, before: "COO OOO", after: "OCC OOO", note: 0 },
+    Trill { from: 21, by: 4, before: "COO OOO", after: "CCO COC", note: 0 },
+    Trill { from: 22, by: 1, before: "OCC CCO", after: "OCC COO", note: 0 },
+    Trill { from: 22, by: 2, before: "OCC CCO", after: "OCC OOO", note: 0 },
+    Trill { from: 22, by: 3, before: "OCO OOC", after: "CCO COC", note: 0 },
+    Trill { from: 22, by: 4, before: "OCC CCO", after: "CCO OCO", note: 0 },
+    Trill { from: 23, by: 1, before: "OCC COO", after: "OCC OOO", note: 0 },
+    Trill { from: 23, by: 2, before: "OCC COO", after: "CCO COC", note: 0 },
+    Trill { from: 23, by: 3, before: "OCC COO", after: "CCO CCO", note: 3 },
+    Trill { from: 23, by: 4, before: "OCC COO", after: "CHO OCO", note: 0 },
+    Trill { from: 24, by: 1, before: "HCC CCC", after: "CCO COC", note: 0 },
+    Trill { from: 24, by: 2, before: "HCC OOC", after: "HCO OOC", note: 5 },
+    Trill { from: 24, by: 3, before: "OCC OOO", after: "CHO OCO", note: 1 },
+    Trill { from: 24, by: 4, before: "OCC CCC", after: "COC CCC", note: 0 },
+    Trill { from: 25, by: 1, before: "CCO COC", after: "CCO CCO", note: 0 },
+    Trill { from: 25, by: 2, before: "CCO COC", after: "CHO OCO", note: 1 },
+    Trill { from: 25, by: 3, before: "CCO COC", after: "COC CCC", note: 0 },
+    Trill { from: 25, by: 4, before: "CCO COC", after: "COC OOC", note: 0 },
+    Trill { from: 26, by: 1, before: "CCO OCO", after: "CHO OCO", note: 2 },
+    Trill { from: 26, by: 2, before: "CCO OCO", after: "COO OCO", note: 0 },
+    Trill { from: 26, by: 3, before: "CCO CCO", after: "COC OOC", note: 0 },
+    Trill { from: 26, by: 4, before: "CCO OCO", after: "OOC OOO", note: 4 },
+    Trill { from: 27, by: 1, before: "CHO OCO", after: "COC CCC", note: 0 },
+    Trill { from: 27, by: 2, before: "CHO OCO", after: "COC OOC", note: 0 },
+    Trill { from: 27, by: 3, before: "CHO OCO", after: "OOC OOO", note: 4 },
+    Trill { from: 27, by: 4, before: "CHO OCO", after: "OCC CCO", note: 4 },
+    Trill { from: 28, by: 1, before: "COC CCC", after: "COC OCC", note: 0 },
+    Trill { from: 28, by: 2, before: "COC CCC", after: "OOC OOO", note: 4 },
+    Trill { from: 28, by: 3, before: "COC CCC", after: "OCC CCO", note: 4 },
+    Trill { from: 28, by: 4, before: "COC CCC", after: "OCC COO", note: 4 },
+    Trill { from: 29, by: 1, before: "COC OOC", after: "OOC OOO", note: 4 },
+    Trill { from: 29, by: 2, before: "COC OOC", after: "OOC OOC", note: 4 },
+    Trill { from: 29, by: 3, before: "COC OOC", after: "OCC COO", note: 4 },
+    Trill { from: 29, by: 4, before: "COC OOC", after: "CHC OCO", note: 4 },
+    Trill { from: 30, by: 1, before: "OOC OOO", after: "OCC CCO", note: 4 },
+    Trill { from: 30, by: 2, before: "OOC OOO", after: "OCC COO", note: 4 },
+    Trill { from: 30, by: 3, before: "OOC OOO", after: "CHC OCO", note: 4 },
+    Trill { from: 30, by: 4, before: "OOC OOO", after: "COC OCC", note: 4 },
+    Trill { from: 31, by: 1, before: "OCC CCO", after: "OCC COO", note: 4 },
+    Trill { from: 31, by: 2, before: "OCC CCO", after: "CHC OCO", note: 4 },
+    Trill { from: 31, by: 3, before: "OCC CCO", after: "COC OCO", note: 4 },
+    Trill { from: 32, by: 1, before: "OCC COO", after: "CHC OCO", note: 4 },
+    Trill { from: 32, by: 2, before: "OCC COO", after: "COC OCO", note: 4 },
+    Trill { from: 32, by: 4, before: "OCC COO", after: "OCO CCC", note: 4 },
+    Trill { from: 33, by: 1, before: "CHC OCO", after: "COC OCO", note: 4 },
+    Trill { from: 33, by: 3, before: "CHC OCO", after: "OCO CCC", note: 4 },
+    Trill { from: 34, by: 2, before: "COC OCC", after: "OCO CCC", note: 4 },
+];
 
 #[cfg(test)]
 mod tests {
@@ -1245,6 +1468,9 @@ pub fn gm_for_chart(idx: usize, tr: usize) -> i32 {
         78
     } else if n.starts_with("Shakuhachi") {
         77
+    } else if n.starts_with("Dizi") {
+        // GM has no dizi; the flute is closest (the membrane buzz is missing)
+        73
     } else if n.starts_with("Xiao") {
         // GM has no xiao; the shakuhachi is the nearest end-blown flute
         77
@@ -1289,6 +1515,38 @@ mod gm_tests {
         assert_eq!(gm_for_chart(sax, 3), 67);
         let sh = CHARTS.iter().position(|c| c.name.starts_with("Shakuhachi")).unwrap();
         assert_eq!(gm_for_chart(sh, 0), 77);
+    }
+
+    #[test]
+    fn dizi_trills() {
+        // every trill lands on the right number of holes, and its start is the note's usual
+        // fingering or close to it: the low A all closed
+        assert!(DIZI_TRILLS.iter().all(|t| parse(t.before).len() == 6 && parse(t.after).len() == 6));
+        let a = DIZI_TRILLS.iter().find(|t| t.from == 0 && t.by == 2).unwrap();
+        assert_eq!(parse(a.before), vec![1; 6]);
+        assert_eq!(parse(a.after), vec![1, 1, 1, 1, 1, 0]);
+        assert!(DIZI_TRILLS.iter().all(|t| (t.note as usize) < TRILL_NOTES.len()));
+        assert!(DIZI_TRILLS.len() > 120);
+    }
+
+    #[test]
+    fn eight_key_flute() {
+        let c = CHARTS.iter().find(|c| c.name.starts_with("Flute (8-key")).unwrap();
+        // low D: all six holes, no keys
+        let d = parse(lookup(c, 62, false, 0).unwrap().0.states);
+        assert_eq!(d, vec![1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0]);
+        // three F fingerings, one of them the main one
+        assert_eq!(c.fings.iter().filter(|f| f.midi == 65).count(), 3);
+        assert_eq!(c.fings.iter().filter(|f| f.midi == 65 && !f.alt).count(), 1);
+        assert_eq!(chart_for_sound("Irish Flute").map(|x| CHARTS[x.0].name.starts_with("Flute (8-key")), Some(true));
+    }
+
+    #[test]
+    fn dizi_chart() {
+        let d = CHARTS.iter().find(|c| c.name.starts_with("Dizi")).unwrap();
+        assert_eq!(parse(lookup(d, 69, false, 0).unwrap().0.states), vec![1; 6]);
+        assert_eq!(parse(lookup(d, 74, false, 0).unwrap().0.states), vec![1, 1, 1, 0, 0, 0]);
+        assert_eq!(d.fings.iter().filter(|f| f.midi == 91).count(), 2);
     }
 
     #[test]
