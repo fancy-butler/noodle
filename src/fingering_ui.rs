@@ -269,8 +269,10 @@ impl App {
             let heard = if learn { self.reading(tr).map(|r| r.written.round() as i32) } else { None };
             // a wide instrument (the ocarina, seen from above) gets wide cells
             let wide = crate::pipe_art::is_wide(chart);
-            let cw = if chart.name.starts_with("Ocarina") { 156.0 } else if wide { 230.0 } else { 78.0 };
-            let ch = if chart.name.starts_with("Ocarina") { 170.0 } else if wide { 132.0 } else { 230.0 };
+            // keyed woodwinds get bigger pictures, so each key's shape reads at a glance
+            let keyed = chart.holes.iter().filter(|h| matches!(h.0, crate::fingering::Hole::Key | crate::fingering::Hole::KeyL | crate::fingering::Hole::Small)).count() >= 4;
+            let cw = if chart.name.starts_with("Ocarina") { 156.0 } else if wide { 250.0 } else if keyed { 112.0 } else { 78.0 };
+            let ch = if chart.name.starts_with("Ocarina") { 170.0 } else if wide { 140.0 } else if keyed { 300.0 } else { 230.0 };
             let per_row = ((ui.available_width() / cw) as usize).clamp(4, 16);
             egui::ScrollArea::vertical().max_height(ui.ctx().content_rect().height() - 160.0).show(ui, |ui| {
             for row in chart.fings.chunks(per_row) {

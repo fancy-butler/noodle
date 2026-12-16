@@ -699,6 +699,68 @@ fn oc_pt(bx: Rect, x: f32, y: f32) -> Pos2 {
     Pos2::new(bx.left() + (x - 10.0) / 785.0 * bx.width(), bx.top() + (y - 60.0) / 455.0 * bx.height())
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Look {
+    Plain,
+    Spatula,
+    Palm,
+    Octave,
+    Thumb,
+    Roller,
+    Trill,
+    Side,
+}
+
+/// How a woodwind key looks on a chart, from its name.
+fn key_look(name: &str) -> Look {
+    let has = |w: &str| name.contains(w);
+    if has("roller") {
+        Look::Roller
+    } else if has("trill") || name == "tr1" || name == "tr2" || has("bis") || has("sliver") || has("flick") || has("gizmo") {
+        Look::Trill
+    } else if has("octave") || has("register") || has("whisper") {
+        Look::Octave
+    } else if has("palm") {
+        Look::Palm
+    } else if has("b thumb") {
+        Look::Thumb
+    } else if has("side") || has("lever") {
+        Look::Side
+    } else if has("pinky") || has("g♯") || has("e♭") || has("c♯") || has("low ") || has("a key") || has("f key") || has(" f♮") || has("c♮") || has("b♭ key") {
+        Look::Spatula
+    } else {
+        Look::Plain
+    }
+}
+
+/// A pinky key's plate: flat on the side toward the instrument, round where the finger lands.
+fn draw_plate(p: &Painter, r: Rect, right_of_body: bool, fill: Color32, stroke: Stroke) {
+    let big = (r.height() / 2.0).min(255.0) as u8;
+    let small = 1u8;
+    let cr = if right_of_body { eframe::egui::CornerRadius { nw: small, sw: small, ne: big, se: big } } else { eframe::egui::CornerRadius { nw: big, sw: big, ne: small, se: small } };
+    p.rect_filled(r, cr, fill);
+    p.rect_stroke(r, cr, stroke, eframe::egui::StrokeKind::Middle);
+}
+
+/// A teardrop key: a round head at `c` with a tail `len` long in direction `dir`.
+fn draw_drop(p: &Painter, c: Pos2, rad: f32, dir: Vec2, len: f32, fill: Color32, stroke: Stroke) {
+    let tip = c + dir * len.max(rad * 1.6);
+    // tangent points where the tail leaves the circle
+    let ang = (rad / (tip - c).length()).clamp(-1.0, 1.0).asin();
+    let base = dir.angle();
+    let mut pts = vec![tip];
+    // the tail leaves the circle where its sides are tangent: ±(90° − asin(r/d)) from the tip
+    let a0 = base + std::f32::consts::FRAC_PI_2 - ang;
+    let sweep = std::f32::consts::PI + 2.0 * ang;
+    for k in 0..=20 {
+        let a = a0 + sweep * k as f32 / 20.0;
+        pts.push(c + Vec2::new(a.cos(), a.sin()) * rad);
+    }
+    p.add(Shape::convex_polygon(pts.clone(), fill, Stroke::NONE));
+    pts.push(tip);
+    p.add(Shape::line(pts, stroke));
+}
+
 /// Is this chart's picture lying down (wider than tall)? Grids give it wide cells.
 pub fn is_wide(chart: &crate::fingering::Chart) -> bool {
     chart.name.starts_with("Ocarina") || chart_layout(chart).0 > 1.2
@@ -854,6 +916,24 @@ pub fn draw_fingering(p: &Painter, r: Rect, chart: &crate::fingering::Chart, sta
         }
     }
     let small = FontId::proportional((8.5 * u).clamp(8.0, 15.0));
+    // the main column of finger holes (upright instruments): its x, and a body drawn behind it
+    let holes_x: Vec<f32> = spots.iter().filter(|s| s.shape == Shp::Hole).map(|s| pos(s).x).collect();
+    let main_x = if aspect < 1.2 && !holes_x.is_empty() {
+        let mut xs = holes_x.clone();
+        xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        Some(xs[xs.len() / 2])
+    } else {
+        None
+    };
+    if let (Some(x), true) = (main_x, chart.holes.iter().any(|h| matches!(h.0, crate::fingering::Hole::Key | crate::fingering::Hole::KeyL))) {
+        // a keyed woodwind: its body behind the keys
+        let ys: Vec<f32> = spots.iter().filter(|s| s.shape == Shp::Hole && (pos(s).x - x).abs() < bw * 0.1).map(|s| pos(s).y).collect();
+        if let (Some(y0), Some(y1)) = (ys.iter().cloned().reduce(f32::min), ys.iter().cloned().reduce(f32::max)) {
+            let d = spots.iter().find(|s| s.shape == Shp::Hole).map(|s| s.w * bw).unwrap_or(10.0);
+            let body = Rect::from_min_max(Pos2::new(x - d * 0.75, y0 - d * 1.2), Pos2::new(x + d * 0.75, y1 + d * 1.2));
+            p.rect_filled(body, d * 0.75, ink_c.gamma_multiply(0.08));
+        }
+    }
     if aspect > 1.2 {
         // the flute's body: a tube under the keys, from the left hand to the foot
         let y = bx.top() + (if chart.name.starts_with("Flute (8-key") { 0.45 } else { 0.42 }) * bh;
@@ -903,6 +983,22 @@ pub fn draw_fingering(p: &Painter, r: Rect, chart: &crate::fingering::Chart, sta
                     p.circle_stroke(cc, rad, stroke);
                 }
             }
+            Shp::Tag if !matches!(key_look(&chart.holes.get(i).map(|h| h.1.to_lowercase()).unwrap_or_default()), Look::Plain | Look::Side) => {
+                // a named key with a shape of its own: draw the shape (its name is in the caption)
+                let name = chart.holes.get(i).map(|h| h.1.to_lowercase()).unwrap_or_default();
+                let body_x = main_x.unwrap_or(bx.center().x);
+                let rad = (w.min(h) * 0.75).max(3.5);
+                match key_look(&name) {
+                    Look::Octave => draw_drop(p, c, rad, Vec2::new(0.0, 1.0), w.max(h) * 1.1, fill, stroke),
+                    Look::Palm => draw_drop(p, c, rad, Vec2::new(-0.5, 0.86), w.max(h) * 0.9, fill, stroke),
+                    Look::Trill => {
+                        let rr = Rect::from_center_size(c, Vec2::new(h * 1.3, h * 0.8));
+                        p.rect_filled(rr, rr.height() / 2.0, fill);
+                        p.rect_stroke(rr, rr.height() / 2.0, stroke, eframe::egui::StrokeKind::Middle);
+                    }
+                    _ => draw_plate(p, Rect::from_center_size(c, Vec2::new(w, h)), c.x > body_x, fill, stroke),
+                }
+            }
             Shp::Tag => {
                 let rr = Rect::from_center_size(c, Vec2::new(w, h));
                 let round = w.min(h) / 2.0;
@@ -912,10 +1008,50 @@ pub fn draw_fingering(p: &Painter, r: Rect, chart: &crate::fingering::Chart, sta
                 p.text(c, Align2::CENTER_CENTER, s.label, FontId::proportional(fs), if on { paper } else { ink_c.gamma_multiply(0.75) });
             }
             Shp::Key | Shp::Lever | Shp::End => {
-                let rr = Rect::from_center_size(c, Vec2::new(w, h));
-                let round = w.min(h) / 2.0;
-                p.rect_filled(rr, round, fill);
-                p.rect_stroke(rr, round, stroke, eframe::egui::StrokeKind::Middle);
+                // keys drawn the way woodwind charts draw them, so you can tell them apart:
+                // pinky keys as spatulas pointing in to the body, palm and octave keys as
+                // teardrops, thumb keys as half-moons, rollers striped, side keys as slim bars
+                let name = chart.holes.get(i).map(|h| h.1.to_lowercase()).unwrap_or_default();
+                let look = if s.shape == Shp::End { Look::Plain } else { key_look(&name) };
+                let body_x = main_x.unwrap_or(bx.center().x);
+                match look {
+                    Look::Spatula => draw_plate(p, Rect::from_center_size(c, Vec2::new(w.max(h * 1.3), h)), c.x > body_x, fill, stroke),
+                    Look::Palm => draw_drop(p, c, (w.min(h) * 0.6).max(3.0), Vec2::new(-0.5, 0.86), w.max(h) * 0.8, fill, stroke),
+                    Look::Octave => draw_drop(p, c, (w.min(h) * 0.55).max(3.0), Vec2::new(0.0, 1.0), w.max(h) * 1.1, fill, stroke),
+                    Look::Thumb => {
+                        // a half-moon, flat edge up
+                        let rad = (w * 0.5).max(4.0);
+                        let cc = c + Vec2::new(0.0, -rad * 0.35);
+                        let pts: Vec<Pos2> = (0..=18).map(|k| { let a = k as f32 / 18.0 * std::f32::consts::PI; cc + Vec2::new(a.cos() * rad, a.sin() * rad * 0.85) }).collect();
+                        p.add(Shape::convex_polygon(pts.clone(), fill, Stroke::NONE));
+                        let mut ring = pts;
+                        ring.push(ring[0]);
+                        p.add(Shape::line(ring, stroke));
+                    }
+                    Look::Roller => {
+                        let rr = Rect::from_center_size(c, Vec2::new(w, h));
+                        let round = w.min(h) / 2.0;
+                        p.rect_filled(rr, round, fill);
+                        p.rect_stroke(rr, round, stroke, eframe::egui::StrokeKind::Middle);
+                        // the roller's ridges
+                        let lc = if on { paper } else { ink_c.gamma_multiply(0.6) };
+                        for k in [-0.25f32, 0.0, 0.25] {
+                            let x = c.x + k * w;
+                            p.line_segment([Pos2::new(x, rr.top() + h * 0.25), Pos2::new(x, rr.bottom() - h * 0.25)], Stroke::new(1.0_f32, lc));
+                        }
+                    }
+                    Look::Trill => {
+                        let rr = Rect::from_center_size(c, Vec2::new(w.min(h * 1.6) * 0.8, h.min(w) * 0.8));
+                        p.rect_filled(rr, rr.height() / 2.0, fill);
+                        p.rect_stroke(rr, rr.height() / 2.0, stroke, eframe::egui::StrokeKind::Middle);
+                    }
+                    Look::Side | Look::Plain => {
+                        let rr = if look == Look::Side { Rect::from_center_size(c, if w > h { Vec2::new(w, h * 0.7) } else { Vec2::new(w * 0.7, h) }) } else { Rect::from_center_size(c, Vec2::new(w, h)) };
+                        let round = rr.width().min(rr.height()) / 2.0;
+                        p.rect_filled(rr, round, fill);
+                        p.rect_stroke(rr, round, stroke, eframe::egui::StrokeKind::Middle);
+                    }
+                }
             }
         }
         if on && !matches!(s.shape, Shp::Hole | Shp::Double) {
