@@ -241,6 +241,12 @@ impl App {
                 });
             }
             ui.label(RichText::new(format!("Transcribed from: {}.  ? = hard to read on that chart, please confirm.", chart.source)).size(11.0).color(text_dim()));
+            if chart.name.starts_with("Flute (8-key") {
+                ui.label(RichText::new("Read each picture left to right like the flute: the three top-hand holes, then the three bottom-hand ones. Keys on the flute's left side are drawn above the holes (C♮ and B♭ by the top hand, the foot keys E♭ C♯ C at the end); keys on its right side below (G♯, long F, short F). Pressed keys are named under each picture.").size(12.0).color(fg()));
+            }
+            if chart.name.starts_with("Flute (Boehm") {
+                ui.label(RichText::new("Read each picture left to right like the flute: left hand 1-2-3 · G♯ key (up, little finger) · right hand 1-2-3 with the two trill keys above · E♭ key · foot rollers C♯ C B stacked at the end. Underneath: the B♭ thumb lever and the B thumb key; the small B♭ under the right hand is the side lever. Pressed keys are named under each picture.").size(12.0).color(fg()));
+            }
             if learn && (self.mic.is_some() || self.tune_target.is_some() || std::env::var("NOODLE_FAKE_HZ").is_ok()) {
                 self.tuner_panel(ui, chart, tr);
                 ui.add_space(6.0);
@@ -262,8 +268,9 @@ impl App {
             }
             let heard = if learn { self.reading(tr).map(|r| r.written.round() as i32) } else { None };
             // a wide instrument (the ocarina, seen from above) gets wide cells
-            let cw = if chart.name.starts_with("Ocarina") { 156.0 } else { 78.0 };
-            let ch = if chart.name.starts_with("Ocarina") { 170.0 } else { 230.0 };
+            let wide = crate::pipe_art::is_wide(chart);
+            let cw = if chart.name.starts_with("Ocarina") { 156.0 } else if wide { 230.0 } else { 78.0 };
+            let ch = if chart.name.starts_with("Ocarina") { 170.0 } else if wide { 132.0 } else { 230.0 };
             let per_row = ((ui.available_width() / cw) as usize).clamp(4, 16);
             egui::ScrollArea::vertical().max_height(ui.ctx().content_rect().height() - 160.0).show(ui, |ui| {
             for row in chart.fings.chunks(per_row) {

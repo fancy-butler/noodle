@@ -442,28 +442,51 @@ fn chart_layout(chart: &crate::fingering::Chart) -> (f32, Vec<Spot>, Vec<f32>, V
     use crate::fingering::Hole;
     use Shp::*;
     if chart.name.starts_with("Flute (Boehm") {
-        // Boehm flute, drawn like the classic vertical flute chart:
-        // thumb keys left, LH 1-2-3, G♯ for the pinky, RH 1-2-3 with trill keys, E♭, foot rollers
+        // Boehm flute, drawn lying down like the usual flute chart: the left hand's three keys,
+        // the G♯ key for its little finger, the right hand's three with the trill keys above,
+        // the E♭ key, the foot rollers stacked at the end; the thumb keys underneath
         let v = vec![
-            sp(0.22, 0.07, 0.17, 0.12, Key, "B"),     // B thumb
-            sp(0.22, 0.155, 0.12, 0.07, Key, "B♭"),  // B♭ thumb lever
-            sp(0.56, 0.07, 0.19, 0.19, Hole, ""),
-            sp(0.56, 0.17, 0.19, 0.19, Hole, ""),
-            sp(0.56, 0.27, 0.19, 0.19, Hole, ""),
-            sp(0.82, 0.31, 0.15, 0.09, Key, "G♯"),
-            sp(0.56, 0.45, 0.19, 0.19, Hole, ""),
-            sp(0.30, 0.46, 0.06, 0.16, Lever, "B♭"),  // side lever
-            sp(0.76, 0.50, 0.07, 0.07, Dot, "tr1"),
-            sp(0.56, 0.55, 0.19, 0.19, Hole, ""),
-            sp(0.76, 0.60, 0.07, 0.07, Dot, "tr2"),
-            sp(0.56, 0.65, 0.19, 0.19, Hole, ""),
-            sp(0.82, 0.70, 0.15, 0.09, Key, "E♭"),
-            sp(0.56, 0.79, 0.26, 0.07, Lever, "C♯"),  // foot rollers, lying across
-            sp(0.56, 0.86, 0.26, 0.07, Lever, "C"),
-            sp(0.56, 0.93, 0.26, 0.07, Lever, "B"),
-            sp(0.84, 0.90, 0.07, 0.07, Dot, "gizmo"),
+            sp(0.20, 0.82, 0.075, 0.042, Key, "B"),   // B thumb
+            sp(0.10, 0.82, 0.045, 0.03, Key, "B♭"),   // B♭ thumb lever
+            sp(0.17, 0.42, 0.085, 0.085, Hole, ""),
+            sp(0.27, 0.42, 0.085, 0.085, Hole, ""),
+            sp(0.37, 0.42, 0.085, 0.085, Hole, ""),
+            sp(0.45, 0.18, 0.05, 0.03, Key, "G♯"),
+            sp(0.57, 0.42, 0.085, 0.085, Hole, ""),
+            sp(0.515, 0.78, 0.04, 0.022, Key, "B♭"),  // side lever, under the RH 1st
+            sp(0.62, 0.15, 0.026, 0.026, Dot, "tr1"),
+            sp(0.67, 0.42, 0.085, 0.085, Hole, ""),
+            sp(0.72, 0.15, 0.026, 0.026, Dot, "tr2"),
+            sp(0.77, 0.42, 0.085, 0.085, Hole, ""),
+            sp(0.845, 0.42, 0.032, 0.07, Key, "E♭"),
+            sp(0.925, 0.24, 0.06, 0.024, Lever, "C♯"), // foot rollers, stacked
+            sp(0.925, 0.42, 0.06, 0.024, Lever, "C"),
+            sp(0.925, 0.60, 0.06, 0.024, Lever, "B"),
+            sp(0.925, 0.82, 0.022, 0.022, Dot, "gizmo"),
         ];
-        return (0.5, v, vec![0.36], vec![]);
+        return (2.6, v, vec![], vec![]);
+    }
+    if chart.name.starts_with("Flute (8-key") {
+        // the keyed wooden flute lying down the same way: the six holes in a row, the keys
+        // on the flute's left side above them (C♮, B♭, and the foot keys E♭ C♯ C at the end),
+        // the ones on its right side below (G♯, long F, short F)
+        let v = vec![
+            sp(0.15, 0.45, 0.085, 0.085, Hole, ""),   // T1
+            sp(0.20, 0.13, 0.05, 0.028, Key, "C♮"),
+            sp(0.25, 0.45, 0.085, 0.085, Hole, ""),   // T2
+            sp(0.30, 0.13, 0.05, 0.028, Key, "B♭"),
+            sp(0.35, 0.45, 0.085, 0.085, Hole, ""),   // T3
+            sp(0.40, 0.80, 0.05, 0.028, Key, "G♯"),
+            sp(0.47, 0.80, 0.06, 0.024, Lever, "long F"),
+            sp(0.57, 0.45, 0.085, 0.085, Hole, ""),   // B1
+            sp(0.67, 0.45, 0.085, 0.085, Hole, ""),   // B2
+            sp(0.72, 0.80, 0.05, 0.028, Key, "short F"),
+            sp(0.77, 0.45, 0.085, 0.085, Hole, ""),   // B3
+            sp(0.85, 0.13, 0.045, 0.028, Key, "E♭"),
+            sp(0.91, 0.13, 0.045, 0.028, Key, "C♯"),
+            sp(0.97, 0.13, 0.045, 0.028, Key, "C"),
+        ];
+        return (2.6, v, vec![], vec![]);
     }
     if chart.name.starts_with("Saxophone") {
         // the usual sax chart: octave key and palm keys left, LH 1-bis-2-3, G♯ and the low
@@ -676,6 +699,11 @@ fn oc_pt(bx: Rect, x: f32, y: f32) -> Pos2 {
     Pos2::new(bx.left() + (x - 10.0) / 785.0 * bx.width(), bx.top() + (y - 60.0) / 455.0 * bx.height())
 }
 
+/// Is this chart's picture lying down (wider than tall)? Grids give it wide cells.
+pub fn is_wide(chart: &crate::fingering::Chart) -> bool {
+    chart.name.starts_with("Ocarina") || chart_layout(chart).0 > 1.2
+}
+
 /// Hole positions as layout spots (for captions / anything that wants the chart_layout shape).
 fn oc_spots() -> Vec<Spot> {
     let labels = ["L thumb", "L1", "L2", "L3", "L4", "R thumb", "R1", "R2", "R3", "R4", "L sub", "R sub"];
@@ -826,6 +854,11 @@ pub fn draw_fingering(p: &Painter, r: Rect, chart: &crate::fingering::Chart, sta
         }
     }
     let small = FontId::proportional((8.5 * u).clamp(8.0, 15.0));
+    if aspect > 1.2 {
+        // the flute's body: a tube under the keys, from the left hand to the foot
+        let y = bx.top() + (if chart.name.starts_with("Flute (8-key") { 0.45 } else { 0.42 }) * bh;
+        p.line_segment([Pos2::new(bx.left() + 0.08 * bw, y), Pos2::new(bx.left() + 0.96 * bw, y)], Stroke::new((bh * 0.06).max(2.0), ink_c.gamma_multiply(0.18)));
+    }
     for (i, s) in spots.iter().enumerate() {
         let st = states.and_then(|v| v.get(i)).copied();
         let c = pos(s);
@@ -890,7 +923,8 @@ pub fn draw_fingering(p: &Painter, r: Rect, chart: &crate::fingering::Chart, sta
             let rr = Rect::from_center_size(c, Vec2::new(w, h)).expand(2.5);
             p.rect_stroke(rr, w.min(h) / 2.0 + 2.5, Stroke::new((1.6 * u).min(3.0), accent), eframe::egui::StrokeKind::Outside);
         }
-        if !s.label.is_empty() && s.shape != Shp::Valve && s.shape != Shp::Tag && bw > 80.0 {
+        // (a flute lying down names its keys once, in a legend, not on every picture)
+        if !s.label.is_empty() && s.shape != Shp::Valve && s.shape != Shp::Tag && bw > 80.0 && aspect < 1.2 {
             if s.shape == Shp::Lever && s.h > s.w {
                 // upright levers: name underneath
                 p.text(c + Vec2::new(0.0, h / 2.0 + 2.0), Align2::CENTER_TOP, s.label, small.clone(), ink_c.gamma_multiply(if on { 1.0 } else { 0.5 }));

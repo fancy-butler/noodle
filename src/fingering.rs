@@ -937,7 +937,7 @@ pub const CHARTS: &[Chart] = &[
         source: "Grey Larsen, The Essential Guide to Irish Flute and Tin Whistle, p. 454 (low register)",
         holes: &[(Front, "T1"), (KeyL, "C♮ key"), (Front, "T2"), (KeyL, "B♭ key"), (Front, "T3"), (Key, "G♯ key"), (Key, "long F♮ key"), (Front, "B1"), (Front, "B2"), (Key, "short F♮ key"), (Front, "B3"), (KeyL, "E♭ key"), (KeyL, "C♯ key"), (KeyL, "low C♮ key")],
         breaks: &[7],
-        note: "Keyed wooden flute in D (Irish flute): the low register, from Grey Larsen's chart. Keys sit where they are on the flute: C♮, B♭ and the foot keys (E♭, C♯, C) on the left of the holes, G♯ and both F keys on the right. The second octave is the same fingerings blown harder. 'alt' fingerings are the lesser-used ones (small circles on the chart).",
+        note: "Keyed wooden flute in D (Irish flute): the low register, from Grey Larsen's chart. Keys sit where they are on the flute: C♮, B♭ and the foot keys (E♭, C♯, C) on its left side, G♯ and both F keys on its right. The second octave is the same fingerings blown harder. 'alt' fingerings are the lesser-used ones (small circles on the chart).",
         trans: &[("Flute in D", 0)],
         fings: &[
             f(60, "C O C O C O O C C O C O C C"), // C4
