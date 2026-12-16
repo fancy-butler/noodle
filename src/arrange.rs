@@ -182,7 +182,16 @@ pub fn arrange(song_in: &Song, style: ArrStyle, seed: u32) -> Arrangement {
             // violin leads and the clarinet harmonises, both together for the last part
             let cl = [pass(0, 0), harmony(&window(pass(1, 1), dur, half(1)), &sc, -1, beat), window(pass(1, 1), half(1), total)].concat();
             let vn = [soft(harmony(&window(pass(0, 2), half(0), dur), &sc, 1, beat), 0.85), window(pass(1, 3), dur, total)].concat();
+            // the clarinet leads: its recording sits ~2 dB under the violin's, so it plays a bit firmer
+            let cl: Vec<_> = cl.into_iter().map(|mut n| {
+                n.3 = ((n.3 as f32 * 1.35).round() as u8).min(127);
+                n
+            }).collect();
             chans.push((0, cl, Some(Style::Klezmer), lo));
+            let vn: Vec<_> = vn.into_iter().map(|mut n| {
+                n.3 = ((n.3 as f32 * 1.15).round() as u8).min(127);
+                n
+            }).collect();
             chans.push((1, vn, Some(Style::Klezmer), lo));
             parts.push(Part { ch: 0, role: "Clarinet", pack: "Clarinet" });
             parts.push(Part { ch: 1, role: "Violin", pack: "Solo violin" });

@@ -880,6 +880,11 @@ pub struct Engine {
 /// over a piano chord at the same fader. This trims the drum channel so equal faders sound about equal.
 const DRUM_TRIM: f32 = 0.71;
 
+/// Recorded players in an arrangement: sample instruments are normalised to sit level with one
+/// General MIDI voice played live, which left a whole band playing back about 7 dB too quiet
+/// (measured: a klezmer duo at −32 dBFS RMS, peaks at −17). The limiter catches the rest.
+const PART_GAIN: f32 = 2.2;
+
 /// Output ceiling for the limiter (just under the soft clipper's knee).
 const LIM_CEIL: f32 = 0.84;
 
@@ -3296,7 +3301,7 @@ impl Engine {
                     tl[..len].fill(0.0);
                     tr[..len].fill(0.0);
                     n.render(&mut tl[..len], &mut tr[..len]);
-                    let g = n.loudness_trim() * song_vol * self.p.part_vol[ch].get();
+                    let g = n.loudness_trim() * song_vol * self.p.part_vol[ch].get() * PART_GAIN;
                     for i in 0..len {
                         nl[i] += tl[i] * g;
                         nr[i] += tr[i] * g;

@@ -219,6 +219,16 @@ impl App {
                     self.s.favorites.push(cur);
                 }
             }
+            // find a sound by name, right here: typing opens the sound list filtered to it
+            let before = self.sound_search.clone();
+            let te = ui.add(egui::TextEdit::singleline(&mut self.sound_search).id(egui::Id::new("header_search")).hint_text("🔍 Find a sound…").desired_width(150.0));
+            let te = te.on_hover_text("Type an instrument's name (clarinet, dizi, accordion, harp…): the list opens with every match. The keys don't play while you type here.");
+            if self.sound_search != before && !self.sound_search.trim().is_empty() {
+                self.browser = Some(false);
+            }
+            if te.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.sound_search.clear();
+            }
             let cat = match self.category {
                 None => "All sounds".to_string(),
                 Some(99) => "★ Favourites".to_string(),
@@ -685,14 +695,17 @@ impl App {
                     self.walk_pos = 0;
                     self.walk_laps = 0;
                 }
-                if ui.button("▶ Hear it").clicked() {
-                    let sc = &SCALES[sidx];
-                    let root = 60 + ROOTS[self.s.scale_root].1;
-                    let mut up: Vec<u8> = sc.steps.iter().map(|s| root + s).collect();
-                    up.push(root + 12);
-                    let s = song::scale_song(&up, self.p.bpm.get(), self.s.main.0, self.s.main.1);
-                    self.set_song(Some(Arc::new(s)), 0);
-                    let _ = self.tx.send(Cmd::SongPlay(true));
+                // plays the scale by itself: the tune you have loaded stays loaded
+                const HEAR_ID: i32 = 990_001;
+                let on = self.orn_play.ex.load(Relaxed) == HEAR_ID;
+                if ui.button(if on { "■ Stop" } else { "▶ Hear the scale" }).on_hover_text("Plays the scale up and back down; the tune you have loaded stays loaded").clicked() {
+                    if on {
+                        self.orn_play.gen.fetch_add(1, Relaxed);
+                        self.orn_play.ex.store(-1, Relaxed);
+                    } else {
+                        let steps = super::scales_ui::scale_steps(ROOTS[self.s.scale_root].1, SCALES[sidx].steps, 320);
+                        self.orn_help_play(HEAR_ID, steps, ui.ctx().clone());
+                    }
                 }
                 let sp = self.speller();
                 let alt = theory::character(SCALES[sidx].steps).altered;
