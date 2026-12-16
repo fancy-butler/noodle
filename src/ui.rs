@@ -64,6 +64,8 @@ mod write_ui;
 mod jianpu_ui;
 #[path = "theory_ui.rs"]
 mod theory_ui;
+#[path = "grain_ui.rs"]
+mod grain_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -347,7 +349,7 @@ pub struct App {
     ui_bend: f32,
     porta_sent: Option<(bool, u8)>,
     /// each module card's width, last frame (fx, wind, looper, drums, arp, drone)
-    card_w: [f32; 6],
+    card_w: [f32; 16],
     /// the chanter sound last put on the pipes (to tell your own pick from ours)
     chanter_set: Option<(i32, i32)>,
     reg_mouse: Option<(usize, usize)>,
@@ -1059,7 +1061,7 @@ impl App {
             hdr_right_w: 600.0,
             ui_bend: 0.0,
             porta_sent: None,
-            card_w: [280.0, 200.0, 210.0, 580.0, 210.0, 330.0],
+            card_w: [280.0, 200.0, 210.0, 580.0, 210.0, 330.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0, 560.0, 300.0],
             chanter_set: None,
             reg_mouse: None,
             reg_mouse_row: None,
@@ -2233,6 +2235,10 @@ impl eframe::App for App {
                 }
                 if let Some(c) = std::env::var("NOODLE_CHART").ok().and_then(|v| v.parse().ok()) {
                     self.s.learn_chart = Some(c);
+                }
+                if std::env::var_os("NOODLE_GRAIN").is_some() {
+                    self.s.show_grain = true;
+                    self.s.gran_on = true;
                 }
                 if let Some(t) = std::env::var("NOODLE_TRILL").ok().and_then(|v| v.parse().ok()) {
                     self.s.dizi_trill = t;

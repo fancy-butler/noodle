@@ -51,6 +51,7 @@ impl App {
             11 => self.groove_card(ui),
             12 => self.bass_card(ui),
             13 => self.pads_card(ui),
+            14 => self.grain_card(ui),
             _ => self.arp_card(ui),
         }
     }
@@ -152,6 +153,7 @@ impl App {
                 (self.s.show_arp, 4),
                 (self.s.show_loop, 2),
                 (true, 0),
+                (self.s.show_grain, 14),
                 (self.s.show_tape, 8),
                 (self.s.show_xy, 6),
                 (self.s.show_stylo, 10),
@@ -165,7 +167,7 @@ impl App {
                 ids.push(1);
             }
         } else {
-            for (on, id) in [(self.s.show_loop, 2u8), (self.s.show_drone, 5)] {
+            for (on, id) in [(self.s.show_grain, 14u8), (self.s.show_loop, 2), (self.s.show_drone, 5)] {
                 if on {
                     ids.push(id);
                 }
@@ -239,6 +241,7 @@ impl App {
                         2 => self.loop_card(ui),
                         3 => self.drum_card(ui),
                         4 => self.arp_card(ui),
+                        14 => self.grain_card(ui),
                         _ => self.drone_card(ui),
                     }
                     let w = ui.cursor().min.x - x0 - gap;

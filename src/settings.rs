@@ -120,6 +120,11 @@ pub struct Settings {
     pub jianpu_do: i8,
     /// dizi chart: show trill fingerings for this interval (1–4 semitones), 0 = the notes
     pub dizi_trill: u8,
+    /// the Grains device (granular on recorded instruments): shown, on, and its knobs
+    pub show_grain: bool,
+    pub gran_on: bool,
+    #[serde(default = "gran_default")]
+    pub gran: [f32; 7],
     pub hide_modules: bool,
     pub show_loop: bool,
     pub show_drums: bool,
@@ -458,6 +463,9 @@ impl Default for Settings {
             jianpu: false,
             jianpu_do: -1,
             dizi_trill: 0,
+            show_grain: false,
+            gran_on: false,
+            gran: gran_default(),
             hide_modules: false,
             show_loop: true,
             show_drums: true,
@@ -832,4 +840,9 @@ fn theory_first() -> u8 {
 
 fn inst_first() -> u8 {
     2
+}
+
+/// knob positions (0–1): position, scan, size, density, spray, detune, width
+fn gran_default() -> [f32; 7] {
+    [0.3, 0.0, 0.64, 0.36, 0.08, 0.16, 0.6]
 }

@@ -383,6 +383,7 @@ impl App {
             ui.checkbox(&mut self.s.show_tracker, "Tracker");
             ui.checkbox(&mut self.s.show_tape, "Lo-fi tape");
             ui.checkbox(&mut self.s.show_stylo, "Stylophone");
+            ui.checkbox(&mut self.s.show_grain, "Grains (granular, on recorded instruments)");
             if ui.checkbox(&mut self.s.show_drone, "Drone · bagpipes · shruti · harmonium").changed() && !self.s.show_drone {
                 // nothing keeps sounding from a hidden panel
                 self.s.drone_mode = 0;

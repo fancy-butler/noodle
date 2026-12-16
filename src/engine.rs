@@ -194,6 +194,10 @@ pub struct Params {
     pub mix_mute: AtomicU8,
     pub mix_solo: AtomicU8,
     pub pump: AF32,
+    /// the Grains device: granular playback of the recorded instrument (sampler::Gran) —
+    /// on, then position, scan, size (s), density (grains/s), spray, detune (cents), width
+    pub gran_on: AtomicBool,
+    pub gran: [AF32; 7],
     /// the bass sequencer: on, the pattern (bass_step encodings), its length, the root key, the
     /// sound, and its knobs (cutoff, resonance, env mod, decay, accent); the step playing now
     pub bass_on: AtomicBool,
@@ -375,6 +379,8 @@ impl Params {
             mix_mute: AtomicU8::new(0),
             mix_solo: AtomicU8::new(0),
             pump: AF32::new(0.0),
+            gran_on: AtomicBool::new(false),
+            gran: [AF32::new(0.3), AF32::new(0.0), AF32::new(0.12), AF32::new(30.0), AF32::new(0.04), AF32::new(8.0), AF32::new(0.6)],
             bass_on: AtomicBool::new(false),
             bass_steps: std::array::from_fn(|_| AtomicU16::new(0)),
             bass_len: AtomicU8::new(16),
@@ -3112,6 +3118,14 @@ impl Engine {
         let boost = if self.p.pipe_rec.load(Relaxed) && self.p.pipe_mode.load(Relaxed) { 2.0 * self.p.chanter_level.get().clamp(0.0, 1.0) / 0.7 } else { 1.0 };
         if let Some(nat) = self.native.get_mut(MAIN_CH as usize).and_then(|n| n.as_mut()) {
             nat.set_boost(boost);
+        }
+        // the Grains device, on the recorded instruments you play (main sound and layer)
+        let g = &self.p.gran;
+        let gran = crate::sampler::Gran { on: self.p.gran_on.load(Relaxed), pos: g[0].get(), scan: g[1].get(), size: g[2].get(), density: g[3].get(), spray: g[4].get(), detune: g[5].get(), width: g[6].get() };
+        for ch in [MAIN_CH, LAYER_CH] {
+            if let Some(crate::native::Native::Sampler(pl)) = self.native.get_mut(ch as usize).and_then(|n| n.as_mut()) {
+                pl.gran = gran;
+            }
         }
         if self.synths.is_none() {
             out_l.fill(0.0);

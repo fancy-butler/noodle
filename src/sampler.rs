@@ -1002,6 +1002,48 @@ enum Stage {
     Dead,
 }
 
+/// Granular playback (the Omnisphere idea, on your own recordings): instead of playing the
+/// sample straight through, each held note sprays short overlapping grains from around a point
+/// in it — freeze a breath of a drone into a pad, smear a fiddle note into a cloud.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Gran {
+    pub on: bool,
+    /// where in the recording the grains come from, 0 = start, 1 = end
+    pub pos: f32,
+    /// how fast that point moves on while a note is held (0 = frozen, 1 = at the recording's speed)
+    pub scan: f32,
+    /// grain length, seconds
+    pub size: f32,
+    /// grains a second
+    pub density: f32,
+    /// how far from the point each grain may start, as a share of the recording
+    pub spray: f32,
+    /// random detune of each grain, cents
+    pub detune: f32,
+    /// grains spread across the stereo field, 0..1
+    pub width: f32,
+}
+
+impl Default for Gran {
+    fn default() -> Self {
+        Gran { on: false, pos: 0.3, scan: 0.0, size: 0.12, density: 30.0, spray: 0.04, detune: 8.0, width: 0.6 }
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Grain {
+    /// read position, samples
+    pos: f64,
+    step: f64,
+    /// samples played / grain length in samples (0 = free)
+    age: f32,
+    len: f32,
+    gl: f32,
+    gr: f32,
+}
+
+const GRAINS: usize = 16;
+
 #[derive(Clone, Copy)]
 struct Voice {
     r: usize,
@@ -1019,6 +1061,10 @@ struct Voice {
     fade_step: f32,
     sustained: bool,
     age: f32,
+    /// granular: the grains, the time to the next one (samples), and the scan point (samples)
+    grains: [Grain; GRAINS],
+    gnext: f32,
+    gpos: f64,
 }
 
 pub struct Player {
@@ -1040,6 +1086,8 @@ pub struct Player {
     expr: f32,
     /// fixed tuning offset in semitones (accordion musette reeds)
     pub fine: f32,
+    /// granular playback (off unless the Grains device turns it on)
+    pub gran: Gran,
 }
 
 const MAX_VOICES: usize = 96;
@@ -1053,7 +1101,7 @@ impl Player {
         for &(n, v) in &inst.init_cc {
             cc[n as usize] = v;
         }
-        Player { boost: 1.0, inst, sr, voices: Vec::with_capacity(MAX_VOICES), held: Vec::with_capacity(16), cc, sustain: false, bend: 0.0, fine: 0.0, seq: 0, rng: 0x2545_f491, vib_phase: 0.0, vib_amt: 0.0, last_key: None, expr: 1.0 }
+        Player { boost: 1.0, inst, sr, voices: Vec::with_capacity(MAX_VOICES), held: Vec::with_capacity(16), cc, sustain: false, bend: 0.0, fine: 0.0, gran: Gran::default(), seq: 0, rng: 0x2545_f491, vib_phase: 0.0, vib_amt: 0.0, last_key: None, expr: 1.0 }
     }
 
     fn rand(&mut self) -> f32 {
@@ -1147,6 +1195,9 @@ impl Player {
                 fade_step: if legato { 1.0 / (self.legato_xf() * self.sr) } else { 0.0 },
                 sustained: false,
                 age: 0.0,
+                grains: [Grain::default(); GRAINS],
+                gnext: 0.0,
+                gpos: -1.0,
             });
         }
     }
@@ -1301,6 +1352,14 @@ impl Player {
         // portamento time (CC5): 0 → 15 ms, 127 → ~0.8 s to get most of the way there
         let tau = 0.015 + (self.cc[5] as f32 / 127.0).powi(2) * 0.27;
         let porta_k = (-block_t / tau).exp();
+        let gran = self.gran;
+        let mut rng = self.rng;
+        let mut rand = move || {
+            rng ^= rng << 13;
+            rng ^= rng >> 17;
+            rng ^= rng << 5;
+            (rng >> 8) as f32 / (1u32 << 24) as f32
+        };
         for v in self.voices.iter_mut() {
             let r = &inst.regions[v.r];
             let s = &r.sample;
@@ -1377,6 +1436,63 @@ impl Player {
                         v.fade_step = 0.0;
                     }
                 }
+                if gran.on {
+                    // grains: the note never ends on its own; it lasts as long as it's held
+                    let a = v.env * v.fade * base * (e0 + (e1 - e0) * i as f32 / n as f32);
+                    let (start, stop) = (r.offset as f64, (end - 2.0).min(len as f64 - 3.0).max(r.offset as f64 + 4.0));
+                    let span = stop - start;
+                    if v.gpos < 0.0 {
+                        v.gpos = start + gran.pos.clamp(0.0, 1.0) as f64 * span;
+                    }
+                    v.gpos += step * gran.scan as f64;
+                    if v.gpos >= stop {
+                        v.gpos = start + (v.gpos - stop) % span.max(1.0);
+                    }
+                    v.gnext -= 1.0;
+                    if v.gnext <= 0.0 {
+                        v.gnext += sr / gran.density.max(1.0);
+                        if let Some(g) = v.grains.iter_mut().find(|g| g.len == 0.0) {
+                            let glen = (gran.size.max(0.005) * sr) as f32;
+                            let off = (rand() * 2.0 - 1.0) * gran.spray * span as f32;
+                            let det = (rand() * 2.0 - 1.0) * gran.detune / 1200.0;
+                            let gstep = step * 2f64.powf(det as f64);
+                            // keep the whole grain inside the recording
+                            let room = stop - gstep * glen as f64;
+                            let p0 = (v.gpos + off as f64).clamp(start, room.max(start));
+                            let pan = (rand() * 2.0 - 1.0) * gran.width;
+                            let ang = (pan + 1.0) * std::f32::consts::FRAC_PI_4;
+                            *g = Grain { pos: p0, step: gstep, age: 0.0, len: glen, gl: ang.cos() * std::f32::consts::SQRT_2, gr: ang.sin() * std::f32::consts::SQRT_2 };
+                        }
+                    }
+                    // overlapping grains add up: scale so a cloud stays about one note loud
+                    let norm = 1.0 / (gran.density * gran.size).max(1.0).sqrt();
+                    let (mut sl, mut sr_) = (0.0f32, 0.0f32);
+                    for g in v.grains.iter_mut().filter(|g| g.len > 0.0) {
+                        let ip = g.pos as usize;
+                        if ip + 2 >= len {
+                            g.len = 0.0;
+                            continue;
+                        }
+                        let fr = (g.pos - ip as f64) as f32;
+                        let w = {
+                            // a Hann window over the grain
+                            let x = g.age / g.len;
+                            0.5 - 0.5 * (x * std::f32::consts::TAU).cos()
+                        };
+                        let l = s.l[ip] + (s.l[ip + 1] - s.l[ip]) * fr;
+                        let rr = s.r.as_ref().map(|d| d[ip] + (d[ip + 1] - d[ip]) * fr).unwrap_or(l);
+                        sl += l * w * g.gl;
+                        sr_ += rr * w * g.gr;
+                        g.pos += g.step;
+                        g.age += 1.0;
+                        if g.age >= g.len {
+                            g.len = 0.0;
+                        }
+                    }
+                    out_l[i] += sl * a * gl * norm;
+                    out_r[i] += sr_ * a * gr * norm;
+                    continue;
+                }
                 if looping && v.pos >= le && le > ls {
                     v.pos -= le - ls;
                 }
@@ -1418,6 +1534,8 @@ impl Player {
             }
             v.age += block_t;
         }
+        // (the grain randomness ran on its own copy of the generator; move ours on too)
+        self.rng = self.rng.wrapping_mul(1_664_525).wrapping_add(1_013_904_223) | 1;
         self.voices.retain(|v| v.stage != Stage::Dead);
     }
 }
@@ -1470,6 +1588,42 @@ mod tests {
         let (mut l, mut r) = (vec![0.0; 4800], vec![0.0; 4800]);
         p.render(&mut l, &mut r);
         assert!(l.iter().fold(0f32, |a, b| a.max(b.abs())) > 0.02, "C4 sounds");
+    }
+
+    #[test]
+    fn grains_hold_a_short_recording_as_long_as_you_like() {
+        let d = std::env::temp_dir().join("noodle_gran_test");
+        std::fs::create_dir_all(&d).unwrap();
+        wav(&d.join("a.wav"), 440.0, 0.4);
+        std::fs::write(d.join("Test Grains.sfz"), "<region> sample=a.wav pitch_keycenter=69 ampeg_release=0.1\n").unwrap();
+        let inst = Arc::new(load(&d.join("Test Grains.sfz")).unwrap());
+        let rms = |gran: bool| {
+            let mut p = Player::new(inst.clone(), 44100.0);
+            p.gran = Gran { on: gran, ..Gran::default() };
+            p.note_on(69, 100);
+            let (mut l, mut r) = (vec![0.0; 512], vec![0.0; 512]);
+            // 1.5 s in: well past the end of the 0.4 s recording
+            let mut e = 0.0;
+            for b in 0..130 {
+                l.fill(0.0);
+                r.fill(0.0);
+                p.render(&mut l, &mut r);
+                if b >= 70 {
+                    e += l.iter().map(|x| x * x).sum::<f32>();
+                }
+            }
+            (e / (60.0 * 512.0)).sqrt()
+        };
+        assert!(rms(false) < 1e-4, "played straight, the note has ended");
+        assert!(rms(true) > 0.01, "as grains it goes on");
+        // and the grains sound at the note's pitch: count zero crossings over a stretch
+        let mut p = Player::new(inst.clone(), 44100.0);
+        p.gran = Gran { on: true, detune: 0.0, spray: 0.0, width: 0.0, ..Gran::default() };
+        p.note_on(81, 100);
+        let (mut l, mut r) = (vec![0.0; 44100], vec![0.0; 44100]);
+        p.render(&mut l, &mut r);
+        let z = l[4410..].windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count() as f32 / 0.9;
+        assert!((z - 880.0).abs() < 40.0, "{z} Hz");
     }
 
     #[test]
