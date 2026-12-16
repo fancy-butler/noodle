@@ -82,7 +82,7 @@ impl App {
                 (4, "♯ Scales", "Every scale on a staff, up and down, with its notes and degrees — hear it or drill it"),
                 (5, "♫ Chords", "Chord progressions by style — city pop, blues, jazz, bossa, Balkan… — in any key: hear them, see them, drill them"),
                 (1, "✦ Ornaments", "Cuts, taps, rolls, cranns, gracenotes, krekhtsn: on a staff, slowed down"),
-                (2, "🖐 Fingering charts", "Every note of each instrument's chart: pipes, whistles, flutes, recorders, sopilkas, reeds, brass, ocarina"),
+                (2, "🖐 Fingering charts", "Every note of each instrument's chart: pipes, whistles, flutes, recorders, sopilkas, xiao, shakuhachi, reeds, brass, ocarina"),
                 (7, "🎯 Tuner", "A tuner on your mic: chromatic to a tenth of a cent, string instruments in standard and alternate tunings, and an intonation check for a whole instrument"),
                 (8, "🎵 Harmonica", "Diatonic and chromatic harmonicas from Brendan Power's tuning charts — Richter, Paddy Richter, PowerBender, PowerDraw and more — in any key: blow, draw and bends, lit as you play"),
                 (6, "🎸 Strings", "Guitar, bass, ukuleles, mandolin, violin family, banjo: where every note is on the neck, lit as you play, and chord shapes"),

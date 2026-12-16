@@ -109,6 +109,10 @@ pub struct Settings {
     pub layout: u8,     // 0 classic, 1 MiniLab 3
     pub controller: u8, // 0 auto-detect, 1 off, 2 MiniLab 3
     pub score_dark: bool,
+    /// read the score as jianpu (numbered notation) instead of the staff
+    pub jianpu: bool,
+    /// jianpu: where "1" is (pitch class), -1 = from the tune's key
+    pub jianpu_do: i8,
     pub hide_modules: bool,
     pub show_loop: bool,
     pub show_drums: bool,
@@ -442,6 +446,8 @@ impl Default for Settings {
             layout: 0,
             controller: 0,
             score_dark: false,
+            jianpu: false,
+            jianpu_do: -1,
             hide_modules: false,
             show_loop: true,
             show_drums: true,

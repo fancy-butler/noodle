@@ -6,7 +6,8 @@
 // hard to read on the source chart and are flagged in the UI until confirmed.
 //
 // State strings, one character per hole in `holes` order (spaces ignored):
-//   C = closed / pressed, O = open, H = half-covered
+//   C = closed / pressed, O = open, H = half-covered, T = mostly covered (a sliver open)
+// and after a `|`, a playing note shown with the fingering (shakuhachi meri / kari).
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Hole {
@@ -929,20 +930,118 @@ pub const CHARTS: &[Chart] = &[
             f(90, "CCOOOCOOOOOOOOOOOOOCO"), // F#6  RT -2-|---G#
             f(91, "CCOOOCOOOOOOCCOOOOOCO"), // G6  RT -2-|12-G#
         ],
+    },    Chart {
+        name: "Xiao (8-hole, in G)",
+        source: "Fancy Butler's 8-hole xiao chart (slow, normal and strong octaves)",
+        holes: &[(Thumb, "8 · thumb"), (Front, "7"), (Front, "6"), (Front, "5"), (Front, "4"), (Front, "3"), (Front, "2"), (Front, "1")],
+        breaks: &[4],
+        note: "8-hole xiao in G: all holes closed is D4 (5 in 1=G). The low octave is played slow and soft, the middle one normally, the top one strong. Turn on Jianpu to see the numbers for the key you're playing in.",
+        trans: &[("Xiao in G", 0), ("Xiao in F", -2)],
+        fings: &[
+            f(62, "C CCC CCCC"), // D4
+            f(63, "C CCC CCCH"), // D#4
+            f(64, "C CCC CCCO"), // E4
+            f(65, "C CCC CCOO"), // F4
+            f(66, "C CCC COOO"), // F#4
+            f(67, "C CCC OOOO"), // G4
+            f(68, "C CCH OOOO"), // G#4
+            f(69, "C CCO OOOO"), // A4
+            f(70, "C COO OOOO"), // A#4
+            f(71, "C OOO OOOO"), // B4
+            f(72, "O CCC OOOO"), // C5
+            f(73, "O OOO OOOO"), // C#5
+            f(74, "C CCC CCCC"), // D5
+            f(75, "C CCC CCCH"), // D#5
+            f(76, "C CCC CCCO"), // E5
+            f(77, "C CCC CCOO"), // F5
+            f(78, "C CCC COOO"), // F#5
+            f(79, "C CCC OOOO"), // G5
+            f(80, "C CCH OOOO"), // G#5
+            f(81, "C CCO OOOO"), // A5
+            f(82, "C COO OOOO"), // A#5
+            f(83, "C OOO OOOO"), // B5
+            f(84, "C OCC CCOO"), // C6
+            f(85, "O OOO OOOO"), // C#6
+            f(86, "O CCC OOOO"), // D6
+            f(87, "C CCH OOOC"), // D#6
+            f(88, "C CCO OOOC"), // E6
+            f(89, "C COO OOOC"), // F6
+            f(90, "C HCC CCCC"), // F#6
+            f(91, "C OCC OCCC"), // G6
+        ],
+    },
+    Chart {
+        name: "Shakuhachi (5-hole, 1.8 in D)",
+        source: "Fancy Butler's 5-hole shakuhachi chart (otsu, kan and dai kan, with meri)",
+        holes: &[(Thumb, "5 · thumb"), (Front, "4"), (Front, "3"), (Front, "2"), (Front, "1")],
+        breaks: &[3],
+        note: "1.8 shakuhachi: ro (all closed) is D4. meri = chin down (lip covers more of the utaguchi) to bend the note down, dai meri = further; kari = chin up. The kan octave is the otsu fingerings blown harder; dai kan has its own. ◒ = hole mostly covered.",
+        trans: &[("1.8 in D", 0), ("1.6 in E", 2), ("2.0 in C", -2), ("2.1 in B", -3), ("2.4 in A", -5)],
+        fings: &[
+            f(60, "C CC CC|dai meri"), // C4
+            f(61, "C CC CC|meri"), // C#4
+            f(62, "C CC CC|ro"), // D4
+            f(63, "C CC CT|dai meri"), // D#4
+            f(64, "C CC CH|meri"), // E4
+            f(65, "C CC CO|tsu"), // F4
+            f(66, "C CC HO|meri"), // F#4
+            f(67, "C CC OO|re"), // G4
+            f(68, "C CH OO|meri"), // G#4
+            f(69, "C CO OO|chi"), // A4
+            f(70, "C TO CC|dai meri"), // A#4
+            f(71, "C HO CC|meri"), // B4
+            f(72, "C OO CC|ri"), // C5
+            f(73, "H OO CC|hi · meri"), // C#5
+            q(74, "C TC CC|ro"), // D5
+            f(75, "C CC CT|dai meri"), // D#5
+            f(76, "C CC CH|meri"), // E5
+            f(77, "C CC CO|tsu"), // F5
+            f(78, "C CC HO|meri"), // F#5
+            f(79, "C CC OO|re"), // G5
+            f(80, "C CH OO|meri"), // G#5
+            f(81, "C CO OO|chi"), // A5
+            f(82, "C TO CC|dai meri"), // A#5
+            f(83, "C HO CC|meri"), // B5
+            f(84, "C OO CC|hi"), // C6
+            f(85, "H OO CC|meri"), // C#6
+            q(86, "T CC CC|ha · meri"), // D6
+            f(87, "O CC OC"), // D#6
+            f(88, "H CO OO"), // E6
+            f(89, "C CC CT"), // F6
+            f(90, "C CC CO"), // F#6
+            f(91, "C CC OO"), // G6
+            f(92, "C OC OO"), // G#6
+            f(93, "C OC CC"), // A6
+            f(94, "O CC CO"), // A#6
+            f(95, "O CO OO"), // B6
+            f(96, "C CC OC"), // C7
+            f(97, "C OC OC"), // C#7
+            f(98, "C OO CC"), // D7
+        ],
     },
 ];
 
-/// Parsed states (0 open, 1 closed, 2 half) for a chart entry.
+/// Parsed states (0 open, 1 closed, 2 half, 3 three-quarters covered) for a chart entry.
+/// Anything after a `|` is a playing note shown with the fingering (e.g. "meri").
 pub fn parse(states: &str) -> Vec<u8> {
     states
+        .split('|')
+        .next()
+        .unwrap_or("")
         .chars()
         .filter(|c| !c.is_whitespace())
         .map(|c| match c {
             'C' => 1,
             'H' => 2,
+            'T' => 3,
             _ => 0,
         })
         .collect()
+}
+
+/// The playing note after a fingering's `|`, if any ("meri", "dai meri").
+pub fn tip(states: &str) -> Option<&str> {
+    states.split_once('|').map(|x| x.1.trim()).filter(|s| !s.is_empty())
 }
 
 /// Find the fingering for `key`. With `any_octave`, falls back to the same
@@ -976,6 +1075,12 @@ pub fn chart_for_sound(name: &str) -> Option<(usize, usize)> {
     }
     if n.contains("bagpipe") || n.contains("highland") || n.contains("chanter") {
         return find("Great Highland").map(|c| (c, 0));
+    }
+    if n.contains("shakuhachi") {
+        return find("Shakuhachi").map(|c| (c, 0));
+    }
+    if n.contains("xiao") {
+        return find("Xiao").map(|c| (c, 0));
     }
     if n.contains("sopilka") {
         return find("Sopilka").map(|c| (c, 0));
@@ -1138,6 +1243,11 @@ pub fn gm_for_chart(idx: usize, tr: usize) -> i32 {
         74
     } else if n.starts_with("Tin whistle") {
         78
+    } else if n.starts_with("Shakuhachi") {
+        77
+    } else if n.starts_with("Xiao") {
+        // GM has no xiao; the shakuhachi is the nearest end-blown flute
+        77
     } else if n.starts_with("Flute") {
         73
     } else if n.starts_with("Saxophone") {
@@ -1177,5 +1287,23 @@ mod gm_tests {
         let sax = CHARTS.iter().position(|c| c.name == "Saxophone").unwrap();
         assert_eq!(gm_for_chart(sax, 1), 66);
         assert_eq!(gm_for_chart(sax, 3), 67);
+        let sh = CHARTS.iter().position(|c| c.name.starts_with("Shakuhachi")).unwrap();
+        assert_eq!(gm_for_chart(sh, 0), 77);
+    }
+
+    #[test]
+    fn xiao_and_shakuhachi_charts() {
+        let x = CHARTS.iter().find(|c| c.name.starts_with("Xiao")).unwrap();
+        assert_eq!(x.fings.len(), 30);
+        assert_eq!(parse(lookup(x, 73, false, 0).unwrap().0.states), vec![0; 8]);
+        assert_eq!(parse(lookup(x, 63, false, 0).unwrap().0.states)[7], 2);
+        let s = CHARTS.iter().find(|c| c.name.starts_with("Shakuhachi")).unwrap();
+        let ro = lookup(s, 62, false, 0).unwrap().0;
+        assert_eq!(parse(ro.states), vec![1; 5]);
+        assert_eq!(tip(ro.states), Some("ro"));
+        let eb = lookup(s, 63, false, 0).unwrap().0;
+        assert_eq!(parse(eb.states), vec![1, 1, 1, 1, 3]);
+        assert_eq!(tip(eb.states), Some("dai meri"));
+        assert_eq!(chart_for_sound("Shakuhachi").map(|c| CHARTS[c.0].name.starts_with("Shakuhachi")), Some(true));
     }
 }

@@ -578,6 +578,12 @@ impl App {
             let lbl = if self.s.score_dark { "🌙 Dark staff" } else { "☀ Paper staff" };
             ui.toggle_value(&mut self.s.score_dark, lbl).on_hover_text("Staff colours");
             if self.s.view != 0 {
+                ui.toggle_value(&mut self.s.jianpu, "123 Jianpu").on_hover_text("Read the tune in jianpu (numbered notation): 1–7 are the degrees of the major scale on the key shown as 1=, dots above and below change the octave, underlines halve a beat, – holds it, 0 is a rest");
+                if self.s.jianpu {
+                    self.jp_key_picker(ui);
+                }
+            }
+            if self.s.view != 0 && !self.s.jianpu {
                 let names = ["Staff: auto", "Treble", "Treble 8 (an octave down)", "Grand staff"];
                 let tips = [
                     "A tune's melody on one treble staff (an octave-down treble for low ones), songs with a bass part on the grand staff",

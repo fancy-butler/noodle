@@ -152,7 +152,9 @@ impl App {
                                 if e.check {
                                     flagged = true;
                                 }
-                                format!("{prefix}{}{}{}", if speller.name(k % 12).len() > 0 { name } else { String::new() }, if exact { "" } else { " (8va)" }, if e.check { " ?" } else { "" })
+                                let jp = if self.s.jianpu { format!(" · {}", self.jp_chart_text(chart, tr as i32, k)) } else { String::new() };
+                                let tip = crate::fingering::tip(e.states).map(|t| format!("\n{t}")).unwrap_or_default();
+                                format!("{prefix}{}{jp}{}{}{tip}", if speller.name(k % 12).len() > 0 { name } else { String::new() }, if exact { "" } else { " (8va)" }, if e.check { " ?" } else { "" })
                             }
                             None => format!("{prefix}{name} — not on this instrument"),
                         };
@@ -253,7 +255,9 @@ impl App {
                 for (i, e) in row.iter().enumerate() {
                     let cell = Rect::from_min_size(r.min + Vec2::new(i as f32 * cw, 0.0), Vec2::new(cw - 2.0, ch));
                     let st = parse(e.states);
-                    let label = format!("{}{}{}", theory::note_name_oct(e.midi), if e.alt { " alt" } else { "" }, if e.check { " ?" } else { "" });
+                    let jp = if self.s.jianpu { format!(" {}", self.jp_chart_text(chart, tr, (e.midi as i32 + tr).clamp(0, 127) as u8)) } else { String::new() };
+                    let tip = crate::fingering::tip(e.states).map(|t| format!("\n{t}")).unwrap_or_default();
+                    let label = format!("{}{jp}{}{}{tip}", theory::note_name_oct(e.midi), if e.alt { " alt" } else { "" }, if e.check { " ?" } else { "" });
                     let label = if chart.name.starts_with("Sax") { format!("{label} wr.") } else { label };
                     if resp.hovered() && resp.hover_pos().map(|p| cell.contains(p)).unwrap_or(false) {
                         ui.painter().rect_filled(cell, 6.0, LIVE.gamma_multiply(0.12));

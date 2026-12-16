@@ -73,7 +73,7 @@ impl App {
                 out.push((sc + 0.05, format!("📁 {stem} ·{ext}"), Source::File(f.clone())));
             }
         }
-        if let Some(book) = self.coll.book() {
+        if let Some(book) = self.coll[0].book() {
             for t in &book.tunes {
                 let sc = score(title, &t.name);
                 if sc > 0.3 {
@@ -141,8 +141,8 @@ impl App {
         use crate::sets;
         let mut open = None;
         // the collections have to be loaded to be searched
-        if matches!(self.coll.status(), crate::collections::Status::Idle) && crate::collections::downloaded(&crate::collections::SOURCES[0]) {
-            self.coll.start(&crate::collections::SOURCES[0], false, ctx.clone());
+        if matches!(self.coll[0].status(), crate::collections::Status::Idle) && crate::collections::downloaded(&crate::collections::SOURCES[0]) {
+            self.coll[0].start(&crate::collections::SOURCES[0], false, ctx.clone());
         }
         if matches!(self.tunes.status(), crate::session::Status::Idle) && crate::session::downloaded() {
             self.tunes.start(false, ctx.clone());
@@ -476,7 +476,7 @@ impl App {
                 }
             }); }
             ui.horizontal(|ui| {
-                for (t, n) in [(5u8, "🗂 Sets".to_string()), (4u8, "📁 My files".to_string()), (0, "☘ The Session".to_string()), (3, format!("🎻 {}", crate::collections::SOURCES[0].tab)), (1, "✎ Paste ABC".to_string())] {
+                for (t, n) in [(5u8, "🗂 Sets".to_string()), (4u8, "📁 My files".to_string()), (0, "☘ The Session".to_string()), (3, format!("🎻 {}", crate::collections::SOURCES[0].tab)), (6, format!("♫ {}", crate::collections::SOURCES[1].tab)), (1, "✎ Paste ABC or jianpu".to_string())] {
                     if ui.selectable_label(self.tune_tab == t, RichText::new(n).size(14.0)).clicked() {
                         self.tune_tab = t;
                     }
@@ -503,12 +503,27 @@ impl App {
                 }
                 1 => {
                     ui.label(RichText::new("Paste a tune in ABC notation — from abcnotation.com, Norbeck's, FolkWiki, John Chambers' klezmer collection, a tune book, anywhere. Several tunes at once is fine.").size(12.0).color(text_dim()));
+                    ui.label(RichText::new("Or type jianpu (numbered notation): 1=D 2/4 then the numbers — q5 a quaver, s5 a semiquaver, 5. dotted, 5 - held, 1' up an octave, 1, down, #4 b7, 0 a rest, | bars.").size(12.0).color(text_dim()));
                     egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
-                        ui.add(egui::TextEdit::multiline(&mut self.abc_paste).font(egui::TextStyle::Monospace).desired_rows(16).desired_width(f32::INFINITY).hint_text("X:1\nT:Name\nM:6/8\nK:D\n|:FAA dAA|…"));
+                        ui.add(egui::TextEdit::multiline(&mut self.abc_paste).font(egui::TextStyle::Monospace).desired_rows(16).desired_width(f32::INFINITY).hint_text("X:1\nT:Name\nM:6/8\nK:D\n|:FAA dAA|…\n\n— or jianpu —\n1=F 2/4\n3 q3 q5 | q6 q1' q1' q6 | 5 q5 q6 | 5 - |"));
                     });
                     ui.horizontal(|ui| {
                         if ui.button("▶ Load").clicked() {
-                            let tunes = crate::abc::split_tunes(&self.abc_paste);
+                            let tunes = if crate::jianpu::looks_like(&self.abc_paste) {
+                                match crate::jianpu::to_abc(&self.abc_paste) {
+                                    Ok(a) => {
+                                        // read it back in numbers, the way it was written
+                                        self.s.jianpu = true;
+                                        crate::abc::split_tunes(&a)
+                                    }
+                                    Err(e) => {
+                                        self.load_err = Some(e);
+                                        Vec::new()
+                                    }
+                                }
+                            } else {
+                                crate::abc::split_tunes(&self.abc_paste)
+                            };
                             if tunes.len() > 1 {
                                 self.abc_file = tunes;
                                 self.tune_tab = 2;
@@ -522,7 +537,12 @@ impl App {
                     });
                 }
                 3 => {
-                    if let Some(t) = self.collection_tab(ui, ctx) {
+                    if let Some(t) = self.collection_tab(ui, ctx, 0) {
+                        load = Some(t);
+                    }
+                }
+                6 => {
+                    if let Some(t) = self.collection_tab(ui, ctx, 1) {
                         load = Some(t);
                     }
                 }
@@ -693,22 +713,30 @@ impl App {
     }
 
     /// A downloaded ABC collection (John Chambers' klezmer tunes): returns ABC to load.
-    pub(super) fn collection_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) -> Option<String> {
+    pub(super) fn collection_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, si: usize) -> Option<String> {
         use crate::collections::{self as coll, Status, SOURCES};
-        let src = &SOURCES[0];
+        let src = &SOURCES[si];
         let mut load = None;
-        if matches!(self.coll.status(), Status::Idle) && coll::downloaded(src) {
-            self.coll.start(src, false, ctx.clone());
+        // the search and selection are per collection
+        if self.coll_src != si {
+            self.coll_src = si;
+            self.coll_q.clear();
+            self.coll_kind.clear();
+            self.coll_sel = None;
         }
-        match self.coll.status() {
-            Status::Idle | Status::Failed(_) if !coll::downloaded(src) || matches!(self.coll.status(), Status::Failed(_)) => {
-                if let Status::Failed(e) = self.coll.status() {
+        let lo = self.coll[si].clone();
+        if matches!(lo.status(), Status::Idle) && coll::downloaded(src) {
+            lo.start(src, false, ctx.clone());
+        }
+        match lo.status() {
+            Status::Idle | Status::Failed(_) if !coll::downloaded(src) || matches!(lo.status(), Status::Failed(_)) => {
+                if let Status::Failed(e) = lo.status() {
                     ui.label(RichText::new(e).color(BAD));
                 }
                 ui.label(src.blurb);
-                ui.label(RichText::new(format!("Noodle downloads the tune files (a few hundred small text files, about 1 MB) straight from the collection's site at MIT into\n{}", coll::dir(src).display())).size(12.0).color(text_dim()));
-                if ui.button(RichText::new("⬇ Download the klezmer tunes").size(15.0)).clicked() {
-                    self.coll.start(src, true, ctx.clone());
+                ui.label(RichText::new(format!("Noodle downloads the tune files ({}) into\n{}", src.size, coll::dir(src).display())).size(12.0).color(text_dim()));
+                if ui.button(RichText::new(src.button).size(15.0)).clicked() {
+                    lo.start(src, true, ctx.clone());
                 }
             }
             Status::Working(msg) => {
@@ -718,21 +746,21 @@ impl App {
                 });
             }
             _ => {
-                let Some(book) = self.coll.book() else {
+                let Some(book) = lo.book() else {
                     ui.spinner();
                     return None;
                 };
                 ui.horizontal(|ui| {
-                    if ui.add(egui::TextEdit::singleline(&mut self.coll_q).hint_text(format!("🔍 search {} klezmer tunes…", book.tunes.len())).desired_width(300.0)).changed() {
+                    if ui.add(egui::TextEdit::singleline(&mut self.coll_q).hint_text(format!("🔍 search {} {}…", book.tunes.len(), src.noun)).desired_width(300.0)).changed() {
                         self.coll_sel = None;
                     }
-                    let kl = if self.coll_kind.is_empty() { "All types".to_string() } else { self.coll_kind.clone() };
+                    let kl = if self.coll_kind.is_empty() { "All types".to_string() } else { cap(&self.coll_kind) };
                     egui::ComboBox::from_id_salt("coll_kind").selected_text(kl).show_ui(ui, |ui| {
                         if ui.selectable_value(&mut self.coll_kind, String::new(), "All types").changed() {
                             self.coll_sel = None;
                         }
                         for k in &book.kinds {
-                            if ui.selectable_value(&mut self.coll_kind, k.clone(), k).changed() {
+                            if ui.selectable_value(&mut self.coll_kind, k.clone(), cap(k)).changed() {
                                 self.coll_sel = None;
                             }
                         }
@@ -754,7 +782,7 @@ impl App {
                             for &i in &hits {
                                 let t = &book.tunes[i];
                                 let key = t.versions.first().map(|v| v.key.as_str()).unwrap_or("");
-                                let kind = if t.kind.is_empty() { String::new() } else { format!("  ·  {}", t.kind) };
+                                let kind = if t.kind.is_empty() { String::new() } else { format!("  ·  {}", cap(&t.kind)) };
                                 let r = ui.selectable_label(self.coll_sel == Some(i), format!("{}{} · {}", t.name, kind, key));
                                 if r.clicked() {
                                     self.coll_sel = Some(i);
@@ -772,7 +800,7 @@ impl App {
                         ui.label(RichText::new(&t.name).size(20.0).strong());
                         let mut line = vec![];
                         if !t.kind.is_empty() {
-                            line.push(t.kind.clone());
+                            line.push(cap(&t.kind));
                         }
                         if !t.meter.is_empty() {
                             line.push(t.meter.clone());
@@ -794,16 +822,30 @@ impl App {
                             if ui.button(RichText::new("▶ Load").size(15.0)).clicked() {
                                 load = Some(v.text.clone());
                             }
+                            // jianpu or ABC under it (the Chinese songs default to jianpu)
+                            let mut jp = self.s.jianpu || si == 1;
+                            if ui.toggle_value(&mut jp, "123 Jianpu").on_hover_text("Show the tune in jianpu (numbered notation) instead of ABC").changed() {
+                                self.s.jianpu = jp;
+                            }
                         });
+                        let jp = self.s.jianpu || si == 1;
+                        let key = (si, self.coll_sel.unwrap_or(0), vi);
+                        if jp && self.coll_jp.as_ref().map(|c| c.0 != key).unwrap_or(true) {
+                            self.coll_jp = Some((key, crate::jianpu::from_abc(&v.text).unwrap_or_default()));
+                        }
+                        let shown = if jp { self.coll_jp.as_ref().map(|c| c.1.clone()).unwrap_or_default() } else { v.text.clone() };
+                        if jp && ui.small_button("📋 Copy jianpu").clicked() {
+                            ui.ctx().copy_text(shown.clone());
+                        }
                         egui::ScrollArea::vertical().id_salt("coll_abc").max_height(avail - 110.0).show(ui, |ui| {
-                            ui.label(RichText::new(&v.text).monospace().size(11.5));
+                            ui.label(RichText::new(&shown).monospace().size(if jp { 14.0 } else { 11.5 }));
                         });
                     });
                 });
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(format!("{} · {} files", src.credit, book.files)).size(11.0).color(text_dim()));
                     if ui.small_button("↻ Update").clicked() {
-                        self.coll.start(src, true, ctx.clone());
+                        lo.start(src, true, ctx.clone());
                     }
                     ui.hyperlink_to(RichText::new("Collection home").size(11.0), src.home);
                 });
@@ -1064,5 +1106,14 @@ impl App {
         } else if close {
             self.show_results = false;
         }
+    }
+}
+
+/// "shanxi" → "Shanxi", for kinds and places shown in lists.
+fn cap(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+        None => String::new(),
     }
 }

@@ -13,6 +13,8 @@ mod accordion;
 mod analog;
 mod bass;
 mod harp;
+mod jianpu;
+mod kern;
 mod transcribe;
 mod arrange;
 mod chip;

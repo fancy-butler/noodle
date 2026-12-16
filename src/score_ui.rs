@@ -198,6 +198,11 @@ impl App {
     }
 
     pub(super) fn score(&self, ui: &mut egui::Ui, rect: Rect) {
+        if self.s.jianpu {
+            let song = self.song.clone();
+            self.jianpu_strip(ui, rect, song.as_ref(), self.view_pos());
+            return;
+        }
         // an arrangement: a staff for each part that plays notes (not the drones), top to bottom
         if let (Some(a), true) = (&self.arr, self.arr_loaded) {
             let staves: Vec<(&'static str, Arc<Song>, u8)> = a.parts.iter().filter(|p| p.role != "Drones").filter_map(|p| a.staves.get(&p.ch).cloned().map(|s| (p.role, s, p.ch))).collect();

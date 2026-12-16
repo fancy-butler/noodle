@@ -60,6 +60,8 @@ mod welcome_ui;
 mod jam_ui;
 #[path = "write_ui.rs"]
 mod write_ui;
+#[path = "jianpu_ui.rs"]
+mod jianpu_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -429,7 +431,12 @@ pub struct App {
     /// the song the Tunes library last saw (a new one switches to the tune)
     lib_song: usize,
     tunes: crate::session::Loader,
-    coll: crate::collections::Loader,
+    /// one loader per downloadable collection (collections::SOURCES)
+    coll: [crate::collections::Loader; 2],
+    /// which collection the shared browser state (search, selection) belongs to
+    coll_src: usize,
+    /// the selected collection tune as jianpu text: ((collection, tune, version), text)
+    coll_jp: Option<((usize, usize, usize), String)>,
     coll_q: String,
     coll_kind: String,
     coll_sel: Option<usize>,
@@ -1115,6 +1122,8 @@ impl App {
             lib_song: usize::MAX,
             tunes: Default::default(),
             coll: Default::default(),
+            coll_src: 0,
+            coll_jp: None,
             coll_q: String::new(),
             coll_kind: String::new(),
             coll_sel: None,
@@ -2158,9 +2167,15 @@ impl eframe::App for App {
                         self.set_match_all(c);
                     }
                 }
+                if std::env::var_os("NOODLE_JIANPU").is_some() {
+                    // screenshots: the score in jianpu
+                    self.s.jianpu = true;
+                    self.s.view = 2;
+                }
                 if let Ok(f) = std::env::var("NOODLE_ABC") {
-                    // screenshots/tests: load an ABC tune, optionally moved to another key
+                    // screenshots/tests: load an ABC tune (or typed jianpu), optionally moved to another key
                     if let Ok(t) = std::fs::read_to_string(f) {
+                        let t = if crate::jianpu::looks_like(&t) { crate::jianpu::to_abc(&t).unwrap_or(t) } else { t };
                         self.load_abc(&t);
                         if let Some(k) = std::env::var("NOODLE_SONG_KEY").ok().and_then(|v| v.parse().ok()) {
                             self.set_song_key(k);

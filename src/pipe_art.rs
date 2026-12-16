@@ -758,7 +758,12 @@ pub fn draw_fingering(p: &Painter, r: Rect, chart: &crate::fingering::Chart, sta
     let a = if ghost { 0.45 } else { 1.0 };
     let u = (r.height() / 200.0).clamp(0.8, 3.2).min(r.width() / 70.0).max(0.8);
     let label_h = 22.0 * u.min(1.8);
+    // a second line is a playing note (shakuhachi meri…): written under the picture
+    let (label, tip) = label.split_once('\n').unwrap_or((label, ""));
     p.text(Pos2::new(r.center().x, r.top() + 2.0), Align2::CENTER_TOP, label, FontId::proportional(15.0 * u.min(1.8)), ink.gamma_multiply(a));
+    if !tip.is_empty() {
+        p.text(Pos2::new(r.center().x, r.bottom() - 1.0), Align2::CENTER_BOTTOM, tip, FontId::proportional(12.0 * u.min(1.6)), Color32::from_rgb(0xe0, 0x7a, 0x20).gamma_multiply(a));
+    }
     let (aspect, spots, dividers, hands) = chart_layout(chart);
     // valve combination / pressed keys, written underneath like a chart caption
     let accent = Color32::from_rgb(0xff, 0x8a, 0x3d).gamma_multiply(a);
@@ -810,6 +815,8 @@ pub fn draw_fingering(p: &Painter, r: Rect, chart: &crate::fingering::Chart, sta
         let (w, h) = (s.w * bw, s.h * bw);
         let on = st == Some(1);
         let half = st == Some(2);
+        // mostly covered: all but a sliver at the bottom
+        let most = st == Some(3);
         let fill = if on { ink_c } else { paper };
         let stroke = Stroke::new((1.4 * u).min(2.5), ink_c);
         match s.shape {
@@ -826,6 +833,13 @@ pub fn draw_fingering(p: &Painter, r: Rect, chart: &crate::fingering::Chart, sta
                 p.circle_filled(c, rad, fill);
                 if half {
                     let pts: Vec<Pos2> = (0..=16).map(|k| { let t = std::f32::consts::FRAC_PI_2 + k as f32 / 16.0 * std::f32::consts::PI; c + Vec2::new(t.cos(), t.sin()) * rad }).collect();
+                    p.add(Shape::convex_polygon(pts, ink_c, Stroke::NONE));
+                }
+                if most {
+                    // filled down to three quarters of the way, a crescent open at the bottom
+                    let cut = 0.5f32; // the chord sits half a radius below the centre
+                    let a0 = cut.asin();
+                    let pts: Vec<Pos2> = (0..=24).map(|k| { let t = std::f32::consts::PI - a0 + k as f32 / 24.0 * (std::f32::consts::PI + 2.0 * a0); c + Vec2::new(t.cos(), t.sin()) * rad }).collect();
                     p.add(Shape::convex_polygon(pts, ink_c, Stroke::NONE));
                 }
                 p.circle_stroke(c, rad, stroke);

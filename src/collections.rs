@@ -19,15 +19,63 @@ pub struct Source {
     pub credit: &'static str,
     pub home: &'static str,
     pub blurb: &'static str,
+    /// the download button and what it fetches
+    pub button: &'static str,
+    pub size: &'static str,
+    /// what the search box says it searches
+    pub noun: &'static str,
+    /// a fixed list of files (path under `index`, saved name) instead of a folder listing
+    pub list: Option<fn() -> Vec<(String, String)>>,
+    /// each downloaded file turned into ABC (saved as name.abc)
+    pub convert: Option<fn(&[u8]) -> Option<String>>,
 }
 
-pub const SOURCES: [Source; 1] = [Source {
+/// The Essen collection's Chinese songs: (folder, file prefix, count, digits) plus the
+/// "b" variants in the Han set.
+fn essen_china() -> Vec<(String, String)> {
+    let mut v = Vec::new();
+    for (folder, prefix, n, w) in [("han", "han", 1161, 4), ("natmin", "natmn", 206, 3), ("shanxi", "shanx", 802, 3), ("xinhua", "china", 10, 2)] {
+        for i in 1..=n {
+            let f = format!("{prefix}{i:0w$}.krn");
+            v.push((format!("{folder}/{f}"), f));
+        }
+    }
+    for i in (339..=401).filter(|i| *i != 369) {
+        let f = format!("han{i:04}b.krn");
+        v.push((format!("han/{f}"), f));
+    }
+    v
+}
+
+fn kern_abc(b: &[u8]) -> Option<String> {
+    crate::kern::to_abc(&crate::kern::decode(b))
+}
+
+pub const SOURCES: [Source; 2] = [Source {
     key: "klezmer",
     tab: "Klezmer",
     index: "https://trillian.mit.edu/~jc/music/abc/Klezmer/",
     credit: "John Chambers' klezmer ABC collection (MIT), transcribed and gathered by him and many contributors",
     home: "https://trillian.mit.edu/~jc/music/abc/",
     blurb: "John Chambers' klezmer collection: freylekhs, bulgars, horas, khosidls, terkishers, doinas and waltzes, many from Klez Kamp, KlezCamp and the standard books, most with chords. Several tunes come in more than one key; they're grouped as versions.",
+    button: "⬇ Download the klezmer tunes",
+    size: "a few hundred small text files, about 1 MB, straight from the collection's site at MIT",
+    noun: "klezmer tunes",
+    list: None,
+    convert: None,
+},
+Source {
+    key: "china",
+    tab: "Chinese folk songs",
+    index: "https://raw.githubusercontent.com/ccarh/essen-folksong-collection/main/asia/china/",
+    credit: "Chinese songs of the Essen Folksong Collection (Helmut Schaffrath), Humdrum edition by CCARH, Stanford — for personal use",
+    home: "https://github.com/ccarh/essen-folksong-collection",
+    blurb: "About 2,240 Chinese folk songs from the Essen Folksong Collection: Han songs from many provinces, 800 from Shanxi, and songs of China's national minorities. Titles are in pinyin; they're sorted by province. Turn on 123 Jianpu in the score to read them in numbers.",
+    button: "⬇ Download the Chinese folk songs",
+    size: "about 2,240 small files, 4 MB, from the CCARH collection on GitHub",
+    noun: "Chinese folk songs",
+    list: Some(essen_china),
+    convert: Some(kern_abc),
 }];
 
 pub struct Version {
@@ -173,8 +221,10 @@ fn download(src: &Source, me: &Loader, ctx: &eframe::egui::Context) -> Result<()
     std::fs::create_dir_all(&d).map_err(|e| format!("{}: {e}", d.display()))?;
     me.set(Status::Working("Reading the collection's file list…".into()));
     ctx.request_repaint();
-    let html = String::from_utf8_lossy(&get(src.index, 8 << 20)?).to_string();
-    let links = abc_links(&html);
+    let links = match src.list {
+        Some(f) => f(),
+        None => abc_links(&String::from_utf8_lossy(&get(src.index, 8 << 20)?)),
+    };
     if links.is_empty() {
         return Err("The collection's page had no tune files on it — the site may have moved.".into());
     }
@@ -183,15 +233,28 @@ fn download(src: &Source, me: &Loader, ctx: &eframe::egui::Context) -> Result<()
     let done = Arc::new(AtomicUsize::new(0));
     let failed = Arc::new(AtomicUsize::new(0));
     let mut workers = Vec::new();
-    for _ in 0..6 {
+    for _ in 0..8 {
         let (jobs, done, failed, d, me, ctx) = (jobs.clone(), done.clone(), failed.clone(), d.clone(), me.clone(), ctx.clone());
         let base = src.index.to_string();
+        let convert = src.convert;
         workers.push(std::thread::spawn(move || loop {
             let Some((href, name)) = jobs.lock().ok().and_then(|mut j| j.pop()) else { break };
+            let name = if convert.is_some() { format!("{name}.abc") } else { name };
             let path = d.join(&name);
             if !path.exists() {
                 match get(&format!("{base}{href}"), 4 << 20) {
                     Ok(b) => {
+                        let b = match convert {
+                            Some(c) => match c(&b) {
+                                Some(a) => a.into_bytes(),
+                                None => {
+                                    // an empty song in the collection: nothing to keep
+                                    let _ = done.fetch_add(1, Ordering::Relaxed);
+                                    continue;
+                                }
+                            },
+                            None => b,
+                        };
                         let tmp = d.join(format!("{name}.part"));
                         if std::fs::write(&tmp, &b).and_then(|_| std::fs::rename(&tmp, &path)).is_err() {
                             failed.fetch_add(1, Ordering::Relaxed);
@@ -234,8 +297,8 @@ fn clean_title(t: &str) -> String {
 }
 
 fn kind_of(r: &str, title: &str) -> String {
-    let first = r.split(',').next().unwrap_or("").trim().to_lowercase();
-    classify(&first).or_else(|| classify(&title.to_lowercase())).or_else(|| classify(&r.to_lowercase())).unwrap_or(first)
+    let first = r.split(',').next().unwrap_or("").trim();
+    classify(&first.to_lowercase()).or_else(|| classify(&title.to_lowercase())).or_else(|| classify(&r.to_lowercase())).unwrap_or_else(|| first.to_lowercase())
 }
 
 fn classify(s: &str) -> Option<String> {
@@ -365,6 +428,16 @@ mod tests {
         let names: Vec<&str> = l.iter().map(|x| x.1.as_str()).collect();
         assert_eq!(names, vec!["Bulg_Odessa1.abc", "Boiereasca_Bb.abc", "Oi Shloimele.abc", "Freylekhs.ABC"]);
         assert_eq!(l[2].0, "Oi%20Shloimele.abc");
+    }
+
+    #[test]
+    fn the_chinese_list_matches_the_collection() {
+        let l = essen_china();
+        assert_eq!(l.len(), 2241);
+        assert!(l.iter().any(|x| x.0 == "han/han0401b.krn"));
+        assert!(!l.iter().any(|x| x.0 == "han/han0369b.krn"));
+        assert!(l.iter().any(|x| x.0 == "xinhua/china10.krn"));
+        assert!(l.iter().any(|x| x.0 == "natmin/natmn206.krn"));
     }
 
     #[test]
