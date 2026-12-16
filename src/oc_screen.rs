@@ -168,7 +168,55 @@ impl App {
             let pr = Rect::from_min_max(Pos2::new(small.left() + 14.0, small.top() + 44.0), Pos2::new(small.right() - 14.0, small.bottom() - 14.0));
             crate::pipe_art::draw_ocarina(&p, pr, next_st.as_deref(), 0.55, glaze);
         } else {
-            p.text(small.center(), Align2::CENTER_CENTER, "Load a tune (Walk it, Game\nor a song) and the next\nnote shows up here", FontId::proportional(13.0), text_dim());
+            // no tune: the scale you've picked (C major if none), an octave of it on this
+            // ocarina — click one to hear it
+            let (root, steps, sname) = if self.scale_on {
+                let sc = &SCALES[self.s.scale_idx.min(SCALES.len() - 1)];
+                (ROOTS[self.s.scale_root].1, sc.steps, format!("{} {}", ROOTS[self.s.scale_root].0, sc.name))
+            } else {
+                (0, &[0u8, 2, 4, 5, 7, 9, 11][..], "C major".to_string())
+            };
+            let mut notes: Vec<(u8, Vec<u8>)> = Vec::new();
+            for e in chart.fings.iter().filter(|e| !e.alt) {
+                let k = (e.midi as i32 + tr as i32).clamp(0, 127) as u8;
+                // from the first tonic up: an octave of the scale
+                let deg = ((k as i32 - root as i32).rem_euclid(12)) as u8;
+                if notes.is_empty() && deg != 0 {
+                    continue;
+                }
+                if steps.contains(&deg) && notes.last().map(|n| n.0 != k).unwrap_or(true) {
+                    notes.push((k, parse(e.states)));
+                }
+                if notes.len() == 8 {
+                    break;
+                }
+            }
+            p.text(Pos2::new(small.center().x, small.top() + 10.0), Align2::CENTER_TOP, sname, FontId::proportional(17.0), text_dim());
+            p.text(Pos2::new(small.center().x, small.bottom() - 8.0), Align2::CENTER_BOTTOM, "Pick a scale in Play, or load a tune: the next note shows here", FontId::proportional(11.0), text_dim().gamma_multiply(0.8));
+            let grid = Rect::from_min_max(Pos2::new(small.left() + 10.0, small.top() + 40.0), Pos2::new(small.right() - 10.0, small.bottom() - 26.0));
+            let cols = 2usize;
+            let rows = notes.len().div_ceil(cols).max(1);
+            let cw = grid.width() / cols as f32;
+            let ch = grid.height() / rows as f32;
+            let resp = ui.interact(grid, ui.id().with("oc_scale"), Sense::click());
+            for (i, (k, st)) in notes.iter().enumerate() {
+                let cell = Rect::from_min_size(grid.min + Vec2::new((i % cols) as f32 * cw, (i / cols) as f32 * ch), Vec2::new(cw, ch)).shrink(3.0);
+                if resp.hover_pos().map(|q| cell.contains(q)).unwrap_or(false) {
+                    p.rect_filled(cell, 8.0, LIVE.gamma_multiply(0.12));
+                }
+                p.text(Pos2::new(cell.left() + 4.0, cell.top() + 2.0), Align2::LEFT_TOP, theory::note_name_oct(*k), FontId::proportional(13.0), fg());
+                let pic = Rect::from_min_max(Pos2::new(cell.left() + 4.0, cell.top() + 18.0), cell.max);
+                crate::pipe_art::draw_ocarina(&p, pic, Some(st), 1.0, glaze);
+                if resp.clicked() && resp.interact_pointer_pos().map(|q| cell.contains(q)).unwrap_or(false) {
+                    let tx = self.tx.clone();
+                    let k = *k;
+                    let _ = tx.send(Cmd::RawNote { key: k, vel: 96 });
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(600));
+                        let _ = tx.send(Cmd::RawNote { key: k, vel: 0 });
+                    });
+                }
+            }
         }
     }
 }

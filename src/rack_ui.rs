@@ -224,6 +224,10 @@ impl App {
             rows.last_mut().unwrap().push(id);
             x += w + gap;
         }
+        // one card to a row: stretch them all to the rail's width, so there's no ragged edge
+        // of empty space beside them
+        let single = rows.iter().all(|r| r.len() <= 1);
+        CARD_FILL.with(|c| c.set(if single { (avail - 22.0).max(0.0) } else { 0.0 }));
         for row in rows {
             ui.horizontal_top(|ui| {
                 for id in row {
@@ -238,13 +242,16 @@ impl App {
                         _ => self.drone_card(ui),
                     }
                     let w = ui.cursor().min.x - x0 - gap;
-                    if w > 10.0 && (w - self.card_w[id as usize]).abs() > 1.0 {
+                    // remember the card's own width, not the stretched one, so the rows are
+                    // still worked out from what each card needs
+                    if !single && w > 10.0 && (w - self.card_w[id as usize]).abs() > 1.0 {
                         self.card_w[id as usize] = w;
                         ui.ctx().request_repaint();
                     }
                 }
             });
         }
+        CARD_FILL.with(|c| c.set(0.0));
     }
 
     pub(super) fn fx_card(&mut self, ui: &mut egui::Ui) {

@@ -610,17 +610,30 @@ fn chart_layout(chart: &crate::fingering::Chart) -> (f32, Vec<Spot>, Vec<f32>, V
     // hole diameter: most of a row's height, in box-width units (the box is 0.42 wide per 1 tall)
     let d = (step * 0.72 / 0.42).min(0.34);
     let mut v = vec![];
-    // keys in a run (a flute's foot keys) stack down beside their hole instead of piling up
-    let mut run = 0;
+    // keys in a run (a flute's foot keys) stack beside their hole, centred on it, instead of
+    // piling up; a run is counted per side (left keys and right keys separately)
+    let same = |i: usize| i > 0 && std::mem::discriminant(&chart.holes[i].0) == std::mem::discriminant(&chart.holes[i - 1].0) && matches!(chart.holes[i].0, Hole::Key | Hole::KeyL);
+    let mut runs = vec![(0usize, 1usize); chart.holes.len()];
+    for i in 0..chart.holes.len() {
+        if same(i) {
+            runs[i] = (runs[i - 1].0 + 1, 0);
+        }
+    }
+    for i in (0..chart.holes.len()).rev() {
+        let len = if i + 1 < chart.holes.len() && same(i + 1) { runs[i + 1].1 } else { runs[i].0 + 1 };
+        runs[i].1 = len;
+    }
+    let mut run;
     for (i, h) in chart.holes.iter().enumerate() {
-        run = if matches!(h.0, Hole::Key) && i > 0 && matches!(chart.holes[i - 1].0, Hole::Key) { run + 1 } else { 0 };
+        run = runs[i].0 as f32 - (runs[i].1 as f32 - 1.0) / 2.0;
         let spot = match h.0 {
             Hole::Front => sp(0.58, ys[i], d, d, Hole, ""),
             Hole::Double => sp(0.58, ys[i], d, d, Double, ""),
             Hole::Thumb => sp(0.24, ys[i], d * 0.85, d * 0.85, Hole, ""),
             Hole::Small => sp(0.80, (ys[i] - step * 0.5).max(0.03), d * 0.45, d * 0.45, Dot, ""),
             // named, so the caption under the picture says which keys are down
-            Hole::Key => sp(0.85, ys[i] - step + run as f32 * step * 0.42, d * 0.75, d * 0.45, Key, h.1),
+            Hole::Key => sp(0.85, ys[i] - step + run * step * 0.4, d * 0.75, d * 0.45, Key, h.1),
+            Hole::KeyL => sp(0.31, ys[i] - step + run * step * 0.4, d * 0.75, d * 0.45, Key, h.1),
             Hole::End => sp(0.58, 0.985 - step * 0.35, d * 1.4, d * 0.55, End, "×"),
         };
         v.push(spot);

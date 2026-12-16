@@ -62,6 +62,8 @@ mod jam_ui;
 mod write_ui;
 #[path = "jianpu_ui.rs"]
 mod jianpu_ui;
+#[path = "theory_ui.rs"]
+mod theory_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -546,6 +548,10 @@ fn rack() -> bool {
 }
 
 thread_local! {
+    /// a card's width when the rail stacks the cards one per row: they all fill the rail
+    static CARD_FILL: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+}
+thread_local! {
     /// how big the rack's knobs are drawn: the rack grows its controls to fill a big window
     static KNOB_SCALE: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
 }
@@ -784,7 +790,7 @@ fn card_h<R>(ui: &mut egui::Ui, title: &str, width: f32, height: f32, add: impl 
         .corner_radius(10.0)
         .inner_margin(egui::Margin::symmetric(10, 8))
         .show(ui, |ui| {
-            ui.set_width(width);
+            ui.set_width(width.max(CARD_FILL.with(|c| c.get())));
             ui.set_height(height);
             ui.vertical(|ui| {
                 ui.label(RichText::new(title).size(12.0).strong().color(text_dim()));

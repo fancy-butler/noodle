@@ -19,8 +19,10 @@ pub enum Hole {
     Double,
     /// bottom end of the pipe: C = closed (resting on the knee, or ×-stopped)
     End,
-    /// a key (C = pressed); drawn as a pill beside the previous hole
+    /// a key (C = pressed); drawn as a pill beside the previous hole, on its right
     Key,
+    /// a key on the left of the holes (a flute's thumb and foot keys)
+    KeyL,
     /// small key / trill key / bis key drawn between two holes
     Small,
 }
@@ -933,9 +935,9 @@ pub const CHARTS: &[Chart] = &[
     },    Chart {
         name: "Flute (8-key simple system)",
         source: "Grey Larsen, The Essential Guide to Irish Flute and Tin Whistle, p. 454 (low register)",
-        holes: &[(Front, "T1"), (Key, "C♮ key"), (Front, "T2"), (Key, "B♭ key"), (Front, "T3"), (Key, "G♯ key"), (Key, "long F♮ key"), (Front, "B1"), (Front, "B2"), (Key, "short F♮ key"), (Front, "B3"), (Key, "E♭ key"), (Key, "C♯ key"), (Key, "low C♮ key")],
+        holes: &[(Front, "T1"), (KeyL, "C♮ key"), (Front, "T2"), (KeyL, "B♭ key"), (Front, "T3"), (Key, "G♯ key"), (Key, "long F♮ key"), (Front, "B1"), (Front, "B2"), (Key, "short F♮ key"), (Front, "B3"), (KeyL, "E♭ key"), (KeyL, "C♯ key"), (KeyL, "low C♮ key")],
         breaks: &[7],
-        note: "Keyed wooden flute in D (Irish flute): the low register, from Grey Larsen's chart. The second octave is the same fingerings blown harder. 'alt' fingerings are the lesser-used ones (small circles on the chart).",
+        note: "Keyed wooden flute in D (Irish flute): the low register, from Grey Larsen's chart. Keys sit where they are on the flute: C♮, B♭ and the foot keys (E♭, C♯, C) on the left of the holes, G♯ and both F keys on the right. The second octave is the same fingerings blown harder. 'alt' fingerings are the lesser-used ones (small circles on the chart).",
         trans: &[("Flute in D", 0)],
         fings: &[
             f(60, "C O C O C O O C C O C O C C"), // C4

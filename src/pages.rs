@@ -74,21 +74,51 @@ impl App {
 
     pub(super) fn learn_page(&mut self, ui: &mut egui::Ui) {
         let cur = self.s.learn_tab;
-        let pick = sub_tabs(
+        // five groups, two of them with their own row of pages, so the bar stays short
+        const THEORY: [u8; 4] = [9, 4, 5, 1];
+        const INSTR: [u8; 3] = [2, 8, 6];
+        let group = |t: u8| if THEORY.contains(&t) { 10 } else if INSTR.contains(&t) { 11 } else { t };
+        let g = sub_tabs(
             ui,
-            cur,
+            group(cur),
             &[
                 (0, "🎮 Game", "Notes fall, you hit them on time"),
-                (4, "♯ Scales", "Every scale on a staff, up and down, with its notes and degrees — hear it or drill it"),
-                (5, "♫ Chords", "Chord progressions by style — city pop, blues, jazz, bossa, Balkan… — in any key: hear them, see them, drill them"),
-                (1, "✦ Ornaments", "Cuts, taps, rolls, cranns, gracenotes, krekhtsn: on a staff, slowed down"),
-                (2, "🖐 Fingering charts", "Every note of each instrument's chart: pipes, whistles, flutes, recorders, sopilkas, xiao, shakuhachi, reeds, brass, ocarina"),
+                (10, "📖 Theory", "The basics (notes, rhythm, intervals, keys, the circle of fifths), scales, chords and ornaments"),
+                (11, "♪ Instruments", "Fingering charts for pipes, whistles, flutes and reeds; harmonicas; strings"),
                 (7, "🎯 Tuner", "A tuner on your mic: chromatic to a tenth of a cent, string instruments in standard and alternate tunings, and an intonation check for a whole instrument"),
-                (8, "🎵 Harmonica", "Diatonic and chromatic harmonicas from Brendan Power's tuning charts — Richter, Paddy Richter, PowerBender, PowerDraw and more — in any key: blow, draw and bends, lit as you play"),
-                (6, "🎸 Strings", "Guitar, bass, ukuleles, mandolin, violin family, banjo: where every note is on the neck, lit as you play, and chord shapes"),
                 (3, "∿ Synth basics", "How a synth makes its sound: oscillators, filter, envelopes, LFO, glide, supersaw, a dance beat — each with a demonstration"),
             ],
         );
+        let mut pick = match g {
+            10 if !THEORY.contains(&cur) => self.s.learn_theory,
+            11 if !INSTR.contains(&cur) => self.s.learn_inst,
+            10 | 11 => cur,
+            x => x,
+        };
+        if g == 10 {
+            pick = sub_tabs(
+                ui,
+                pick,
+                &[
+                    (9, "◔ Basics", "Note lengths, rests, intervals, key signatures, the circle of fifths, time signatures, dynamics and the signs you'll meet — each one you can hear"),
+                    (4, "♯ Scales", "Every scale on a staff, up and down, with its notes and degrees — hear it or drill it"),
+                    (5, "♫ Chords", "Chord progressions by style — city pop, blues, jazz, bossa, Balkan… — in any key: hear them, see them, drill them"),
+                    (1, "✦ Ornaments", "Cuts, taps, rolls, cranns, gracenotes, krekhtsn: on a staff, slowed down"),
+                ],
+            );
+            self.s.learn_theory = pick;
+        } else if g == 11 {
+            pick = sub_tabs(
+                ui,
+                pick,
+                &[
+                    (2, "🖐 Fingering charts", "Every note of each instrument's chart: pipes, whistles, flutes, recorders, sopilkas, xiao, dizi, shakuhachi, reeds, brass, ocarina"),
+                    (8, "🎵 Harmonica", "Diatonic and chromatic harmonicas from Brendan Power's tuning charts — Richter, Paddy Richter, PowerBender, PowerDraw and more — in any key: blow, draw and bends, lit as you play"),
+                    (6, "🎸 Strings", "Guitar, bass, ukuleles, mandolin, violin family, banjo: where every note is on the neck, lit as you play, and chord shapes"),
+                ],
+            );
+            self.s.learn_inst = pick;
+        }
         if pick != cur {
             self.s.learn_tab = pick;
             if pick == 0 && !self.game_mode {
@@ -128,6 +158,10 @@ impl App {
             6 => {
                 let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
                 egui::ScrollArea::vertical().id_salt("strings_page").auto_shrink([false, false]).show(&mut c, |ui| self.strings_page(ui));
+            }
+            9 => {
+                let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+                egui::ScrollArea::vertical().id_salt("theory_page").auto_shrink([false, false]).show(&mut c, |ui| self.theory_basics(ui));
             }
             _ => {
                 let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));

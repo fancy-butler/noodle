@@ -84,6 +84,11 @@ pub struct Settings {
     /// Learn: 0 game, 1 ornaments, 2 fingering charts
     #[serde(default)]
     pub learn_tab: u8,
+    /// the last page picked under Learn › Theory and Learn › Instruments
+    #[serde(default = "theory_first")]
+    pub learn_theory: u8,
+    #[serde(default = "inst_first")]
+    pub learn_inst: u8,
     /// Setup: 0 sounds, 1 audio & MIDI, 2 controllers
     #[serde(default)]
     pub setup_tab: u8,
@@ -430,6 +435,8 @@ impl Default for Settings {
             play_view: 0,
             tunes_lib: true,
             learn_tab: 0,
+            learn_theory: 9,
+            learn_inst: 2,
             setup_tab: 0,
             scale_root: 2,
             scale_idx: 0,
@@ -817,4 +824,12 @@ fn default_bass() -> Vec<crate::bass::Step> {
     let n = |x: i8, slide: bool, accent: bool| Step { note: Some(x), slide, accent };
     let r = Step::default();
     vec![n(0, false, true), r, n(0, false, false), n(12, true, false), n(0, false, false), r, n(10, false, false), n(0, false, true), r, n(7, false, false), n(0, false, false), n(12, false, true), r, n(3, true, false), n(5, false, false), n(7, false, false)]
+}
+
+fn theory_first() -> u8 {
+    9
+}
+
+fn inst_first() -> u8 {
+    2
 }
