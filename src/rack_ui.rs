@@ -52,6 +52,9 @@ impl App {
             12 => self.bass_card(ui),
             13 => self.pads_card(ui),
             14 => self.grain_card(ui),
+            15 => self.orb_card(ui),
+            16 => self.live_card(ui),
+            17 => self.flex_card(ui),
             _ => self.arp_card(ui),
         }
     }
@@ -146,6 +149,7 @@ impl App {
             // Pairs are devices of about the same height, so no half-row stands empty.
             ids.clear();
             for (on, id) in [
+                (self.s.show_live, 16u8),
                 (self.s.show_groove, 11u8),
                 (self.s.show_drums, 3),
                 (self.s.show_bass, 12),
@@ -154,6 +158,8 @@ impl App {
                 (self.s.show_loop, 2),
                 (true, 0),
                 (self.s.show_grain, 14),
+                (self.s.show_orb, 15),
+                (self.s.show_flex, 17),
                 (self.s.show_tape, 8),
                 (self.s.show_xy, 6),
                 (self.s.show_stylo, 10),
@@ -167,7 +173,7 @@ impl App {
                 ids.push(1);
             }
         } else {
-            for (on, id) in [(self.s.show_grain, 14u8), (self.s.show_loop, 2), (self.s.show_drone, 5)] {
+            for (on, id) in [(self.s.show_live, 16u8), (self.s.show_grain, 14), (self.s.show_orb, 15), (self.s.show_flex, 17), (self.s.show_loop, 2), (self.s.show_drone, 5)] {
                 if on {
                     ids.push(id);
                 }
@@ -242,6 +248,9 @@ impl App {
                         3 => self.drum_card(ui),
                         4 => self.arp_card(ui),
                         14 => self.grain_card(ui),
+                        15 => self.orb_card(ui),
+                        16 => self.live_card(ui),
+                        17 => self.flex_card(ui),
                         _ => self.drone_card(ui),
                     }
                     let w = ui.cursor().min.x - x0 - gap;
@@ -1289,7 +1298,7 @@ impl App {
 }
 
 /// Devices that always take a full row: the transport, the drums, the tracker.
-const WIDE: [u8; 5] = [11, 3, 12, 13, 7];
+const WIDE: [u8; 6] = [11, 3, 12, 13, 7, 16];
 
 /// How the rack's devices sit: two to a row (half-rack units) where they fit, a full row for a
 /// device too wide for half. Narrow devices pair up with the next narrow one, so a wide device

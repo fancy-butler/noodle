@@ -66,6 +66,12 @@ mod jianpu_ui;
 mod theory_ui;
 #[path = "grain_ui.rs"]
 mod grain_ui;
+#[path = "orb_ui.rs"]
+mod orb_ui;
+#[path = "live_ui.rs"]
+mod live_ui;
+#[path = "flex_ui.rs"]
+mod flex_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -349,7 +355,7 @@ pub struct App {
     ui_bend: f32,
     porta_sent: Option<(bool, u8)>,
     /// each module card's width, last frame (fx, wind, looper, drums, arp, drone)
-    card_w: [f32; 16],
+    card_w: [f32; 24],
     /// the chanter sound last put on the pipes (to tell your own pick from ours)
     chanter_set: Option<(i32, i32)>,
     reg_mouse: Option<(usize, usize)>,
@@ -367,6 +373,8 @@ pub struct App {
     cpads: pads_ui::PadState,
     scenes: scenes_ui::SceneState,
     jam: jam_ui::JamState,
+    orb: orb_ui::OrbState,
+    flex: flex_ui::FlexState,
     write: write_ui::WriteState,
     /// the bounce being recorded, its save running, and the last export's message
     grec: Option<groove_ui::GrooveRec>,
@@ -1061,7 +1069,7 @@ impl App {
             hdr_right_w: 600.0,
             ui_bend: 0.0,
             porta_sent: None,
-            card_w: [280.0, 200.0, 210.0, 580.0, 210.0, 330.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0, 560.0, 300.0],
+            card_w: [280.0, 200.0, 210.0, 580.0, 210.0, 330.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0, 560.0, 300.0, 900.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0],
             chanter_set: None,
             reg_mouse: None,
             reg_mouse_row: None,
@@ -1076,6 +1084,8 @@ impl App {
             cpads: Default::default(),
             scenes: Default::default(),
             jam: Default::default(),
+            orb: Default::default(),
+            flex: Default::default(),
             write: Default::default(),
             grec: None,
             grec_done: None,
@@ -1934,6 +1944,7 @@ impl App {
                     }
                 }
                 UiEvt::Browse(d) => self.step_preset(false, d as i32),
+                UiEvt::LiveNext => self.live_step(1),
                 UiEvt::Category(d) => {
                     let cur = self.category.map(|c| if c == 99 { -1 } else { c as i32 }).unwrap_or(-2);
                     let next = (cur + d as i32).clamp(-2, 15);
@@ -2240,6 +2251,21 @@ impl eframe::App for App {
                     self.s.show_grain = true;
                     self.s.gran_on = true;
                 }
+                if std::env::var_os("NOODLE_FLEX").is_some() {
+                    self.s.show_flex = true;
+                    self.s.flex = vec![
+                        crate::settings::FlexWire { src: 1, tgt: target::FILTER, depth: 0.35 },
+                        crate::settings::FlexWire { src: 6, tgt: target::DRIVE, depth: 0.5 },
+                        crate::settings::FlexWire { src: 4, tgt: target::REVERB, depth: -0.3 },
+                    ];
+                }
+                if std::env::var_os("NOODLE_ORB").is_some() {
+                    self.s.show_orb = true;
+                    self.s.orb_on = true;
+                    self.s.show_live = true;
+                    let a = self.live_demo();
+                    self.s.live = a;
+                }
                 if let Some(t) = std::env::var("NOODLE_TRILL").ok().and_then(|v| v.parse().ok()) {
                     self.s.dizi_trill = t;
                 }
@@ -2368,6 +2394,7 @@ impl eframe::App for App {
         self.scenes_tick();
         self.jam_tick();
         self.groove_push();
+        self.flex_tick(ctx);
         // drag & drop
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         for f in dropped {

@@ -15,6 +15,8 @@ pub struct Settings {
     pub mode: u8,
     pub split: u8,
     pub layer_vol: f32,
+    /// Layer as a stack: 0 both always, 1 by velocity, 2 with the mod wheel
+    pub blend: u8,
     pub transpose: i32,
     pub master: f32,
     pub reverb: f32,
@@ -122,6 +124,26 @@ pub struct Settings {
     pub dizi_trill: u8,
     /// the Grains device (granular on recorded instruments): shown, on, and its knobs
     pub show_grain: bool,
+    /// the Orb: shown, on, the dot (angle from the top, distance), spin speed (−1..1), and each
+    /// compass point's setting (filter, reso, drive, delay, reverb, repeats, chorus, blend)
+    pub show_orb: bool,
+    /// Live mode: up to eight sounds lined up to jump between mid-tune, and which one is up
+    pub show_live: bool,
+    /// Flex-mod: up to six wires from a moving thing (LFO, mod wheel, breath…) to a control
+    pub show_flex: bool,
+    pub flex_on: bool,
+    pub flex: Vec<FlexWire>,
+    #[serde(default = "flex_lfo")]
+    pub flex_lfo: [f32; 3],
+    pub live: Vec<LiveSlot>,
+    pub live_cur: usize,
+    pub orb_on: bool,
+    pub orb_a: f32,
+    #[serde(default = "orb_r")]
+    pub orb_r: f32,
+    pub orb_spin: f32,
+    #[serde(default = "orb_corners")]
+    pub orb_corners: [[f32; 8]; 4],
     pub gran_on: bool,
     #[serde(default = "gran_default")]
     pub gran: [f32; 7],
@@ -394,6 +416,7 @@ impl Default for Settings {
             mode: 0,
             split: 60,
             layer_vol: 0.8,
+            blend: 0,
             transpose: 0,
             master: p.master.get(),
             reverb: p.reverb.get(),
@@ -464,6 +487,19 @@ impl Default for Settings {
             jianpu_do: -1,
             dizi_trill: 0,
             show_grain: false,
+            show_orb: false,
+            show_live: false,
+            show_flex: false,
+            flex_on: true,
+            flex: Vec::new(),
+            flex_lfo: flex_lfo(),
+            live: Vec::new(),
+            live_cur: 0,
+            orb_on: false,
+            orb_a: 0.0,
+            orb_r: orb_r(),
+            orb_spin: 0.0,
+            orb_corners: orb_corners(),
             gran_on: false,
             gran: gran_default(),
             hide_modules: false,
@@ -693,6 +729,7 @@ impl Settings {
         p.mode.store(self.mode, Relaxed);
         p.split.store(self.split, Relaxed);
         p.layer_vol.set(self.layer_vol);
+        p.blend.store(self.blend, Relaxed);
         p.transpose.store(self.transpose, Relaxed);
         p.master.set(self.master);
         p.reverb.set(self.reverb);
@@ -771,6 +808,7 @@ impl Settings {
         self.mode = p.mode.load(Relaxed);
         self.split = p.split.load(Relaxed);
         self.layer_vol = p.layer_vol.get();
+        self.blend = p.blend.load(Relaxed);
         self.transpose = p.transpose.load(Relaxed);
         self.master = p.master.get();
         self.reverb = p.reverb.get();
@@ -845,4 +883,51 @@ fn inst_first() -> u8 {
 /// knob positions (0–1): position, scan, size, density, spray, detune, width
 fn gran_default() -> [f32; 7] {
     [0.3, 0.0, 0.64, 0.36, 0.08, 0.16, 0.6]
+}
+
+fn orb_r() -> f32 {
+    0.6
+}
+
+/// The Orb's four places to start from: N bright and dry, E dark and roomy, S driven with
+/// echoes, W chorused and wide — and the blend going round from the first sound to the second.
+fn orb_corners() -> [[f32; 8]; 4] {
+    [
+        [0.95, 0.35, 0.1, 0.05, 0.15, 0.2, 0.1, 0.0],
+        [0.35, 0.2, 0.05, 0.15, 0.7, 0.3, 0.3, 0.5],
+        [0.6, 0.55, 0.6, 0.5, 0.3, 0.6, 0.1, 1.0],
+        [0.7, 0.25, 0.1, 0.2, 0.45, 0.35, 0.8, 0.5],
+    ]
+}
+
+/// One of Live mode's sounds: the sound (and the layered one), how they're set up, its name.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct LiveSlot {
+    pub name: String,
+    pub main: (i32, i32),
+    pub layer: (i32, i32),
+    pub mode: u8,
+    pub blend: u8,
+    pub transpose: i32,
+}
+
+/// LFO A rate, LFO B rate (both 0..1 → 0.05..8 Hz), LFO B shape (0 triangle, 0.5 square, 1 random steps)
+fn flex_lfo() -> [f32; 3] {
+    [0.35, 0.6, 1.0]
+}
+
+/// One Flex-mod wire: what moves, what it moves, and how far (−1 … +1).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct FlexWire {
+    pub src: u8,
+    pub tgt: u8,
+    pub depth: f32,
+}
+
+impl Default for FlexWire {
+    fn default() -> Self {
+        FlexWire { src: 1, tgt: 1, depth: 0.4 }
+    }
 }

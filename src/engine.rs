@@ -91,6 +91,8 @@ pub mod target {
     pub const SWING: u8 = 13;
     pub const BROWSE: u8 = 20;
     pub const CATEGORY: u8 = 21;
+    /// a footswitch (or button) that steps Live mode to its next sound
+    pub const LIVE: u8 = 22;
     pub const PAD0: u8 = 30; // 30..37 → drum rows
 
     pub fn name(t: u8) -> &'static str {
@@ -110,6 +112,7 @@ pub mod target {
             SWING => "Swing",
             BROWSE => "Sounds",
             CATEGORY => "Category",
+            LIVE => "Live: next sound",
             _ => "—",
         }
     }
@@ -144,6 +147,11 @@ pub struct Params {
     pub mode: AtomicU8, // 0 single, 1 layer, 2 split
     pub split: AtomicU8,
     pub layer_vol: AF32,
+    /// Layer mode as a stack (Omnisphere-style): 0 both sounds always, 1 crossfade by how
+    /// hard you play (soft = first sound, hard = second), 2 crossfade with the mod wheel
+    pub blend: AtomicU8,
+    /// the mod-wheel blend's position, 0 = all first sound, 1 = all second (also the Orb's)
+    pub blend_x: AF32,
     pub transpose: AtomicI32, // semitones
     pub scale_mask: AtomicU16,
     pub scale_snap: AtomicBool,
@@ -346,6 +354,8 @@ impl Params {
             mode: AtomicU8::new(0),
             split: AtomicU8::new(60),
             layer_vol: AF32::new(0.8),
+            blend: AtomicU8::new(0),
+            blend_x: AF32::new(0.0),
             transpose: AtomicI32::new(0),
             scale_mask: AtomicU16::new(0),
             scale_snap: AtomicBool::new(false),
@@ -550,6 +560,8 @@ pub enum UiEvt {
     Bounce(Vec<i16>, u32),
     /// relative encoder: browse sounds / categories
     Browse(i8),
+    /// Live mode: step to the next sound (a footswitch press)
+    LiveNext,
     Category(i8),
     /// a live note the instrument can't play (real range mode)
     OutOfRange(u8),
@@ -735,6 +747,8 @@ pub struct Engine {
     svf: [[f32; 2]; 2],
     cut_s: f32,
     applied: [f32; 4], // reverb, chorus, layer vol, drum vol
+    /// the mod-wheel blend last sent to the first sound's volume (−1 = not blending)
+    blend_applied: f32,
     applied_kit: i32,
     // programs
     main_prog: (i32, i32),
@@ -918,6 +932,7 @@ impl Engine {
             svf: [[0.0; 2]; 2],
             cut_s: 1.0,
             applied: [-1.0; 4],
+            blend_applied: -1.0,
             applied_kit: -1,
             main_prog: (0, 0),
             layer_prog: (0, 48),
@@ -1129,10 +1144,18 @@ impl Engine {
                 self.msg(c, 0xB0, 93, (ch * 127.0) as i32);
             }
         }
-        let lv = self.p.layer_vol.get();
+        // a stack blended with the mod wheel: equal-power crossfade between the two sounds
+        let wheel = self.p.blend.load(Relaxed) == 2 && self.p.mode.load(Relaxed) == 1;
+        let bx = if wheel { self.p.blend_x.get().clamp(0.0, 1.0) } else { -1.0 };
+        let lv = self.p.layer_vol.get() * if wheel { (bx * std::f32::consts::FRAC_PI_2).sin() } else { 1.0 };
         if (lv - self.applied[2]).abs() > 0.004 {
             self.applied[2] = lv;
             self.msg(LAYER_CH, 0xB0, 7, (lv * 127.0) as i32);
+        }
+        if (bx - self.blend_applied).abs() > 0.004 {
+            self.blend_applied = bx;
+            let mv = if wheel { (bx * std::f32::consts::FRAC_PI_2).cos() } else { 1.0 };
+            self.msg(MAIN_CH, 0xB0, 7, (mv * 100.0) as i32);
         }
         let dv = self.p.drum_vol.get();
         if (dv - self.applied[3]).abs() > 0.004 {
@@ -1186,8 +1209,23 @@ impl Engine {
             // note-off goes everywhere it could have gone (mode may have changed while held)
             chs = [MAIN_CH, LAYER_CH];
         }
+        // a stack blended by velocity: soft notes sound the first sound, hard ones the second,
+        // and in between both, each played as softly as its share
+        let by_vel = on && mode == 1 && self.p.blend.load(Relaxed) == 1;
+        let x = ((vel as f32 - 40.0) / 65.0).clamp(0.0, 1.0);
+        let x = x * x * (3.0 - 2.0 * x);
         for ch in chs {
             if ch < 0 {
+                continue;
+            }
+            if by_vel {
+                let w = if ch == MAIN_CH { (x * std::f32::consts::FRAC_PI_2).cos() } else { (x * std::f32::consts::FRAC_PI_2).sin() };
+                if w < 0.12 {
+                    continue;
+                }
+                let v = ((vel as f32 * w.sqrt()).round() as i32).clamp(1, 127);
+                self.msg(ch, 0x90, key as i32, v);
+                self.lp_record(ch as u8, 0x90, key, v as u8);
                 continue;
             }
             if on {
@@ -1633,6 +1671,11 @@ impl Engine {
                 }
                 if cc == 123 || cc == 120 {
                     self.panic();
+                    return;
+                }
+                if cc == 1 && self.p.blend.load(Relaxed) == 2 && self.p.mode.load(Relaxed) == 1 {
+                    // the mod wheel is blending the stack, not adding vibrato
+                    self.p.blend_x.set(m[2] as f32 / 127.0);
                     return;
                 }
                 for c in [MAIN_CH, LAYER_CH] {
@@ -2151,6 +2194,12 @@ impl Engine {
             target::DRUM_VOL => p.drum_vol.set(v),
             target::SONG_VOL => p.song_vol.set(v),
             target::SWING => p.swing.set(v),
+            target::LIVE => {
+                // a press (pedals send 127 down, 0 up): one step per press
+                if val >= 64 {
+                    let _ = self.tx.try_send(UiEvt::LiveNext);
+                }
+            }
             target::BROWSE | target::CATEGORY => {
                 let d = self.enc_dir(cc, val);
                 if d != 0 {

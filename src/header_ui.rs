@@ -276,6 +276,21 @@ impl App {
                         }
                     }
                 });
+                if mode == 1 {
+                    // a stack, like Omnisphere's: the two sounds blended rather than just added
+                    ui.label(RichText::new("Blend the two sounds").color(text_dim()));
+                    let mut b = self.p.blend.load(Relaxed);
+                    for (i, n, tip) in [
+                        (0u8, "Both, always", "Every key plays both sounds"),
+                        (1, "By how hard you play", "Soft notes play the first sound, hard ones the second, in between a mix — a gentle whistle that turns breathy when you dig in"),
+                        (2, "With the mod wheel", "The mod wheel fades from the first sound to the second (instead of adding vibrato)"),
+                    ] {
+                        if ui.radio(b == i, n).on_hover_text(tip).clicked() {
+                            b = i;
+                        }
+                    }
+                    self.p.blend.store(b, Relaxed);
+                }
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Transpose").color(text_dim()));
@@ -384,6 +399,9 @@ impl App {
             ui.checkbox(&mut self.s.show_tape, "Lo-fi tape");
             ui.checkbox(&mut self.s.show_stylo, "Stylophone");
             ui.checkbox(&mut self.s.show_grain, "Grains (granular, on recorded instruments)");
+            ui.checkbox(&mut self.s.show_orb, "Orb (one dot moves the whole sound)");
+            ui.checkbox(&mut self.s.show_flex, "Flex-mod (wire LFOs, wheel, breath… to any knob)");
+            ui.checkbox(&mut self.s.show_live, "Live (sounds lined up for a set, footswitch steps)");
             if ui.checkbox(&mut self.s.show_drone, "Drone · bagpipes · shruti · harmonium").changed() && !self.s.show_drone {
                 // nothing keeps sounding from a hidden panel
                 self.s.drone_mode = 0;

@@ -21,8 +21,9 @@ const PCS: [&str; 12] = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭"
 
 impl App {
     /// The bass and the mixer, settings → engine (every frame; they're a handful of atomics).
-    pub(super) fn groove_push(&self) {
+    pub(super) fn groove_push(&mut self) {
         self.gran_push();
+        self.orb_tick();
         let s = &self.s;
         let p = &self.p;
         p.bass_on.store(s.bass_on, Relaxed);
