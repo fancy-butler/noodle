@@ -293,15 +293,24 @@ impl App {
             }
         }
         ui.add_space(12.0);
-        ui.heading("MIDI out");
-        let mut out = self.s.midi_out;
-        if ui.checkbox(&mut out, "Send what I play to other apps (a MIDI port called \"Noodle\")").changed() {
-            self.s.midi_out = out;
-            self.p.midi_out.store(out, Relaxed);
+        if cfg!(target_os = "android") || std::env::var("NOODLE_LINKUI").is_ok() {
+            ui.heading("Bluetooth and MIDI out");
+            self.midi_link(ui);
+        } else {
+            self.link_listen_ui(ui);
         }
-        let st = self.midi_out_status.lock().map(|s| s.clone()).unwrap_or_default();
-        if self.s.midi_out && !st.is_empty() {
-            ui.label(RichText::new(st).size(11.0).color(text_dim()));
+        if !cfg!(target_os = "android") {
+            ui.add_space(12.0);
+            ui.heading("MIDI out");
+            let mut out = self.s.midi_out;
+            if ui.checkbox(&mut out, "Send what I play to other apps (a MIDI port called \"Noodle\")").changed() {
+                self.s.midi_out = out;
+                self.p.midi_out.store(out, Relaxed);
+            }
+            let st = self.midi_out_status.lock().map(|s| s.clone()).unwrap_or_default();
+            if self.s.midi_out && !st.is_empty() {
+                ui.label(RichText::new(st).size(11.0).color(text_dim()));
+            }
         }
         ui.add_space(12.0);
         ui.heading("Noodle");

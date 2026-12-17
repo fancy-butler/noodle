@@ -76,6 +76,8 @@ mod flex_ui;
 mod jp_read_ui;
 #[path = "pocket_ui.rs"]
 mod pocket_ui;
+#[path = "link_ui.rs"]
+mod link_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -2296,6 +2298,12 @@ impl eframe::App for App {
                 if let Some(v) = std::env::var("NOODLE_POCKET").ok().and_then(|v| v.parse::<u8>().ok()) {
                     // NOODLE_POCKET=tab (0 Keys … 5 Record); +10: two rows; +20 scale notes, +30 scale chords
                     self.s.pocket = 1;
+                    if v >= 100 {
+                        // +100: the MIDI card open, already looking for Noodle on the network
+                        self.pocket.midi_open = true;
+                        crate::link::discover();
+                    }
+                    let v = v % 100;
                     self.s.pocket_tab = v % 10;
                     self.s.pocket_rows = if v / 10 == 1 { 2 } else { 1 };
                     self.s.pocket_scale = match v / 10 { 2 => 1, 3 => 2, _ => 0 };

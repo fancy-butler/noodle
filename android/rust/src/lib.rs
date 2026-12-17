@@ -47,3 +47,19 @@ pub extern "system" fn Java_nu_fancybutler_noodle_MainActivity_nativeMidiDevices
     let n = strings(&mut env, &names);
     noodle::android_midi_devices(n);
 }
+
+/// MainActivity.nativeMidiOuts(String[] names): devices Noodle can play
+#[no_mangle]
+pub extern "system" fn Java_nu_fancybutler_noodle_MainActivity_nativeMidiOuts(mut env: JNIEnv, _c: JClass, names: JObjectArray) {
+    let n = strings(&mut env, &names);
+    noodle::android_midi_outs(n);
+}
+
+/// MainActivity.nativeBle(String[] names, String[] addrs, String status)
+#[no_mangle]
+pub extern "system" fn Java_nu_fancybutler_noodle_MainActivity_nativeBle(mut env: JNIEnv, _c: JClass, names: JObjectArray, addrs: JObjectArray, status: JString) {
+    let n = strings(&mut env, &names);
+    let a = strings(&mut env, &addrs);
+    let s: String = env.get_string(&status).map(|v| v.into()).unwrap_or_default();
+    noodle::android_ble(n.into_iter().zip(a).collect(), s);
+}

@@ -21,7 +21,7 @@ On Android, Noodle opens in **Pocket**: a layout made for fingers, with Full Noo
 | **Arp · Accordion · Stylophone · Record** | The arpeggiator with finger-sized controls, multi-touch accordion buttons with a bellows bar, a stylophone, and the groove recorder and looper. |
 | **Chord readout** | The note and chord you're holding, by name (C/E, G7…), plus a Sustain button. |
 
-Plug a USB MIDI keyboard into the phone and it plays Noodle too.
+**MIDI on the phone:** plug in USB keyboards or pads, or tap **MIDI → 🔵 Find Bluetooth MIDI** to connect Bluetooth pads and keyboards; Noodle reconnects to them next time. What you play can also go out, to a USB or Bluetooth synth, or over Wi-Fi to **Noodle on your computer** (MIDI → 💻 Find Noodle on my computer; same Wi-Fi, and Setup → Phones on the computer lets it in).
 
 ## Four pages
 
@@ -110,7 +110,6 @@ cargo build --release
 ## Roadmap
 
 **Next, on the phone**
-- MIDI out: play other gear or your DAW from the phone over USB or Bluetooth, or play desktop Noodle over Wi-Fi
 - Scan sheet music with the camera: mark the four corners, Noodle straightens the page and lifts the contrast, then reads it (jianpu first, then a single-line staff) into your tunebook as a tune and a MIDI file
 - Sync tunes, sets and recordings between phone and desktop
 - iOS

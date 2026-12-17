@@ -19,6 +19,7 @@ mod jp_read;
 mod chord_id;
 mod pick;
 mod platform;
+mod link;
 mod transcribe;
 mod arrange;
 mod chip;
@@ -189,6 +190,15 @@ fn start_engine() -> ui::Handles {
     let devices = Arc::new(Mutex::new(Vec::new()));
     let blocked = Arc::new(Mutex::new(settings::Settings::load().midi_off));
     midi::spawn(tx.clone(), devices.clone(), blocked.clone());
+    {
+        let s = settings::Settings::load();
+        link::LISTEN.store(s.link_listen, Relaxed);
+        link::set_out_to(&s.midi_out_to);
+        // a computer answers phones on the Wi-Fi; a phone only sends
+        if cfg!(feature = "desktop") {
+            link::serve(tx.clone());
+        }
+    }
 
     let rate = audio::default_rate();
     p.sample_rate.store(rate, Relaxed);
@@ -228,6 +238,16 @@ pub fn android_picked(id: i32, paths: Vec<std::path::PathBuf>) {
 /// Bytes from a MIDI keyboard (USB or Bluetooth), as Android delivers them.
 pub fn android_midi(data: &[u8]) {
     platform::midi_bytes(data);
+}
+
+/// Devices Noodle can play (MIDI out).
+pub fn android_midi_outs(names: Vec<String>) {
+    platform::midi_outs_set(names);
+}
+
+/// What the Bluetooth MIDI look found, and how it's going.
+pub fn android_ble(found: Vec<(String, String)>, status: String) {
+    platform::ble_set(found, status);
 }
 
 /// The MIDI keyboards connected now (for the "MIDI keyboard" menu).

@@ -37,6 +37,10 @@ pub struct Settings {
     pub arp_notes: u8,
     /// send what you play out of the "Noodle" MIDI port (MuseScore note input etc.)
     pub midi_out: bool,
+    /// where MIDI out goes on a phone: "", "dev:<name>" or "net:<addr>|<name>" (link.rs)
+    pub midi_out_to: String,
+    /// the computer answers Noodle on phones (Wi-Fi link)
+    pub link_listen: bool,
     /// accordion mode volume (gain, 1 = level with the piano; default +4 dB, as reeds
     /// played without velocity sound smaller than a keyboard played hard)
     pub acc_vol: f32,
@@ -454,6 +458,8 @@ impl Default for Settings {
             arp_latch: false,
             arp_notes: 0,
             midi_out: false,
+            midi_out_to: String::new(),
+            link_listen: true,
             acc_vol: 1.6,
             acc_spell: 0,
             acc_trem: -1,

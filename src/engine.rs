@@ -1527,6 +1527,12 @@ impl Engine {
     fn handle_midi(&mut self, m: [u8; 3]) {
         let st = m[0] & 0xF0;
         let ch = m[0] & 0x0F;
+        // pedals, wheels and bends go out with the notes (MIDI out)
+        if (st == 0xE0 || (st == 0xB0 && matches!(m[1], 1 | 7 | 11 | 64 | 66 | 67))) && self.p.midi_out.load(Relaxed) {
+            if let Some(o) = &self.midi_out {
+                let _ = o.try_send(m);
+            }
+        }
         if ch == 9 && (st == 0x90 || st == 0x80) && self.p.regs_pads.load(Relaxed) && self.p.regs_on.load(Relaxed) && (36..=40).contains(&m[1]) {
             // the first five pads strike the regulator rows, as the wrist would: C, B (G chord),
             // A (D chord), G/D, F♯

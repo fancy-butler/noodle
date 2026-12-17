@@ -19,6 +19,8 @@ pub(super) struct Pocket {
     zdown: HashMap<&'static str, Vec<usize>>,
     sustain: bool,
     acc_was: bool,
+    /// the MIDI card (Bluetooth, MIDI out, the computer) is open
+    pub(super) midi_open: bool,
 }
 
 impl App {
@@ -103,7 +105,7 @@ impl App {
     }
 
     /// Let go of everything a touch area holds (when its tab closes).
-    fn pocket_release_all(&mut self) {
+    pub(super) fn pocket_release_all(&mut self) {
         let all: Vec<u8> = self.pocket.down.drain().flat_map(|(_, v)| v).collect();
         for k in all {
             self.send_note(k, false);
@@ -148,10 +150,25 @@ impl App {
                         }
                         self.s.pocket = 2;
                     }
+                    // MIDI: what's playing Noodle, and where Noodle's notes go — tap for the card
                     let devs = self.devices.lock().map(|d| d.clone()).unwrap_or_default();
-                    let (dot, txt) = if devs.is_empty() { (text_dim(), "No MIDI".to_string()) } else { (GOOD, devs[0].clone()) };
-                    ui.label(RichText::new(txt).size(12.0).color(text_dim()));
-                    ui.label(RichText::new("●").color(dot));
+                    let mut txt = if devs.is_empty() { "MIDI".to_string() } else { devs[0].clone() };
+                    if txt.chars().count() > 14 {
+                        txt = txt.chars().take(13).collect::<String>() + "…";
+                    }
+                    let out = if let Some(n) = self.s.midi_out_to.strip_prefix("dev:") {
+                        format!(" → {}", n.chars().take(10).collect::<String>())
+                    } else if let Some((_, n)) = crate::link::parse_net(&self.s.midi_out_to) {
+                        format!(" → 💻 {}", n.chars().take(10).collect::<String>())
+                    } else {
+                        String::new()
+                    };
+                    let dot = if devs.is_empty() && out.is_empty() { text_dim() } else { GOOD };
+                    let label = RichText::new(format!("● {txt}{out}  ▾")).size(13.0).color(if self.pocket.midi_open { Color32::BLACK } else { dot });
+                    let b = egui::Button::new(label).min_size(Vec2::new(0.0, 34.0)).fill(if self.pocket.midi_open { Color32::from_rgb(0xff, 0x8c, 0x2a) } else { card_hi() });
+                    if ui.add(b).on_hover_text("MIDI: Bluetooth pads and keyboards, and sending what you play to other gear or your computer").clicked() {
+                        self.pocket.midi_open = !self.pocket.midi_open;
+                    }
                     let on = self.pocket.sustain;
                     if big_toggle(ui, on, "Sustain", Color32::from_rgb(0xe8, 0xb4, 0x3c), Vec2::new(96.0, 34.0)).clicked() {
                         self.pocket.sustain = !on;
@@ -160,6 +177,23 @@ impl App {
                 });
             });
         });
+        if self.pocket.midi_open {
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::same(12))).show(ctx, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.heading("MIDI");
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.add(egui::Button::new(RichText::new("Done").size(15.0)).min_size(Vec2::new(90.0, 36.0))).clicked() {
+                                self.pocket.midi_open = false;
+                            }
+                        });
+                    });
+                    ui.add_space(6.0);
+                    self.midi_link(ui);
+                });
+            });
+            return;
+        }
         // ---- the tabs ------------------------------------------------------------------------
         egui::TopBottomPanel::top("pocket_tabs").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 6, right: 6, top: 0, bottom: 4 })).show(ctx, |ui| {
             ui.columns(TABS.len(), |cols| {

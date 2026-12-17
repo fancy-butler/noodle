@@ -63,6 +63,72 @@ pub fn midi_bytes(data: &[u8]) {
     }
 }
 
+/// Devices Noodle can play (MIDI out), as the Java side last reported them.
+static OUTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+pub fn midi_outs_set(names: Vec<String>) {
+    *OUTS.lock().unwrap() = names;
+}
+
+pub fn midi_outs() -> Vec<String> {
+    OUTS.lock().unwrap().clone()
+}
+
+/// Bluetooth MIDI: what the last look found (name, address), and how it's going.
+#[derive(Clone, Default)]
+pub struct Ble {
+    pub found: Vec<(String, String)>,
+    pub status: String,
+    pub asked: bool,
+}
+
+static BLE: Mutex<Ble> = Mutex::new(Ble { found: Vec::new(), status: String::new(), asked: false });
+
+pub fn ble_set(found: Vec<(String, String)>, status: String) {
+    let mut b = BLE.lock().unwrap();
+    b.found = found;
+    b.status = status;
+}
+
+pub fn ble() -> Ble {
+    BLE.lock().unwrap().clone()
+}
+
+/// Can this platform find Bluetooth MIDI devices itself? (Android: yes. The desktop's system
+/// Bluetooth settings already make them ordinary MIDI ports.)
+pub const HAS_BLE: bool = cfg!(target_os = "android");
+
+#[cfg(target_os = "android")]
+pub fn ble_scan() {
+    BLE.lock().unwrap().asked = true;
+    let _ = android::call_void("bleScan");
+}
+
+#[cfg(target_os = "android")]
+pub fn ble_connect(addr: &str) {
+    let _ = android::call_str("bleConnect", addr);
+}
+
+#[cfg(target_os = "android")]
+pub fn ble_forget(name: &str) {
+    let _ = android::call_str("bleForget", name);
+}
+
+/// Play the device called `name` (MIDI out). Called from the MIDI-out thread.
+#[cfg(target_os = "android")]
+pub fn midi_send(name: &str, bytes: &[u8]) {
+    let _ = android::call_send(name, bytes);
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn ble_scan() {}
+#[cfg(not(target_os = "android"))]
+pub fn ble_connect(_addr: &str) {}
+#[cfg(not(target_os = "android"))]
+pub fn ble_forget(_name: &str) {}
+#[cfg(not(target_os = "android"))]
+pub fn midi_send(_name: &str, _bytes: &[u8]) {}
+
 pub fn midi_devices(names: Vec<String>) {
     if let Some((_, d)) = MIDI.lock().unwrap().as_ref() {
         *d.lock().unwrap() = names;
@@ -121,6 +187,29 @@ mod android {
         let js = env.new_string(s)?;
         env.call_method(&activity, method, "(Ljava/lang/String;)V", &[JValue::Object(&js)])?;
         Ok(())
+    }
+
+    pub fn call_void(method: &str) -> Result<(), jni::errors::Error> {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
+        let mut env = vm.attach_current_thread()?;
+        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+        env.call_method(&activity, method, "()V", &[])?;
+        Ok(())
+    }
+
+    /// From the MIDI-out thread, many times a second: it stays attached to the JVM.
+    pub fn call_send(name: &str, bytes: &[u8]) -> Result<(), jni::errors::Error> {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
+        let mut env = vm.attach_current_thread_permanently()?;
+        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+        env.with_local_frame(8, |env| -> Result<(), jni::errors::Error> {
+            let js = env.new_string(name)?;
+            let arr = env.byte_array_from_slice(bytes)?;
+            env.call_method(&activity, "midiSend", "(Ljava/lang/String;[B)V", &[JValue::Object(&js), JValue::Object(&arr)])?;
+            Ok(())
+        })
     }
 
     pub fn call_picker(id: i32, mimes: &[String], many: bool) -> Result<(), jni::errors::Error> {

@@ -64,12 +64,10 @@ pub fn spawn(tx: Sender<Cmd>, devices: Arc<Mutex<Vec<String>>>, _blocked: Arc<Mu
     crate::platform::midi_attach(tx, devices);
 }
 
+/// The phone: MIDI out goes to a USB/Bluetooth device or to Noodle on a computer (link.rs).
 #[cfg(not(feature = "desktop"))]
-pub fn spawn_out(rx: crossbeam_channel::Receiver<[u8; 3]>, status: Arc<Mutex<String>>) {
-    if let Ok(mut s) = status.lock() {
-        *s = "MIDI out isn't available here yet".into();
-    }
-    std::thread::spawn(move || while rx.recv().is_ok() {});
+pub fn spawn_out(rx: crossbeam_channel::Receiver<[u8; 3]>, _status: Arc<Mutex<String>>) {
+    crate::link::run_out(rx);
 }
 
 #[cfg(feature = "desktop")]
