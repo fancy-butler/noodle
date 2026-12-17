@@ -76,6 +76,8 @@ jobs:
   smoke:
     needs: apk
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -99,6 +101,7 @@ jobs:
             adb shell screencap -p /sdcard/noodle.png && adb pull /sdcard/noodle.png noodle-emulator.png || true
             adb logcat -d > logcat.txt || true
             adb shell pidof nu.fancybutler.noodle && echo "STILL RUNNING" || echo "NOT RUNNING"
+            grep -iE "noodle|panicked|FATAL|AndroidRuntime" logcat.txt | tail -60 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -106,3 +109,13 @@ jobs:
           path: |
             noodle-emulator.png
             logcat.txt
+      # the screenshot where it can be looked at without an Actions login: a branch of its own
+      - name: Keep the screenshot
+        if: always()
+        run: |
+          [ -f noodle-emulator.png ] || exit 0
+          git init -q shots && cd shots
+          git config user.name "noodle-ci" && git config user.email "noodle-ci@users.noreply.github.com"
+          cp ../noodle-emulator.png . && (grep -iE "noodle|panicked|FATAL|AndroidRuntime" ../logcat.txt | tail -300 > logcat-noodle.txt || true)
+          git checkout -q -b ci-shots && git add . && git commit -qm "emulator screenshot ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots
