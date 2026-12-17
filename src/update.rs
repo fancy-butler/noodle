@@ -51,6 +51,15 @@ pub fn newer(remote: &str, local: &str) -> bool {
     }
 }
 
+/// Is this release file the one for this computer? (Android's carries the version in its name.)
+fn is_ours(name: &str) -> bool {
+    if cfg!(target_os = "android") {
+        name.ends_with("-android.apk")
+    } else {
+        name == asset_name()
+    }
+}
+
 fn asset_name() -> &'static str {
     if cfg!(windows) {
         "noodle-windows-x86_64.zip"
@@ -87,7 +96,7 @@ impl Updater {
                 if !newer(&tag, crate::VERSION) {
                     return Ok(None);
                 }
-                let asset = v["assets"].as_array().and_then(|a| a.iter().find(|x| x["name"].as_str() == Some(asset_name()))).and_then(|x| x["browser_download_url"].as_str()).map(|s| s.to_string());
+                let asset = v["assets"].as_array().and_then(|a| a.iter().find(|x| x["name"].as_str().is_some_and(is_ours))).and_then(|x| x["browser_download_url"].as_str()).map(|s| s.to_string());
                 Ok(Some(Release { version: tag.trim_start_matches('v').to_string(), notes: v["body"].as_str().unwrap_or("").to_string(), asset }))
             })();
             me.set(match r {
@@ -106,6 +115,11 @@ impl Updater {
         };
         if cfg!(target_os = "macos") {
             open_page();
+            return;
+        }
+        if cfg!(target_os = "android") {
+            // Android installs apps itself: the browser fetches the APK, the system asks to install it
+            crate::platform::open_url(&url);
             return;
         }
         self.set(State::Installing(format!("Downloading Noodle {}…", rel.version)));
@@ -134,6 +148,10 @@ impl Updater {
 }
 
 pub fn open_page() {
+    if cfg!(target_os = "android") {
+        crate::platform::open_url(PAGE);
+        return;
+    }
     let opener = if cfg!(target_os = "macos") {
         "open"
     } else if cfg!(windows) {
@@ -239,7 +257,7 @@ mod live {
         let body = resp.body_mut().read_to_string().unwrap();
         let v: serde_json::Value = serde_json::from_str(&body).unwrap();
         let tag = v["tag_name"].as_str().unwrap();
-        let url = v["assets"].as_array().unwrap().iter().find(|x| x["name"].as_str() == Some(super::asset_name())).unwrap()["browser_download_url"].as_str().unwrap().to_string();
+        let url = v["assets"].as_array().unwrap().iter().find(|x| x["name"].as_str().is_some_and(super::is_ours)).unwrap()["browser_download_url"].as_str().unwrap().to_string();
         println!("latest {tag}: {url}");
         let mut r = ureq::get(&url).header("User-Agent", "Noodle").call().unwrap();
         let bytes = r.body_mut().with_config().limit(200 * 1024 * 1024).read_to_vec().unwrap();

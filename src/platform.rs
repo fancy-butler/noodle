@@ -95,6 +95,15 @@ pub fn open_picker(id: i32, exts: &[String], many: bool) -> bool {
     android::call_picker(id, &mimes, many).is_ok()
 }
 
+/// Open a web page (or a download) in the phone's browser.
+#[cfg(target_os = "android")]
+pub fn open_url(url: &str) {
+    let _ = android::call_str("openUrl", url);
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn open_url(_url: &str) {}
+
 #[cfg(not(target_os = "android"))]
 pub fn open_picker(_id: i32, _exts: &[String], _many: bool) -> bool {
     false
@@ -103,6 +112,16 @@ pub fn open_picker(_id: i32, _exts: &[String], _many: bool) -> bool {
 #[cfg(target_os = "android")]
 mod android {
     use jni::objects::{JObject, JValue};
+
+    pub fn call_str(method: &str, s: &str) -> Result<(), jni::errors::Error> {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
+        let mut env = vm.attach_current_thread()?;
+        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+        let js = env.new_string(s)?;
+        env.call_method(&activity, method, "(Ljava/lang/String;)V", &[JValue::Object(&js)])?;
+        Ok(())
+    }
 
     pub fn call_picker(id: i32, mimes: &[String], many: bool) -> Result<(), jni::errors::Error> {
         let ctx = ndk_context::android_context();

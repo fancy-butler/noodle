@@ -115,6 +115,15 @@ public class MainActivity extends NativeActivity {
         nativeMidiDevices(names.values().toArray(new String[0]));
     }
 
+    /** Called from the native side: open a link in the browser (pages, and APK updates). */
+    public void openUrl(final String url) {
+        main.post(() -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (Exception ignored) {}
+        });
+    }
+
     // ---- choosing files ---------------------------------------------------------------------
 
     /** Called from the native side: open the document picker for request `id`. */
