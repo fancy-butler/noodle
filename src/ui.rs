@@ -2304,6 +2304,9 @@ impl eframe::App for App {
                         crate::link::discover();
                     }
                     let v = v % 100;
+                    if let Some(l) = std::env::var("NOODLE_PLOOK").ok().and_then(|l| l.parse().ok()) {
+                        self.s.pocket_scale_look = l;
+                    }
                     self.s.pocket_tab = v % 10;
                     self.s.pocket_rows = if v / 10 == 1 { 2 } else { 1 };
                     self.s.pocket_scale = match v / 10 { 2 => 1, 3 => 2, _ => 0 };

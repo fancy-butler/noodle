@@ -144,6 +144,10 @@ pub struct Settings {
     pub pads_strum: u8,
     /// Pocket keys: 0 all keys, 1 only the scale's notes, 2 the scale's chords
     pub pocket_scale: u8,
+    /// how Scale notes / Scale chords look: 0 piano keys, 1 round buttons
+    pub pocket_scale_look: u8,
+    /// Pocket's arpeggiator is on (it only plays on the Arp tab)
+    pub pocket_arp: bool,
     /// Flex-mod: up to six wires from a moving thing (LFO, mod wheel, breath…) to a control
     pub show_flex: bool,
     pub flex_on: bool,
@@ -520,6 +524,8 @@ impl Default for Settings {
             pocket_rows: 1,
             pads_strum: 0,
             pocket_scale: 0,
+            pocket_scale_look: 0,
+            pocket_arp: false,
             show_flex: false,
             flex_on: true,
             flex: Vec::new(),

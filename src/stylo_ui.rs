@@ -45,6 +45,21 @@ impl App {
     pub(super) fn stylo_card(&mut self, ui: &mut egui::Ui) {
         card_h(ui, "STYLOPHONE", 560.0, 176.0, |ui| {
             let k = knob_k();
+            self.stylo_controls(ui, k);
+            ui.add_space(4.0);
+            self.stylo_tabs(ui, k, None);
+        });
+    }
+
+    /// Pocket: the controls on a line, and the pads filling the rest of the screen.
+    pub(super) fn stylo_pocket(&mut self, ui: &mut egui::Ui) {
+        self.stylo_controls(ui, 1.0);
+        ui.add_space(4.0);
+        let size = ui.available_size();
+        self.stylo_tabs(ui, 1.0, Some(size));
+    }
+
+    fn stylo_controls(&mut self, ui: &mut egui::Ui, k: f32) {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Octave").color(text_dim()));
                 for (i, l) in ["Low", "Mid", "High"].iter().enumerate() {
@@ -87,9 +102,6 @@ impl App {
                     }
                 }
             });
-            ui.add_space(4.0);
-            self.stylo_tabs(ui, k);
-        });
     }
 
     fn stylo_off(&mut self) {
@@ -108,9 +120,14 @@ impl App {
         }
     }
 
-    fn stylo_tabs(&mut self, ui: &mut egui::Ui, k: f32) {
-        let w = ui.available_width().max(300.0);
-        let h = (w * 0.3).clamp(120.0, 260.0 * k);
+    fn stylo_tabs(&mut self, ui: &mut egui::Ui, k: f32, fill: Option<Vec2>) {
+        let (w, h) = match fill {
+            Some(s) => (s.x.max(300.0), s.y.max(120.0)),
+            None => {
+                let w = ui.available_width().max(300.0);
+                (w, (w * 0.3).clamp(120.0, 260.0 * k))
+            }
+        };
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click_and_drag());
         let pa = ui.painter_at(rect.expand(2.0));
         pa.rect_filled(rect, 10.0, Color32::from_rgb(0x1c, 0x1c, 0x20));

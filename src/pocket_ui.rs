@@ -217,6 +217,11 @@ impl App {
             self.p.scale_mask.store(m, Relaxed);
         }
         self.s.pads_on = tab == 1;
+        // the arpeggiator belongs to the Arp tab: on the other tabs your fingers play plain notes
+        let arp_want = tab == 2 && self.s.pocket_arp;
+        if self.p.arp_on.load(Relaxed) != arp_want {
+            self.p.arp_on.store(arp_want, Relaxed);
+        }
         if tab == 3 && !self.acc_mode {
             self.enter_accordion();
             self.pocket.acc_was = true;
@@ -239,7 +244,7 @@ impl App {
                 self.acc_screen(ui, rect);
             }
             4 => {
-                egui::ScrollArea::vertical().show(ui, |ui| self.stylo_card(ui));
+                self.stylo_pocket(ui);
             }
             5 => {
                 egui::ScrollArea::vertical().show(ui, |ui| {
@@ -269,8 +274,9 @@ impl App {
         let p = self.p.clone();
         let pick = |ui: &mut egui::Ui, on: bool, l: &str| ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(on).min_size(Vec2::new(0.0, 32.0))).clicked();
         ui.horizontal_wrapped(|ui| {
-            let on = p.arp_on.load(Relaxed);
-            if big_toggle(ui, on, if on { "ARP ON" } else { "ARP OFF" }, col, Vec2::new(100.0, 32.0)).clicked() {
+            let on = self.s.pocket_arp;
+            if big_toggle(ui, on, if on { "ARP ON" } else { "ARP OFF" }, col, Vec2::new(100.0, 32.0)).on_hover_text("The arpeggiator plays here, on the Arp tab only; the other tabs play plain notes").clicked() {
+                self.s.pocket_arp = !on;
                 p.arp_on.store(!on, Relaxed);
             }
             let l = p.arp_latch.load(Relaxed);
@@ -322,9 +328,12 @@ impl App {
                 p.bpm.set((p.bpm.get() + 5.0).min(260.0));
             }
         });
-        if p.arp_notes.load(Relaxed) > 0 {
-            ui.label(RichText::new("Mode chord / Mode run use the scale picked on Keys → Scale notes (the root and the mode).").size(11.5).color(text_dim()));
-        }
+        let tip = if p.arp_notes.load(Relaxed) > 0 {
+            "The arp plays on this tab only. Mode chord / Mode run use the scale picked on Keys → Scale notes."
+        } else {
+            "The arp plays on this tab only; the other tabs play plain notes."
+        };
+        ui.label(RichText::new(tip).size(11.5).color(text_dim()));
     }
 
     fn pocket_tab(&mut self, t: u8) {
@@ -356,6 +365,15 @@ impl App {
             if ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(self.s.pocket_scale == v).min_size(Vec2::new(0.0, 34.0))).clicked() && self.s.pocket_scale != v {
                 self.pocket_release_all();
                 self.s.pocket_scale = v;
+            }
+        }
+        if self.s.pocket_scale > 0 {
+            ui.separator();
+            for (v, l) in [(0u8, "🎹 Keys"), (1, "◯ Buttons")] {
+                if ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(self.s.pocket_scale_look == v).min_size(Vec2::new(0.0, 34.0))).clicked() && self.s.pocket_scale_look != v {
+                    self.pocket_release_all();
+                    self.s.pocket_scale_look = v;
+                }
             }
         }
     }
@@ -399,22 +417,46 @@ impl App {
         let start = (self.s.pocket_base / 12) * 12 + root;
         let note_at = |i: usize| -> u8 { (start as usize + 12 * (i / n) + steps[i % n] as usize).min(127) as u8 };
         let chords = self.s.pocket_scale == 2;
+        let buttons = self.s.pocket_scale_look == 1;
         let rows = rows.clamp(1, 2) as usize;
         let gap = 6.0;
-        let rh = (rect.height() - gap * (rows as f32 - 1.0)) / rows as f32;
-        let per = ((rect.width() / if chords { 88.0 } else { 64.0 }).floor() as usize).clamp(5, 16);
         let mut zones: Vec<(Rect, Vec<u8>)> = Vec::new();
         let mut info: Vec<(usize, u8)> = Vec::new();
-        for row in 0..rows {
-            let top = rect.top() + (rows - 1 - row) as f32 * (rh + gap);
-            let w = rect.width() / per as f32;
-            for c in 0..per {
-                let i = row * per + c;
-                let k = note_at(i);
-                let r = Rect::from_min_size(Pos2::new(rect.left() + c as f32 * w, top), Vec2::new(w - 4.0, rh));
-                let notes = if chords { vec![k, note_at(i + 2), note_at(i + 4)] } else { vec![k] };
-                zones.push((r, notes));
-                info.push((i % n, k));
+        let mut rh = (rect.height() - gap * (rows as f32 - 1.0)) / rows as f32;
+        if buttons {
+            // round buttons, as big as fit: rows of them (staggered, like a button box), lowest
+            // notes at the bottom left, going up along each row and then up a row
+            let target = if chords { 104.0 } else { 88.0 };
+            let nrows = ((rect.height() / target).floor() as usize).max(1);
+            let d = (rect.height() / nrows as f32).min(rect.width() / 5.5);
+            let per = (((rect.width() - d * 0.5) / d).floor() as usize).max(4);
+            let spare = rect.width() - d * 0.5 - per as f32 * d;
+            for row in 0..nrows {
+                let top = rect.bottom() - (row + 1) as f32 * d;
+                let off = spare / 2.0 + if row % 2 == 1 { d * 0.5 } else { 0.0 };
+                for c in 0..per {
+                    let i = row * per + c;
+                    let k = note_at(i);
+                    let r = Rect::from_min_size(Pos2::new(rect.left() + off + c as f32 * d, top), Vec2::splat(d)).shrink(d * 0.05);
+                    let notes = if chords { vec![k, note_at(i + 2), note_at(i + 4)] } else { vec![k] };
+                    zones.push((r, notes));
+                    info.push((i % n, k));
+                }
+            }
+            rh = d;
+        } else {
+            let per = ((rect.width() / if chords { 88.0 } else { 64.0 }).floor() as usize).clamp(5, 16);
+            for row in 0..rows {
+                let top = rect.top() + (rows - 1 - row) as f32 * (rh + gap);
+                let w = rect.width() / per as f32;
+                for c in 0..per {
+                    let i = row * per + c;
+                    let k = note_at(i);
+                    let r = Rect::from_min_size(Pos2::new(rect.left() + c as f32 * w, top), Vec2::new(w - 3.0, rh));
+                    let notes = if chords { vec![k, note_at(i + 2), note_at(i + 4)] } else { vec![k] };
+                    zones.push((r, notes));
+                    info.push((i % n, k));
+                }
             }
         }
         let held = self.touch_chords(ui, "scale", &zones);
@@ -423,15 +465,27 @@ impl App {
         for (zi, ((r, notes), (deg, k))) in zones.iter().zip(&info).enumerate() {
             let on = held.contains(&zi);
             let is_root = *deg == 0;
-            let fill = if on {
-                YOURS
-            } else if is_root {
-                Color32::from_rgb(0xff, 0x8c, 0x2a)
+            let orange = Color32::from_rgb(0xff, 0x8c, 0x2a);
+            let ink = if buttons {
+                // a round button: shadow, cap, sheen; the root in orange
+                let c = r.center();
+                let rad = r.width().min(r.height()) * 0.5;
+                let fill = if on { YOURS } else if is_root { orange } else { Color32::from_rgb(0x2c, 0x4a, 0x5a) };
+                p.circle_filled(c + Vec2::new(0.0, rad * 0.06), rad, Color32::from_black_alpha(110));
+                p.circle_filled(c, rad, fill);
+                p.circle_stroke(c, rad, Stroke::new(1.5_f32, Color32::from_black_alpha(90)));
+                p.circle_filled(c - Vec2::new(rad * 0.3, rad * 0.35), rad * 0.22, Color32::from_white_alpha(30));
+                if on || is_root { Color32::BLACK } else { Color32::from_rgb(0xe8, 0xf2, 0xf6) }
             } else {
-                Color32::from_rgb(0x2c, 0x4a, 0x5a)
+                // a piano key: ivory, square at the top, rounded at the front; the root marked orange
+                let fill = if on { YOURS } else { Color32::from_rgb(0xf4, 0xf1, 0xe8) };
+                p.rect_filled(*r, egui::CornerRadius { nw: 0, ne: 0, sw: 8, se: 8 }, fill);
+                p.rect_stroke(*r, egui::CornerRadius { nw: 0, ne: 0, sw: 8, se: 8 }, Stroke::new(1.0_f32, Color32::from_gray(60)), egui::StrokeKind::Inside);
+                if is_root && !on {
+                    p.rect_filled(Rect::from_min_size(r.min, Vec2::new(r.width(), (rh * 0.06).max(6.0))), 0.0, orange);
+                }
+                Color32::from_rgb(0x20, 0x22, 0x28)
             };
-            p.rect_filled(*r, 12.0, fill);
-            let ink = if on || is_root { Color32::BLACK } else { Color32::from_rgb(0xe8, 0xf2, 0xf6) };
             let big = if chords { crate::chord_id::name(notes).unwrap_or_else(|| KEYS12[(k % 12) as usize].into()) } else { KEYS12[(k % 12) as usize].to_string() };
             let fs = (rh * 0.22).min(r.width() * 0.4 * if big.chars().count() > 2 { 2.4 / big.chars().count() as f32 } else { 1.0 }).clamp(12.0, 34.0);
             p.text(r.center() - Vec2::new(0.0, rh * 0.06), Align2::CENTER_CENTER, big, FontId::proportional(fs), ink);
