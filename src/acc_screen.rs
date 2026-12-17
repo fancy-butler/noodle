@@ -15,6 +15,8 @@ pub struct AccState {
     /// buttons held by the mouse or fingers on the screen
     mouse: Vec<Held>,
     pub push: bool,
+    /// Pocket: the full header (sound, look, tremolo…) is showing
+    pub more: bool,
     /// Stradella window centre (pitch class)
     pub center: u8,
     /// the recorded reeds, loaded once
@@ -33,7 +35,7 @@ enum Held {
 
 impl AccState {
     pub fn new() -> Self {
-        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: Vec::new(), push: false, center: 0, reeds: None, reeds_tried: false, reeds_src: 0 }
+        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: Vec::new(), push: false, more: false, center: 0, reeds: None, reeds_tried: false, reeds_src: 0 }
     }
 }
 
@@ -516,9 +518,47 @@ impl App {
         // ---- one header line ----
         let mut new_inst: Option<usize> = None;
         let mut leave = false;
-        let top = Rect::from_min_size(rect.min, Vec2::new(rect.width(), 34.0));
+        // Pocket keeps one short header (the box, its registers, ⚙) so the buttons get the screen;
+        // ⚙ brings the full header back
+        let compact = self.pocket_now && !self.acc.as_ref().unwrap().more;
+        let top = Rect::from_min_size(rect.min, Vec2::new(rect.width(), if self.pocket_now { 40.0 } else { 34.0 }));
         let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(top).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        {
+        let mut pocket_reg: Option<usize> = None;
+        if compact {
+            let ui = &mut bar;
+            let (cur_name, regs, cur) = {
+                let i = self.acc_inst();
+                (i.name, i.registers.iter().map(|r| r.name.split(" · ").next().unwrap_or(r.name).to_string()).collect::<Vec<_>>(), self.s.acc_reg.min(i.registers.len() - 1))
+            };
+            egui::ComboBox::from_id_salt("acc_inst").selected_text(RichText::new(cur_name).size(17.0).strong()).width(220.0).height(600.0).show_ui(ui, |ui| {
+                let a = self.acc.as_ref().unwrap();
+                let mut fam = "";
+                for (k, inst) in a.insts.iter().enumerate() {
+                    if inst.family != fam {
+                        fam = inst.family;
+                        ui.label(RichText::new(fam).size(12.0).color(text_dim()));
+                    }
+                    if ui.selectable_label(k == self.s.acc_inst, RichText::new(inst.name).size(16.0)).clicked() {
+                        new_inst = Some(k);
+                    }
+                }
+            });
+            ui.separator();
+            // the registers, as buttons up here (on the desktop they're the F-key row)
+            for (n, name) in regs.iter().enumerate() {
+                let b = egui::Button::new(RichText::new(name).size(15.0).color(if n == cur { Color32::BLACK } else { fg() }))
+                    .fill(if n == cur { YOURS } else { card_hi() })
+                    .min_size(Vec2::new(0.0, 36.0));
+                if ui.add(b).clicked() {
+                    pocket_reg = Some(n);
+                }
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.add(egui::Button::new(RichText::new("⚙").size(18.0)).min_size(Vec2::new(44.0, 36.0))).on_hover_text("Sound, look, names, tremolo, volume").clicked() {
+                    self.acc.as_mut().unwrap().more = true;
+                }
+            });
+        } else {
             let ui = &mut bar;
             let (cur_name, verified, source, nint, reg) = {
                 let i = self.acc_inst();
@@ -582,15 +622,19 @@ impl App {
                 self.acc_setup();
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("✕ Leave (Esc)").clicked() {
+                if self.pocket_now {
+                    if ui.add(egui::Button::new(RichText::new("⚙ Done").size(15.0)).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                        self.acc.as_mut().unwrap().more = false;
+                    }
+                } else if ui.button("✕ Leave (Esc)").clicked() {
                     leave = true;
                 }
             });
         }
         // second row: how it looks and sounds (its own row, so nothing overlaps on a narrow window)
-        let top2 = Rect::from_min_size(Pos2::new(rect.left(), top.bottom()), Vec2::new(rect.width(), 30.0));
+        let top2 = Rect::from_min_size(Pos2::new(rect.left(), top.bottom()), Vec2::new(rect.width(), if compact { 0.0 } else { 30.0 }));
         let mut bar2 = ui.new_child(egui::UiBuilder::new().max_rect(top2).layout(egui::Layout::right_to_left(egui::Align::Center)));
-        {
+        if !compact {
             let ui = &mut bar2;
             if self.s.acc_round {
                 egui::ComboBox::from_id_salt("acc_finish")
@@ -693,7 +737,9 @@ impl App {
         let shift = if round_look && nrows_fit < 3 { 1.0 } else { 0.0 };
         let (x_min, x_max) = if round_look { (if nrows_fit >= 3 { 0.85 } else { 1.3 }, 13.7) } else { (0.0, 15.3) };
         let width_u = x_max - x_min;
-        let height_u = if round_look { 5.45 + 1.0 - shift } else { 6.75 };
+        // Pocket: no F-key row (the registers are in the header) and no keyboard-hint line
+        let yoff = if self.pocket_now { 0.9 } else { 0.0 };
+        let height_u = if round_look { 5.45 + 1.0 - shift } else { 6.75 } - if self.pocket_now { yoff + 0.45 } else { 0.0 };
         let u = (area.width() / width_u).min(area.height() / height_u).min(150.0);
         // in Pocket (a short, wide phone) the height sets the button size and the columns spread
         // to the screen's edges: round buttons stay round, just further apart
@@ -716,7 +762,7 @@ impl App {
         let dead_col = card_bg();
         let ink = fg();
         let key_rect = |x: f32, row_y: f32, w: f32, h: f32| {
-            let ry = if row_y >= 0.9 { row_y - shift } else { row_y };
+            let ry = if row_y >= 0.9 { row_y - shift } else { row_y } - yoff;
             // a button keeps its size; wider keys (the bellows bar, the edge keys) stretch with the spread
             let ww = w * u + (w - 1.0).max(0.0) * (ux - u) - u * 0.08;
             let cx = ox + (x + w / 2.0) * ux;
@@ -824,10 +870,10 @@ impl App {
             // the cases: treble board behind the treble rows, bass board behind the Z row
             let nrows = self.acc_inst().rows.len();
             let (top_y, left_x) = if nrows >= 3 { (0.86, 0.9) } else { (1.86, 1.4) };
-            let treble = Rect::from_min_max(Pos2::new(ox + left_x * ux, oy + (top_y - shift) * u), Pos2::new(ox + 13.6 * ux, oy + (3.96 - shift) * u));
+            let treble = Rect::from_min_max(Pos2::new(ox + left_x * ux, oy + (top_y - shift - yoff) * u), Pos2::new(ox + 13.6 * ux, oy + (3.96 - shift - yoff) * u));
             p.rect_filled(treble, u * 0.25, rgb(look.body));
             p.rect_stroke(treble, u * 0.25, Stroke::new(3.0_f32, rgb(look.accent)), egui::StrokeKind::Inside);
-            let bass = Rect::from_min_max(Pos2::new(ox + 2.08 * ux, oy + (3.92 - shift) * u), Pos2::new(ox + 12.28 * ux, oy + (4.96 - shift) * u));
+            let bass = Rect::from_min_max(Pos2::new(ox + 2.08 * ux, oy + (3.92 - shift - yoff) * u), Pos2::new(ox + 12.28 * ux, oy + (4.96 - shift - yoff) * u));
             p.rect_filled(bass, u * 0.25, rgb(look.body2).linear_multiply(0.85));
             p.rect_stroke(bass, u * 0.25, Stroke::new(3.0_f32, rgb(look.accent)), egui::StrokeKind::Inside);
             if finish > 0 {
@@ -852,11 +898,13 @@ impl App {
         }
         // helper keys (Esc, Tab, Shift, Ctrl) say what they do here
         let fy = 0.0;
-        dead(key_rect(0.0, fy, 1.0, 0.75), "Esc\nexit");
+        if !self.pocket_now {
+            dead(key_rect(0.0, fy, 1.0, 0.75), "Esc\nexit");
+        }
         let mut presses: Vec<Held> = Vec::new();
-        let mut reg_click: Option<usize> = None;
-        // F-row: registers
-        for n in 0..12 {
+        let mut reg_click: Option<usize> = pocket_reg;
+        // F-row: registers (Pocket has them in its header)
+        for n in 0..if self.pocket_now { 0 } else { 12 } {
             let x = 1.4 + n as f32 + (n / 4) as f32 * 0.35;
             let r = key_rect(x, fy, 1.0, 0.75);
             if n >= nregs {
@@ -1088,7 +1136,7 @@ impl App {
                 p.rect_filled(r, u * 0.14, dir_col);
             }
             p.text(r.center(), Align2::CENTER_CENTER, if push { "◀ PUSH ▶" } else { "◀ PULL ▶" }, FontId::proportional(u * 0.4), Color32::from_rgb(0x10, 0x10, 0x10));
-            if round {
+            if round && !self.pocket_now {
                 let extra = if strad { "   ·   Shift: counterbass / minor   ·   Ctrl: 7th   ·   both: dim   ·   ← → move basses" } else { "" };
                 p.text(r.center_bottom() + Vec2::new(0.0, u * 0.3), Align2::CENTER_CENTER, format!("` drone   ·   Tab: next register   ·   {} + 1…9: register   ·   Esc: leave{extra}", if cfg!(target_os = "macos") { "⌥ Option" } else { "Alt" }), FontId::proportional((u * 0.16).max(11.0)), text_dim());
             }
