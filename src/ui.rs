@@ -2160,6 +2160,7 @@ impl eframe::App for App {
         // Android: the screen is laid out for ~1100 points across (landscape), whatever the
         // phone's density — at its own density a phone gives only ~400 points, too few for Noodle
         #[cfg(target_os = "android")]
+        #[allow(deprecated)]
         {
             let px = ctx.input(|i| i.screen_rect().width()) * ctx.pixels_per_point();
             let want = (px / 1100.0).clamp(0.8, 4.0);

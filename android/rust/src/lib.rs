@@ -17,8 +17,9 @@ fn strings(env: &mut JNIEnv, arr: &JObjectArray) -> Vec<String> {
     for i in 0..n {
         if let Ok(o) = env.get_object_array_element(arr, i) {
             let s: JString = o.into();
-            if let Ok(v) = env.get_string(&s) {
-                out.push(String::from(v));
+            let v: Option<String> = env.get_string(&s).ok().map(|v| v.into());
+            if let Some(v) = v {
+                out.push(v);
             }
         }
     }
