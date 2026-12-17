@@ -1,0 +1,3 @@
+/usr/share/fonts/opentype/inter/InterDisplay-Medium.otf
+/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf
+/usr/share/fonts/truetype/freefont/FreeSerif.ttf

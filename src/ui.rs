@@ -72,6 +72,8 @@ mod orb_ui;
 mod live_ui;
 #[path = "flex_ui.rs"]
 mod flex_ui;
+#[path = "jp_read_ui.rs"]
+mod jp_read_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -460,6 +462,7 @@ pub struct App {
     tune_setting: usize,
     tune_tab: u8,
     abc_paste: String,
+    jpr: jp_read_ui::JpReader,
     abc_file: Vec<crate::abc::TuneText>,
     tune_info: Option<crate::abc::TuneInfo>,
     last_abc: Option<String>,
@@ -1154,6 +1157,7 @@ impl App {
             tune_setting: 0,
             tune_tab: std::env::var("NOODLE_TUNE_TAB").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
             abc_paste: String::new(),
+            jpr: Default::default(),
             abc_file: Vec::new(),
             tune_info: None,
             last_abc: None,
@@ -2252,6 +2256,10 @@ impl eframe::App for App {
                 if std::env::var_os("NOODLE_GRAIN").is_some() {
                     self.s.show_grain = true;
                     self.s.gran_on = true;
+                }
+                if let Ok(f) = std::env::var("NOODLE_JPREAD") {
+                    self.tune_tab = 1;
+                    self.jp_read_start(f.into(), ctx);
                 }
                 if let Ok(v) = std::env::var("NOODLE_STRUNG") {
                     // instrument,scale,root,label,position[,tuning index]

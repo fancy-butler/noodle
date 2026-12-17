@@ -16,6 +16,7 @@ mod harp;
 mod jianpu;
 mod kern;
 // mod wind; (modelled winds: in progress)
+mod jp_read;
 mod transcribe;
 mod arrange;
 mod chip;
@@ -84,6 +85,34 @@ fn main() {
         }
     }));
     let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--jp-feats") {
+        // --jp-feats DIR: classifier training rows from every glyph sheet in DIR (tools/jianpu)
+        let dir = std::path::Path::new(&args[i + 1]);
+        let mut names: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "png")).collect();
+        names.sort();
+        for png in names {
+            let r = if png.with_extension("box").exists() { jp_read::dump_page_features(&png, &png.with_extension("box")) } else { jp_read::dump_features(&png, &png.with_extension("tsv")) };
+            match r {
+                Ok(s) => print!("{s}"),
+                Err(e) => eprintln!("{e}"),
+            }
+        }
+        return;
+    }
+    if let Some(i) = args.iter().position(|a| a == "--jp-read") {
+        // --jp-read page.png: read jianpu off a page, print it
+        let net = jp_read::Net::load();
+        for p in &args[i + 1..] {
+            match jp_read::read_file(std::path::Path::new(p), &net) {
+                Ok((r, _)) => {
+                    println!("{}", r.text);
+                    eprintln!("{p}: {} rows, {} notes, sure {:.2}", r.rows, r.notes, r.sure);
+                }
+                Err(e) => eprintln!("{e}"),
+            }
+        }
+        return;
+    }
     if let Some(i) = args.iter().position(|a| a == "--arrange-demo") {
         // --arrange-demo out.wav tune.abc [trio|solo|scottish|klezmer]: an arrangement, rendered
         arrange_demo(&args[i + 1], &args[i + 2], args.get(i + 3).map(|s| s.as_str()).unwrap_or("trio"));

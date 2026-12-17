@@ -504,8 +504,19 @@ impl App {
                 1 => {
                     ui.label(RichText::new("Paste a tune in ABC notation — from abcnotation.com, Norbeck's, FolkWiki, John Chambers' klezmer collection, a tune book, anywhere. Several tunes at once is fine.").size(12.0).color(text_dim()));
                     ui.label(RichText::new("Or type jianpu (numbered notation): 1=D 2/4 then the numbers — q5 a quaver, s5 a semiquaver, 5. dotted, 5 - held, 1' up an octave, 1, down, #4 b7, 0 a rest, | bars.").size(12.0).color(text_dim()));
-                    egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
-                        ui.add(egui::TextEdit::multiline(&mut self.abc_paste).font(egui::TextStyle::Monospace).desired_rows(16).desired_width(f32::INFINITY).hint_text("X:1\nT:Name\nM:6/8\nK:D\n|:FAA dAA|…\n\n— or jianpu —\n1=F 2/4\n3 q3 q5 | q6 q1' q1' q6 | 5 q5 q6 | 5 - |"));
+                    self.jp_reader(ui);
+                    let side = !self.jpr.pages.is_empty();
+                    ui.horizontal_top(|ui| {
+                        let w = if side { ui.available_width() * 0.45 } else { ui.available_width() };
+                        ui.vertical(|ui| {
+                            ui.set_width(w);
+                            egui::ScrollArea::vertical().id_salt("paste_box").max_height(if side { 620.0 } else { 360.0 }).show(ui, |ui| {
+                                ui.add(egui::TextEdit::multiline(&mut self.abc_paste).font(egui::TextStyle::Monospace).desired_rows(if side { 26 } else { 16 }).desired_width(f32::INFINITY).hint_text("X:1\nT:Name\nM:6/8\nK:D\n|:FAA dAA|…\n\n— or jianpu —\n1=F 2/4\n3 q3 q5 | q6 q1' q1' q6 | 5 q5 q6 | 5 - |"));
+                            });
+                        });
+                        if side {
+                            self.jp_page_view(ui, 620.0);
+                        }
                     });
                     ui.horizontal(|ui| {
                         if ui.button("▶ Load").clicked() {
