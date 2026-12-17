@@ -78,6 +78,8 @@ mod jp_read_ui;
 mod pocket_ui;
 #[path = "link_ui.rs"]
 mod link_ui;
+#[path = "hex_ui.rs"]
+mod hex_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -2307,7 +2309,7 @@ impl eframe::App for App {
                     if let Some(l) = std::env::var("NOODLE_PLOOK").ok().and_then(|l| l.parse().ok()) {
                         self.s.pocket_scale_look = l;
                     }
-                    self.s.pocket_tab = v % 10;
+                    self.s.pocket_tab = if v == 6 { 6 } else { v % 10 };
                     self.s.pocket_rows = if v / 10 == 1 { 2 } else { 1 };
                     self.s.pocket_scale = match v / 10 { 2 => 1, 3 => 2, _ => 0 };
                     if self.s.pocket_scale > 0 {

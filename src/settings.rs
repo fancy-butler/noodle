@@ -148,6 +148,11 @@ pub struct Settings {
     pub pocket_scale_look: u8,
     /// Pocket's arpeggiator is on (it only plays on the Arp tab)
     pub pocket_arp: bool,
+    /// Hex (isomorphic keyboard): layout, button size, scale-only, lowest note
+    pub hex_layout: u8,
+    pub hex_size: u8,
+    pub hex_lock: u8,
+    pub hex_base: u8,
     /// Flex-mod: up to six wires from a moving thing (LFO, mod wheel, breath…) to a control
     pub show_flex: bool,
     pub flex_on: bool,
@@ -526,6 +531,10 @@ impl Default for Settings {
             pocket_scale: 0,
             pocket_scale_look: 0,
             pocket_arp: false,
+            hex_layout: 0,
+            hex_size: 1,
+            hex_lock: 0,
+            hex_base: 41,
             show_flex: false,
             flex_on: true,
             flex: Vec::new(),

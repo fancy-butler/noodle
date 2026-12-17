@@ -7,9 +7,43 @@
 use super::*;
 use std::collections::HashMap;
 
-const TABS: [&str; 6] = ["Keys", "Pads", "Arp", "Accordion", "Stylophone", "Record"];
+const TABS: [&str; 7] = ["Keys", "Pads", "Arp", "Accordion", "Stylophone", "Record", "Hex"];
 const WHITE: [u8; 8] = [0, 2, 4, 5, 7, 9, 11, 12];
 const KEYS12: [&str; 12] = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+
+const SHARPS12: [&str; 12] = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+
+/// Note names for a scale: sharps or flats, whichever gives a seven-note scale each letter once
+/// (D Freygish: E♭ and B♭, not D♯ and A♯); otherwise sharps in the sharp keys.
+pub(super) fn pc_names(root: u8, steps: &[u8]) -> [&'static str; 12] {
+    let once = |tab: &[&str; 12]| {
+        let mut l: Vec<char> = steps.iter().filter_map(|s| tab[((root + s) % 12) as usize].chars().next()).collect();
+        l.sort();
+        l.dedup();
+        l.len() == steps.len()
+    };
+    if steps.len() == 7 && once(&KEYS12) && !once(&SHARPS12) {
+        KEYS12
+    } else if steps.len() == 7 && once(&SHARPS12) && !once(&KEYS12) {
+        SHARPS12
+    } else if matches!(root % 12, 2 | 4 | 6 | 7 | 9 | 11) {
+        SHARPS12
+    } else {
+        KEYS12
+    }
+}
+
+/// What a scale degree does, by how far it is above the root: home (the root), rest (the 3rd and
+/// 6th: home's relatives), away (the 2nd and 4th, and a ♭2: they lead off), tension (the 5th, the
+/// 7ths and a ♯4: they pull back home). (key fill, button fill)
+pub(super) fn degree_colour(iv: u8) -> (Color32, Color32, &'static str) {
+    match iv % 12 {
+        0 => (Color32::from_rgb(0xff, 0xc8, 0x8a), Color32::from_rgb(0xff, 0x8c, 0x2a), "Home"),
+        3 | 4 | 8 | 9 => (Color32::from_rgb(0xf6, 0xe7, 0x9a), Color32::from_rgb(0xd8, 0xb8, 0x30), "Rest"),
+        1 | 2 | 5 => (Color32::from_rgb(0xb4, 0xd4, 0xf4), Color32::from_rgb(0x3c, 0x86, 0xd8), "Away"),
+        _ => (Color32::from_rgb(0xf4, 0xb4, 0xb8), Color32::from_rgb(0xd8, 0x44, 0x50), "Tension"),
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Pocket {
@@ -53,7 +87,7 @@ impl App {
 
     /// Play whatever the fingers are on: `zones` are (area, note), earlier ones win (black keys
     /// over white). Notes start and stop as fingers land, slide and lift.
-    fn touch_play(&mut self, ui: &egui::Ui, id: &'static str, zones: &[(Rect, u8)]) -> Vec<u8> {
+    pub(super) fn touch_play(&mut self, ui: &egui::Ui, id: &'static str, zones: &[(Rect, u8)]) -> Vec<u8> {
         let mut now: Vec<u8> = Vec::new();
         for f in self.fingers(ui) {
             if let Some((_, k)) = zones.iter().find(|(r, _)| r.contains(f)) {
@@ -246,6 +280,7 @@ impl App {
             4 => {
                 self.stylo_pocket(ui);
             }
+            6 => self.pocket_hex(ui),
             5 => {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     self.groove_card(ui);
@@ -256,7 +291,7 @@ impl App {
             _ => {
                 ui.horizontal_wrapped(|ui| self.pocket_oct_row(ui));
                 if self.s.pocket_scale > 0 {
-                    ui.horizontal_wrapped(|ui| self.pocket_scale_row(ui));
+                    ui.horizontal_wrapped(|ui| self.pocket_scale_row(ui, true));
                 }
                 let rect = ui.available_rect_before_wrap();
                 if self.s.pocket_scale > 0 {
@@ -378,7 +413,7 @@ impl App {
         }
     }
 
-    fn pocket_scale_row(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn pocket_scale_row(&mut self, ui: &mut egui::Ui, notes: bool) {
         ui.label(RichText::new("Root").size(14.0).color(text_dim()));
         let ri = self.s.scale_root.min(ROOTS.len() - 1);
         egui::ComboBox::from_id_salt("pk_root").selected_text(RichText::new(ROOTS[ri].0).size(16.0)).width(60.0).show_ui(ui, |ui| {
@@ -387,7 +422,7 @@ impl App {
             }
         });
         let si = self.s.scale_idx.min(SCALES.len() - 1);
-        egui::ComboBox::from_id_salt("pk_scale").selected_text(RichText::new(SCALES[si].name).size(16.0)).width(230.0).height(460.0).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("pk_scale").selected_text(RichText::new(SCALES[si].name).size(16.0)).width(200.0).height(460.0).show_ui(ui, |ui| {
             let mut group = "";
             for (i, sc) in SCALES.iter().enumerate() {
                 if sc.group != group {
@@ -399,8 +434,19 @@ impl App {
             }
         });
         let sc = &SCALES[si];
-        let names: Vec<&str> = sc.steps.iter().map(|s| KEYS12[((ROOTS[ri].1 + s) % 12) as usize]).collect();
-        ui.label(RichText::new(names.join(" ")).size(13.0).color(text_dim()));
+        let tab = pc_names(ROOTS[ri].1 % 12, sc.steps);
+        let names: Vec<&str> = sc.steps.iter().map(|s| tab[((ROOTS[ri].1 + s) % 12) as usize]).collect();
+        if notes {
+            ui.label(RichText::new(names.join(" ")).size(13.0).color(text_dim()));
+        }
+        if self.s.pocket_scale > 0 && notes {
+            ui.separator();
+            for iv in [0u8, 4, 2, 7] {
+                let (_, c, l) = degree_colour(iv);
+                ui.label(RichText::new("●").color(c));
+                ui.label(RichText::new(l).size(13.0).color(text_dim()));
+            }
+        }
     }
 
     /// Only the scale's notes, as big even keys — every key fits the mode, so anything you
@@ -461,6 +507,7 @@ impl App {
         }
         let held = self.touch_chords(ui, "scale", &zones);
         let p = ui.painter_at(rect);
+        let names12 = pc_names(root, &steps);
         const DEG: [&str; 12] = ["1", "♭2", "2", "♭3", "3", "4", "♯4", "5", "♭6", "6", "♭7", "7"];
         for (zi, ((r, notes), (deg, k))) in zones.iter().zip(&info).enumerate() {
             let on = held.contains(&zi);
@@ -470,15 +517,17 @@ impl App {
                 // a round button: shadow, cap, sheen; the root in orange
                 let c = r.center();
                 let rad = r.width().min(r.height()) * 0.5;
-                let fill = if on { YOURS } else if is_root { orange } else { Color32::from_rgb(0x2c, 0x4a, 0x5a) };
+                let iv = steps[*deg] % 12;
+                let fill = if on { YOURS } else { degree_colour(iv).1 };
                 p.circle_filled(c + Vec2::new(0.0, rad * 0.06), rad, Color32::from_black_alpha(110));
                 p.circle_filled(c, rad, fill);
                 p.circle_stroke(c, rad, Stroke::new(1.5_f32, Color32::from_black_alpha(90)));
                 p.circle_filled(c - Vec2::new(rad * 0.3, rad * 0.35), rad * 0.22, Color32::from_white_alpha(30));
-                if on || is_root { Color32::BLACK } else { Color32::from_rgb(0xe8, 0xf2, 0xf6) }
+                Color32::BLACK
             } else {
                 // a piano key: ivory, square at the top, rounded at the front; the root marked orange
-                let fill = if on { YOURS } else { Color32::from_rgb(0xf4, 0xf1, 0xe8) };
+                let iv = steps[*deg] % 12;
+                let fill = if on { YOURS } else { degree_colour(iv).0 };
                 p.rect_filled(*r, egui::CornerRadius { nw: 0, ne: 0, sw: 8, se: 8 }, fill);
                 p.rect_stroke(*r, egui::CornerRadius { nw: 0, ne: 0, sw: 8, se: 8 }, Stroke::new(1.0_f32, Color32::from_gray(60)), egui::StrokeKind::Inside);
                 if is_root && !on {
@@ -490,7 +539,7 @@ impl App {
             let fs = (rh * 0.22).min(r.width() * 0.4 * if big.chars().count() > 2 { 2.4 / big.chars().count() as f32 } else { 1.0 }).clamp(12.0, 34.0);
             p.text(r.center() - Vec2::new(0.0, rh * 0.06), Align2::CENTER_CENTER, big, FontId::proportional(fs), ink);
             let iv = (steps[*deg] as usize) % 12;
-            p.text(Pos2::new(r.center().x, r.bottom() - rh * 0.12), Align2::CENTER_CENTER, format!("{}  ·  {}", DEG[iv], theory::note_name_oct(*k)), FontId::proportional((rh * 0.09).clamp(10.0, 15.0)), ink.gamma_multiply(0.7));
+            p.text(Pos2::new(r.center().x, r.bottom() - rh * 0.12), Align2::CENTER_CENTER, format!("{}  ·  {}{}", DEG[iv], names12[(*k % 12) as usize], *k as i32 / 12 - 1), FontId::proportional((rh * 0.09).clamp(10.0, 15.0)), ink.gamma_multiply(0.7));
         }
     }
 
