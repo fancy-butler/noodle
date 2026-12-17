@@ -1,9 +1,12 @@
+#![cfg_attr(not(feature = "desktop"), allow(dead_code))]
 // Noodle — MIDI input with hot-plug: every keyboard that shows up gets connected.
 // Copyright (C) 2026 Fancy Butler. GPL-3.0-or-later.
 
 use crate::engine::Cmd;
 use crossbeam_channel::Sender;
+#[cfg(feature = "desktop")]
 use midir::{Ignore, MidiInput, MidiInputConnection};
+#[cfg(feature = "desktop")]
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -55,6 +58,21 @@ fn bridge_copy(name: &str, all: &[String]) -> bool {
     })
 }
 
+/// No midir here (Android): keyboards come through the platform's own MIDI (see platform.rs).
+#[cfg(not(feature = "desktop"))]
+pub fn spawn(tx: Sender<Cmd>, devices: Arc<Mutex<Vec<String>>>, _blocked: Arc<Mutex<Vec<String>>>) {
+    crate::platform::midi_attach(tx, devices);
+}
+
+#[cfg(not(feature = "desktop"))]
+pub fn spawn_out(rx: crossbeam_channel::Receiver<[u8; 3]>, status: Arc<Mutex<String>>) {
+    if let Ok(mut s) = status.lock() {
+        *s = "MIDI out isn't available here yet".into();
+    }
+    std::thread::spawn(move || while rx.recv().is_ok() {});
+}
+
+#[cfg(feature = "desktop")]
 pub fn spawn(tx: Sender<Cmd>, devices: Arc<Mutex<Vec<String>>>, blocked: Arc<Mutex<Vec<String>>>) {
     let dedupe = Arc::new(Mutex::new(Dedupe { last: [([0; 3], usize::MAX, std::time::Instant::now()); 16], i: 0 }));
     let mut next_port = 0usize;
@@ -153,6 +171,7 @@ mod tests {
 /// programs — MuseScore's note input, a DAW. Linux and macOS: a virtual port called "Noodle"
 /// that shows up in their MIDI input lists. Windows has no virtual ports: make one with
 /// loopMIDI named "Noodle" and Noodle sends to it.
+#[cfg(feature = "desktop")]
 pub fn spawn_out(rx: crossbeam_channel::Receiver<[u8; 3]>, status: Arc<Mutex<String>>) {
     std::thread::Builder::new()
         .name("noodle-midi-out".into())

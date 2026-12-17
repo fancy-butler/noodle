@@ -1,0 +1,120 @@
+// Noodle — the few things that differ on Android: where files live, and the bridge to the
+// app's Java side (android/app/src/main/java/…/MainActivity.java) for USB/Bluetooth MIDI
+// keyboards and the system's file picker.
+// Copyright (C) 2026 Fancy Butler. GPL-3.0-or-later.
+
+#![allow(dead_code)]
+
+use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
+
+static BASE: OnceLock<PathBuf> = OnceLock::new();
+
+/// Where Noodle keeps its files when the platform says so (Android's app storage); None on the
+/// desktop, which uses the usual data and config folders.
+pub fn base_dir() -> Option<&'static PathBuf> {
+    BASE.get()
+}
+
+pub fn set_base_dir(p: PathBuf) {
+    let _ = BASE.set(p);
+}
+
+/// MIDI from the Java side lands here, then goes to the engine like any keyboard's.
+static MIDI: Mutex<Option<(crossbeam_channel::Sender<crate::engine::Cmd>, std::sync::Arc<Mutex<Vec<String>>>)>> = Mutex::new(None);
+
+pub fn midi_attach(tx: crossbeam_channel::Sender<crate::engine::Cmd>, devices: std::sync::Arc<Mutex<Vec<String>>>) {
+    *MIDI.lock().unwrap() = Some((tx, devices));
+}
+
+/// Raw MIDI bytes from a device (may hold several messages, running status allowed).
+pub fn midi_bytes(data: &[u8]) {
+    let g = MIDI.lock().unwrap();
+    let Some((tx, _)) = g.as_ref() else { return };
+    let mut status = 0u8;
+    let mut i = 0;
+    while i < data.len() {
+        let b = data[i];
+        if b >= 0xF8 {
+            i += 1; // clock and other real-time bytes
+            continue;
+        }
+        if b & 0x80 != 0 {
+            status = b;
+            i += 1;
+            if b >= 0xF0 {
+                // system messages (sysex…): skip to the next status byte
+                while i < data.len() && data[i] & 0x80 == 0 {
+                    i += 1;
+                }
+                status = 0;
+            }
+            continue;
+        }
+        if status == 0 {
+            i += 1;
+            continue;
+        }
+        let two = matches!(status & 0xF0, 0xC0 | 0xD0);
+        let d1 = data[i];
+        let d2 = if two { 0 } else { data.get(i + 1).copied().unwrap_or(0) };
+        let _ = tx.try_send(crate::engine::Cmd::Midi([status, d1, d2]));
+        i += if two { 1 } else { 2 };
+    }
+}
+
+pub fn midi_devices(names: Vec<String>) {
+    if let Some((_, d)) = MIDI.lock().unwrap().as_ref() {
+        *d.lock().unwrap() = names;
+    }
+}
+
+/// Ask the Java side to open the system's document picker. false if there's no picker here.
+#[cfg(target_os = "android")]
+pub fn open_picker(id: i32, exts: &[String], many: bool) -> bool {
+    let mimes: Vec<String> = exts
+        .iter()
+        .map(|e| {
+            match e.as_str() {
+                "pdf" => "application/pdf",
+                "png" => "image/png",
+                "jpg" | "jpeg" => "image/jpeg",
+                "gif" => "image/gif",
+                "wav" => "audio/wav",
+                "mp3" => "audio/mpeg",
+                "flac" => "audio/flac",
+                "ogg" => "audio/ogg",
+                "m4a" | "aac" | "mp4" => "audio/mp4",
+                "mid" | "midi" | "kar" => "audio/midi",
+                "zip" => "application/zip",
+                _ => "*/*",
+            }
+            .to_string()
+        })
+        .collect();
+    android::call_picker(id, &mimes, many).is_ok()
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn open_picker(_id: i32, _exts: &[String], _many: bool) -> bool {
+    false
+}
+
+#[cfg(target_os = "android")]
+mod android {
+    use jni::objects::{JObject, JValue};
+
+    pub fn call_picker(id: i32, mimes: &[String], many: bool) -> Result<(), jni::errors::Error> {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
+        let mut env = vm.attach_current_thread()?;
+        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+        let arr = env.new_object_array(mimes.len() as i32, "java/lang/String", JObject::null())?;
+        for (i, m) in mimes.iter().enumerate() {
+            let s = env.new_string(m)?;
+            env.set_object_array_element(&arr, i as i32, s)?;
+        }
+        env.call_method(&activity, "openPicker", "(I[Ljava/lang/String;Z)V", &[JValue::Int(id), JValue::Object(&arr), JValue::Bool(many as u8)])?;
+        Ok(())
+    }
+}

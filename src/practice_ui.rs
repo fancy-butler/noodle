@@ -206,9 +206,10 @@ impl App {
         }
         ui.horizontal_wrapped(|ui| {
             if ui.button(RichText::new("📂 Open a recording…").size(15.0)).clicked() {
-                if let Some(f) = rfd::FileDialog::new().add_filter("Audio", &["mp3", "wav", "flac", "ogg", "m4a", "mp4", "aac"]).pick_file() {
-                    self.prac_load(Some(f), None);
-                }
+                crate::pick::request(crate::pick::Kind::Recording, "A recording", "Audio", &["mp3", "wav", "flac", "ogg", "m4a", "mp4", "aac"], false);
+            }
+            if let Some(f) = crate::pick::take(crate::pick::Kind::Recording).and_then(|v| v.into_iter().next()) {
+                self.prac_load(Some(f), None);
             }
             ui.separator();
             if self.prac.ytdlp == Some(true) {

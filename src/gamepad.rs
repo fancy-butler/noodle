@@ -1,3 +1,4 @@
+#![cfg_attr(not(feature = "desktop"), allow(dead_code))]
 // Noodle — game controllers as instruments. Plug in any wired/USB pad (Xbox, PlayStation, 8BitDo,
 // generic) and it plays at once: no drivers, no bridge app, no mapping step, unplug and replug
 // whenever. A thread of its own reads the pads (gilrs) and sends notes to the engine directly.
@@ -12,7 +13,12 @@
 
 use crate::engine::{Cmd, Params};
 use crossbeam_channel::Sender;
+#[cfg(feature = "desktop")]
 use gilrs::{Axis, Button, EventType, Gilrs};
+/// (no pads here: a stand-in so the status can still be shown)
+#[cfg(not(feature = "desktop"))]
+pub type Button = u8;
+#[cfg(feature = "desktop")]
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex};
 
@@ -59,10 +65,12 @@ pub struct Shared {
     pub status: Mutex<Status>,
 }
 
+#[cfg(feature = "desktop")]
 const ALL: [Button; 17] = [
     Button::South, Button::East, Button::West, Button::North, Button::LeftTrigger, Button::RightTrigger, Button::LeftTrigger2, Button::RightTrigger2,
     Button::Select, Button::Start, Button::Mode, Button::LeftThumb, Button::RightThumb, Button::DPadUp, Button::DPadDown, Button::DPadLeft, Button::DPadRight,
 ];
+#[cfg(feature = "desktop")]
 const DRUMS: [(Button, u8); 4] = [(Button::South, 36), (Button::East, 38), (Button::West, 42), (Button::North, 39)];
 
 /// The note a stick direction plays: up is the root, then clockwise up the scale; an octave of
@@ -89,6 +97,13 @@ fn chord(base: i32, scale: &[u8], n: i32) -> [u8; 3] {
     [degree(base, s, n), degree(base, s, n + 2), degree(base, s, n + 4)]
 }
 
+/// No game-controller library on this platform (yet): the settings stay, nothing reads pads.
+#[cfg(not(feature = "desktop"))]
+pub fn start(_tx: Sender<Cmd>, _p: Arc<Params>) -> Arc<Shared> {
+    Arc::new(Shared { cfg: Mutex::new(Cfg::default()), status: Mutex::new(Status::default()) })
+}
+
+#[cfg(feature = "desktop")]
 pub fn start(tx: Sender<Cmd>, p: Arc<Params>) -> Arc<Shared> {
     let shared = Arc::new(Shared { cfg: Mutex::new(Cfg::default()), status: Mutex::new(Status::default()) });
     let sh = shared.clone();
@@ -99,6 +114,7 @@ pub fn start(tx: Sender<Cmd>, p: Arc<Params>) -> Arc<Shared> {
     shared
 }
 
+#[cfg(feature = "desktop")]
 /// What the player is doing with the pad right now (read from its state, not from events).
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Held {
@@ -109,10 +125,12 @@ struct Held {
     rt: f32,
 }
 
+#[cfg(feature = "desktop")]
 fn idx(b: Button) -> usize {
     ALL.iter().position(|x| *x == b).unwrap_or(0)
 }
 
+#[cfg(feature = "desktop")]
 /// Read the pad's state as it is now. The d-pad counts whether the pad reports it as buttons or
 /// as a hat (an axis); a trigger whether it reports a value or only pressed / not.
 fn read(gp: &gilrs::Gamepad) -> Held {
@@ -133,6 +151,7 @@ fn read(gp: &gilrs::Gamepad) -> Held {
     h
 }
 
+#[cfg(feature = "desktop")]
 /// What comes out of a step: MIDI to play, or "stop everything".
 #[derive(Debug, PartialEq, Clone, Copy)]
 enum Out {
@@ -140,6 +159,7 @@ enum Out {
     Panic,
 }
 
+#[cfg(feature = "desktop")]
 /// The pad's brain: given what's held right now, what to play. Kept apart from the reading so the
 /// rules can be tested without a controller.
 #[derive(Default)]
@@ -157,6 +177,7 @@ struct Brain {
     held_by: Vec<u8>,
 }
 
+#[cfg(feature = "desktop")]
 impl Brain {
     fn key_on(&mut self, k: u8, v: u8, out: &mut Vec<Out>) {
         if self.held_by.len() < 128 {
@@ -352,6 +373,7 @@ impl Brain {
     }
 }
 
+#[cfg(feature = "desktop")]
 fn run(tx: Sender<Cmd>, p: Arc<Params>, sh: Arc<Shared>) {
     let mut g = match Gilrs::new() {
         Ok(g) => g,

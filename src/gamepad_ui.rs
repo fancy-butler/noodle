@@ -93,6 +93,10 @@ impl App {
     }
 
     /// A generic pad, lit up where you're pressing.
+    #[cfg(not(feature = "desktop"))]
+    fn gamepad_picture(&self, _ui: &mut egui::Ui, _st: &crate::gamepad::Status) {}
+
+    #[cfg(feature = "desktop")]
     fn gamepad_picture(&self, ui: &mut egui::Ui, st: &crate::gamepad::Status) {
         use gilrs::Button as B;
         let (r, _) = ui.allocate_exact_size(Vec2::new(300.0, 190.0), Sense::hover());

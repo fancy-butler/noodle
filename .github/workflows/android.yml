@@ -1,0 +1,73 @@
+name: android
+
+on:
+  push:
+    branches: [main, android]
+    tags: ["v*", "[0-9]*"]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Attach the APK to this existing release tag. Leave empty to just build."
+        required: false
+        default: ""
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: android/rust
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: NDK
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> $GITHUB_ENV
+          echo "ANDROID_NDK_VERSION=$(basename $ANDROID_NDK_LATEST_HOME)" >> $GITHUB_ENV
+      - run: cargo install cargo-ndk --locked
+      - name: Native library
+        working-directory: android/rust
+        run: cargo ndk -t arm64-v8a -t x86_64 --platform 26 -o ../app/src/main/jniLibs build --release
+      - name: Signing key
+        run: |
+          if [ -n "${{ secrets.NOODLE_KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.NOODLE_KEYSTORE_B64 }}" | base64 -d > $RUNNER_TEMP/noodle.jks
+            echo "NOODLE_KEYSTORE=$RUNNER_TEMP/noodle.jks" >> $GITHUB_ENV
+            echo "NOODLE_KEYSTORE_PASS=${{ secrets.NOODLE_KEYSTORE_PASS }}" >> $GITHUB_ENV
+            echo "NOODLE_KEY_PASS=${{ secrets.NOODLE_KEYSTORE_PASS }}" >> $GITHUB_ENV
+            echo "NOODLE_KEY_ALIAS=noodle" >> $GITHUB_ENV
+          else
+            mkdir -p ~/.android
+            keytool -genkeypair -keystore ~/.android/debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+          fi
+      - name: APK
+        run: gradle -p android assembleRelease --no-daemon
+      - name: Name it
+        run: |
+          V=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          cp android/app/build/outputs/apk/release/app-release.apk noodle-$V-android.apk
+          echo "APK=noodle-$V-android.apk" >> $GITHUB_ENV
+          echo "VER=$V" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noodle-android
+          path: ${{ env.APK }}
+      - name: Attach to the release
+        if: github.ref == 'refs/heads/main' || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          [ -z "$TAG" ] && TAG="v$VER"
+          # the desktop workflow makes the release; wait for it (up to 30 min)
+          for i in $(seq 1 60); do gh release view "$TAG" >/dev/null 2>&1 && break; sleep 30; done
+          gh release upload "$TAG" "$APK" --clobber

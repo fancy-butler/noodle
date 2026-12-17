@@ -130,6 +130,9 @@ pub fn native_presets(extra: &[PathBuf]) -> (Vec<PresetInfo>, Vec<(i32, PathBuf)
 }
 
 pub fn user_dir() -> PathBuf {
+    if let Some(b) = crate::platform::base_dir() {
+        return b.clone();
+    }
     dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("noodle")
 }
 

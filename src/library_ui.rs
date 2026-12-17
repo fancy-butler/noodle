@@ -321,17 +321,8 @@ impl App {
         let mut pick = None;
         ui.horizontal(|ui| {
             ui.add(egui::TextEdit::singleline(&mut self.file_search).hint_text("🔍 Search your files").desired_width(220.0));
-            if ui.add(egui::Button::new(RichText::new("➕ Add files…").strong().color(Color32::BLACK)).fill(YOURS)).on_hover_text("Charts (PDF), MuseScore, MusicXML, MIDI or ABC files, or a .zip of them").clicked() && self.pick_rx.is_none() {
-                let (tx, rx) = crossbeam_channel::bounded(1);
-                std::thread::spawn(move || {
-                    let picked = rfd::FileDialog::new()
-                        .set_title("Add tunes to Noodle")
-                        .add_filter("Tunes and charts", &["pdf", "mscz", "mscx", "musicxml", "mxl", "xml", "mid", "midi", "kar", "abc", "zip"])
-                        .pick_files()
-                        .unwrap_or_default();
-                    let _ = tx.send(picked);
-                });
-                self.pick_rx = Some(rx);
+            if ui.add(egui::Button::new(RichText::new("➕ Add files…").strong().color(Color32::BLACK)).fill(YOURS)).on_hover_text("Charts (PDF), MuseScore, MusicXML, MIDI or ABC files, or a .zip of them").clicked() {
+                crate::pick::request(crate::pick::Kind::Tunes, "Add tunes to Noodle", "Tunes and charts", &["pdf", "mscz", "mscx", "musicxml", "mxl", "xml", "mid", "midi", "kar", "abc", "zip"], true);
             }
             if ui.button("📂 Open the songs folder").on_hover_text("Put .mid, .mscz, .musicxml or .abc files in here").clicked() {
                 let dir = sounds::user_dir().join("songs");
@@ -965,7 +956,10 @@ impl App {
                     .on_hover_text("Recordings of an instrument playing its scale, one steady note at a time (half a second or more each); pick several to combine sessions. Noodle finds the notes, keeps the best take of each, loops them and adds the instrument under Samples. It stays on this computer.")
                     .clicked()
                 {
-                    if let Some(files) = rfd::FileDialog::new().set_title("One or more recordings of the same instrument").add_filter("Audio", &["wav", "flac", "mp3", "ogg", "m4a", "mp4", "aac"]).pick_files() {
+                    crate::pick::request(crate::pick::Kind::Recordings, "One or more recordings of the same instrument", "Audio", &["wav", "flac", "mp3", "ogg", "m4a", "mp4", "aac"], true);
+                }
+                if let Some(files) = crate::pick::take(crate::pick::Kind::Recordings).filter(|f| !f.is_empty()) {
+                    {
                         let f = files[0].clone();
                         let name = f.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "My instrument".into());
                         let job = std::sync::Arc::new(std::sync::Mutex::new(None));

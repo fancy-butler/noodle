@@ -3,3 +3,7 @@ target/
 
 # shipped instrument samples
 !sounds/**/*.wav
+android/rust/target/
+android/app/build/
+android/.gradle/
+android/app/src/main/jniLibs/

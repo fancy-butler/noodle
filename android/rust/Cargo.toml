@@ -1,0 +1,23 @@
+[package]
+name = "noodle-android"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+# The Android app's native half: Noodle itself (the library one level up) plus the few
+# functions the Java side calls. Built by cargo-ndk into ../app/src/main/jniLibs.
+[lib]
+name = "noodle_android"
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+noodle = { path = "../..", default-features = false, features = ["android"] }
+winit = { version = "0.30", features = ["android-native-activity"] }
+jni = "0.21"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

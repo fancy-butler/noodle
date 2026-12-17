@@ -694,6 +694,9 @@ impl Default for Settings {
 }
 
 fn path() -> PathBuf {
+    if let Some(b) = crate::platform::base_dir() {
+        return b.join("settings.json");
+    }
     dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("noodle").join("settings.json")
 }
 

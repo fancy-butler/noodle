@@ -40,9 +40,10 @@ impl App {
                 .on_hover_text("Noodle reads the numbers, dots, underlines and dashes off the page and types them here for you to check. Clean printed pages read best; photos should be straight-on and evenly lit.")
                 .clicked()
             {
-                if let Some(f) = rfd::FileDialog::new().set_title("A page of jianpu").add_filter("Page", &["pdf", "png", "jpg", "jpeg", "gif"]).pick_file() {
-                    self.jp_read_start(f, ui.ctx());
-                }
+                crate::pick::request(crate::pick::Kind::JianpuPage, "A page of jianpu", "Page", &["pdf", "png", "jpg", "jpeg", "gif"], false);
+            }
+            if let Some(f) = crate::pick::take(crate::pick::Kind::JianpuPage).and_then(|v| v.into_iter().next()) {
+                self.jp_read_start(f, ui.ctx());
             }
             if busy {
                 ui.spinner();

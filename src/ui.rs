@@ -237,7 +237,6 @@ pub struct App {
     /// practising: (set, item) now loaded
     set_play: Option<(usize, usize)>,
     /// files picked in the "Add files…" dialog (it runs on its own thread)
-    pick_rx: Option<crossbeam_channel::Receiver<Vec<PathBuf>>>,
     song_note: Option<String>,
     updater: crate::update::Updater,
     /// which mapping is loaded (so it's only rebuilt when something changes)
@@ -931,6 +930,7 @@ fn big_toggle(ui: &mut egui::Ui, on: bool, label: &str, col: Color32, size: Vec2
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, h: Handles) -> Self {
+        crate::pick::set_ctx(&cc.egui_ctx);
         let music_font = setup_fonts(&cc.egui_ctx);
         setup_style(&cc.egui_ctx);
         let mut s = Settings::load();
@@ -981,7 +981,6 @@ impl App {
             set_find: None,
             set_find_q: String::new(),
             set_play: None,
-            pick_rx: None,
             song_note: None,
             updater: Default::default(),
             ctl_key: String::new(),
@@ -1630,16 +1629,8 @@ impl App {
     /// Files chosen in "Add files…": zips unpack into the songs folder, other files are copied
     /// there; a single tune opens straight away.
     fn poll_pick(&mut self, ctx: &egui::Context) {
-        let Some(rx) = &self.pick_rx else { return };
-        let picked = match rx.try_recv() {
-            Ok(v) => v,
-            Err(crossbeam_channel::TryRecvError::Empty) => {
-                ctx.request_repaint_after(std::time::Duration::from_millis(250));
-                return;
-            }
-            Err(_) => Vec::new(),
-        };
-        self.pick_rx = None;
+        let _ = ctx;
+        let Some(picked) = crate::pick::take(crate::pick::Kind::Tunes) else { return };
         let dir = sounds::user_dir().join("songs");
         let _ = std::fs::create_dir_all(&dir);
         let mut tunes = Vec::new();
@@ -2166,6 +2157,16 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Android: the screen is laid out for ~1100 points across (landscape), whatever the
+        // phone's density — at its own density a phone gives only ~400 points, too few for Noodle
+        #[cfg(target_os = "android")]
+        {
+            let px = ctx.input(|i| i.screen_rect().width()) * ctx.pixels_per_point();
+            let want = (px / 1100.0).clamp(0.8, 4.0);
+            if px > 0.0 && (ctx.pixels_per_point() - want).abs() > 0.05 {
+                ctx.set_pixels_per_point(want);
+            }
+        }
         self.gamepad_sync();
         self.audio_guard();
         self.draw_toast(ctx);
