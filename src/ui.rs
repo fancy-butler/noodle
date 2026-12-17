@@ -299,6 +299,9 @@ pub struct App {
     held: [[u8; 128]; 3],
     keys_down: HashMap<Key, u8>,
     mouse_note: Option<u8>,
+    /// fingers on the on-screen keyboard: touch id → the key it holds
+    touch_keys: std::collections::HashMap<u64, Option<u8>>,
+    touch_seen: bool,
     // scale trainer
     scale_on: bool,
     walk: bool,
@@ -1028,6 +1031,8 @@ impl App {
             held: [[0; 128]; 3],
             keys_down: HashMap::new(),
             mouse_note: None,
+            touch_keys: Default::default(),
+            touch_seen: false,
             scale_on: s.scale_on,
             walk: false,
             walk_seq: vec![],
@@ -2638,23 +2643,32 @@ fn setup_fonts(ctx: &egui::Context) -> bool {
     let mut fonts = egui::FontDefinitions::default();
     fonts.font_data.insert("bravura".into(), Arc::new(egui::FontData::from_static(include_bytes!("../assets/Bravura.otf"))));
     fonts.families.insert(FontFamily::Name("music".into()), vec!["bravura".into()]);
-    let candidates = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/TTF/DejaVuSans.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/noto/NotoSansSymbols-Regular.ttf",
-        "C:\\Windows\\Fonts\\seguisym.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-        "/Library/Fonts/Arial Unicode.ttf",
-        "/System/Library/Fonts/Apple Symbols.ttf",
+    // fallbacks for symbols (and, on Android, Chinese): the first font found of each group
+    let groups: [&[&str]; 3] = [
+        &[
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+            "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/noto/NotoSansSymbols-Regular.ttf",
+            "C:\\Windows\\Fonts\\seguisym.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/Library/Fonts/Arial Unicode.ttf",
+            "/System/Library/Fonts/Apple Symbols.ttf",
+            "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf",
+        ],
+        &["/system/fonts/NotoSansSymbols-Regular-Subsetted2.ttf"],
+        &["/system/fonts/NotoSansCJK-Regular.ttc"],
     ];
     let mut added = false;
-    for c in candidates {
-        if let Ok(bytes) = std::fs::read(c) {
-            fonts.font_data.insert("symbols".into(), Arc::new(egui::FontData::from_owned(bytes)));
-            fonts.families.entry(FontFamily::Proportional).or_default().push("symbols".into());
-            added = true;
-            break;
+    for (gi, g) in groups.iter().enumerate() {
+        for c in g.iter() {
+            if let Ok(bytes) = std::fs::read(c) {
+                let name = format!("symbols{gi}");
+                fonts.font_data.insert(name.clone(), Arc::new(egui::FontData::from_owned(bytes)));
+                fonts.families.entry(FontFamily::Proportional).or_default().push(name);
+                added = true;
+                break;
+            }
         }
     }
     let _ = added;

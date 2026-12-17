@@ -99,8 +99,15 @@ jobs:
             adb shell am start -n nu.fancybutler.noodle/.MainActivity
             sleep 40
             adb shell screencap -p /sdcard/noodle.png && adb pull /sdcard/noodle.png noodle-emulator.png || true
-            adb logcat -d > logcat.txt || true
             adb shell pidof nu.fancybutler.noodle && echo "STILL RUNNING" || echo "NOT RUNNING"
+            adb shell input tap 1280 1450 || true
+            sleep 3
+            adb shell am force-stop nu.fancybutler.noodle
+            adb shell wm size 2400x1080 && adb shell wm density 420
+            adb shell am start -n nu.fancybutler.noodle/.MainActivity
+            sleep 25
+            adb shell screencap -p /sdcard/phone.png && adb pull /sdcard/phone.png noodle-phone.png || true
+            adb logcat -d > logcat.txt || true
             grep -iE "noodle|panicked|FATAL|AndroidRuntime" logcat.txt | tail -60 || true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -116,6 +123,6 @@ jobs:
           [ -f noodle-emulator.png ] || exit 0
           git init -q shots && cd shots
           git config user.name "noodle-ci" && git config user.email "noodle-ci@users.noreply.github.com"
-          cp ../noodle-emulator.png . && (grep -iE "noodle|panicked|FATAL|AndroidRuntime" ../logcat.txt | tail -300 > logcat-noodle.txt || true)
+          cp ../noodle-emulator.png . && (cp ../noodle-phone.png . || true) && (grep -iE "noodle|panicked|FATAL|AndroidRuntime" ../logcat.txt | tail -300 > logcat-noodle.txt || true)
           git checkout -q -b ci-shots && git add . && git commit -qm "emulator screenshot ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots

@@ -905,7 +905,51 @@ impl App {
                 !b && pos.x >= x && pos.x < x + w
             })
         };
-        let down = resp.is_pointer_button_down_on() || resp.dragged();
+        // fingers on a touch screen: each one plays its own key (chords), and slides like the mouse
+        let touches: Vec<(u64, egui::TouchPhase, Pos2)> = ui.input(|i| {
+            i.events
+                .iter()
+                .filter_map(|e| match e {
+                    egui::Event::Touch { id, phase, pos, .. } => Some((id.0, *phase, *pos)),
+                    _ => None,
+                })
+                .collect()
+        });
+        for (id, phase, pos) in touches {
+            self.touch_seen = true;
+            let now_key = match phase {
+                egui::TouchPhase::Start | egui::TouchPhase::Move => {
+                    // a finger that started off the keyboard doesn't play when it slides on
+                    if phase == egui::TouchPhase::Move && !self.touch_keys.contains_key(&id) {
+                        continue;
+                    }
+                    pointer_key(pos)
+                }
+                _ => None,
+            };
+            let was = self.touch_keys.get(&id).copied().flatten();
+            if now_key != was {
+                if let Some(k) = was {
+                    self.send_note(k, false);
+                }
+                if let Some(k) = now_key {
+                    self.send_note(k, true);
+                }
+            }
+            match phase {
+                egui::TouchPhase::End | egui::TouchPhase::Cancel => {
+                    self.touch_keys.remove(&id);
+                }
+                _ => {
+                    if phase == egui::TouchPhase::Start && now_key.is_none() {
+                        continue;
+                    }
+                    self.touch_keys.insert(id, now_key);
+                }
+            }
+        }
+        // (on a touch screen the first finger also moves "the mouse": the touches above have it)
+        let down = !self.touch_seen && (resp.is_pointer_button_down_on() || resp.dragged());
         let target = if down { resp.interact_pointer_pos().and_then(pointer_key) } else { None };
         if target != self.mouse_note {
             if let Some(k) = self.mouse_note {
