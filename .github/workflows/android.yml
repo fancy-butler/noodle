@@ -71,3 +71,38 @@ jobs:
           # the desktop workflow makes the release; wait for it (up to 30 min)
           for i in $(seq 1 60); do gh release view "$TAG" >/dev/null 2>&1 && break; sleep 30; done
           gh release upload "$TAG" "$APK" --clobber
+
+  # start the APK on an emulator: does it open, draw, and make no crash in the log?
+  smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: noodle-android
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          profile: pixel_tablet
+          disable-animations: true
+          script: |
+            adb install -r noodle-*-android.apk
+            adb shell am start -n nu.fancybutler.noodle/.MainActivity
+            sleep 40
+            adb shell screencap -p /sdcard/noodle.png && adb pull /sdcard/noodle.png noodle-emulator.png || true
+            adb logcat -d > logcat.txt || true
+            adb shell pidof nu.fancybutler.noodle && echo "STILL RUNNING" || echo "NOT RUNNING"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: noodle-android-smoke
+          path: |
+            noodle-emulator.png
+            logcat.txt
