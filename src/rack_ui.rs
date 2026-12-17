@@ -609,6 +609,15 @@ impl App {
                     p.arp_gate.set(g.max(0.05));
                 }
             });
+            // one key held, nothing to climb: the arp can only repeat that note — say why
+            let live = self.held[0].iter().filter(|&&v| v > 0).count();
+            if p.arp_on.load(Relaxed) && live == 1 && p.arp_oct.load(Relaxed) == 1 && p.arp_notes.load(Relaxed) == 0 && p.arp_mode.load(Relaxed) != 4 {
+                ui.label(
+                    RichText::new("One key with Oct 1 just repeats that note: pick Oct 2–4 to climb octaves, Mode chord/run to arpeggiate the scale from it, or hold more keys.")
+                        .size(11.5)
+                        .color(Color32::from_rgb(0xff, 0xc8, 0x60)),
+                );
+            }
         });
     }
 
