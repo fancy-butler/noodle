@@ -12,7 +12,8 @@ pub struct AccState {
     pub insts: Vec<Instrument>,
     /// computer key → (engine id, what it plays) while held
     down: HashMap<Key, Held>,
-    mouse: Option<Held>,
+    /// buttons held by the mouse or fingers on the screen
+    mouse: Vec<Held>,
     pub push: bool,
     /// Stradella window centre (pitch class)
     pub center: u8,
@@ -32,7 +33,7 @@ enum Held {
 
 impl AccState {
     pub fn new() -> Self {
-        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: None, push: false, center: 0, reeds: None, reeds_tried: false, reeds_src: 0 }
+        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: Vec::new(), push: false, center: 0, reeds: None, reeds_tried: false, reeds_src: 0 }
     }
 }
 
@@ -158,7 +159,7 @@ impl App {
 
     fn acc_release_all(&mut self) {
         let Some(a) = self.acc.as_mut() else { return };
-        let held: Vec<Held> = a.down.drain().map(|(_, h)| h).chain(a.mouse.take()).collect();
+        let held: Vec<Held> = a.down.drain().map(|(_, h)| h).chain(a.mouse.drain(..)).collect();
         for h in held {
             self.acc_play(h, false);
         }
@@ -210,7 +211,7 @@ impl App {
         }
         // bisonoric buttons change note with the bellows: stop each in the old direction
         // (so the right note ends), then start it in the new one
-        let held: Vec<Held> = a.down.values().copied().chain(a.mouse).collect();
+        let held: Vec<Held> = a.down.values().copied().chain(a.mouse.iter().copied()).collect();
         let diatonic = self.acc_inst().kind == Kind::Diatonic;
         let flips: Vec<Held> = held
             .into_iter()
@@ -675,8 +676,15 @@ impl App {
         }
 
         // ---- the keyboard, exactly as it sits in front of you ----
-        let strip = Rect::from_min_size(Pos2::new(rect.left(), top2.bottom() + 6.0), Vec2::new(rect.width(), 92.0));
-        self.acc_drone_panel(ui, strip);
+        // in Pocket (a phone), the buttons get the room: the drone panel stays in Full Noodle
+        let strip = if self.pocket_now {
+            Rect::from_min_size(Pos2::new(rect.left(), top2.bottom()), Vec2::new(rect.width(), 0.0))
+        } else {
+            Rect::from_min_size(Pos2::new(rect.left(), top2.bottom() + 6.0), Vec2::new(rect.width(), 92.0))
+        };
+        if !self.pocket_now {
+            self.acc_drone_panel(ui, strip);
+        }
         let area = Rect::from_min_max(Pos2::new(rect.left(), strip.bottom() + 8.0), rect.max);
         // fit what is actually drawn: the Buttons look hides the computer-only keys, and a
         // 2-row box has no number row, so that space is closed up and the rest grows
@@ -693,8 +701,8 @@ impl App {
         let push = self.acc.as_ref().unwrap().push;
         let dir_col = if push { PUSH_COL } else { PULL_COL };
         let mods = ui.input(|i| i.modifiers);
-        let pointer = ui.input(|i| i.pointer.interact_pos());
-        let down = ui.input(|i| i.pointer.primary_down());
+        // every finger on the screen (or the mouse, while pressed)
+        let fingers = self.fingers(ui);
         let (hint_now, hint_next) = self.acc_hints();
         let live: Vec<u8> = (0..128u8).filter(|k| self.held[0][*k as usize] > 0).collect();
         let (bisonoric, strad, nregs, cur_reg) = {
@@ -839,7 +847,7 @@ impl App {
         // helper keys (Esc, Tab, Shift, Ctrl) say what they do here
         let fy = 0.0;
         dead(key_rect(0.0, fy, 1.0, 0.75), "Esc\nexit");
-        let mut press: Option<Held> = None;
+        let mut presses: Vec<Held> = Vec::new();
         let mut reg_click: Option<usize> = None;
         // F-row: registers
         for n in 0..12 {
@@ -868,10 +876,8 @@ impl App {
             }
             let short = rr.name.split(" · ").next().unwrap_or(rr.name);
             p.text(Pos2::new(r.center().x, r.bottom() - r.height() * 0.14), Align2::CENTER_CENTER, format!("F{} {}", n + 1, short), FontId::proportional((u * 0.15).max(9.0)), ink2);
-            if let Some(pp) = pointer {
-                if down && r.contains(pp) {
-                    reg_click = Some(n);
-                }
+            if fingers.iter().any(|f| r.contains(*f)) {
+                reg_click = Some(n);
             }
         }
         // rows: numbers, Q, A, Z — with the keyboard's real stagger
@@ -887,7 +893,7 @@ impl App {
         dead(key_rect(0.0, 4.95, 1.4, 1.0), if strad { "Ctrl\n7th\n(+Shift dim)" } else { "" });
         let held_now: Vec<Held> = {
             let a = self.acc.as_ref().unwrap();
-            a.down.values().copied().chain(a.mouse).collect()
+            a.down.values().copied().chain(a.mouse.iter().copied()).collect()
         };
         // treble rows
         {
@@ -968,10 +974,8 @@ impl App {
                             }
                         }
                     }
-                    if let Some(pp) = pointer {
-                        if down && kr.contains(pp) {
-                            press = Some(Held::Treble { r, i });
-                        }
+                    if fingers.iter().any(|f| kr.contains(*f)) {
+                        presses.push(Held::Treble { r, i });
                     }
                 }
             }
@@ -1028,10 +1032,8 @@ impl App {
                 }
                 let (_, _, kp, _, ka) = spots(kr);
                 p.text(kp, ka, acc::key_label(*key), FontId::monospace(u * if round { 0.13 } else { 0.16 }), ink3.linear_multiply(0.45));
-                if let Some(pp) = pointer {
-                    if down && kr.contains(pp) {
-                        press = Some(h);
-                    }
+                if fingers.iter().any(|f| kr.contains(*f)) {
+                    presses.push(h);
                 }
             }
             if strad && !round {
@@ -1040,8 +1042,10 @@ impl App {
             }
         }
         // the space bar is the bellows
+        let bellows_touched;
         {
             let r = key_rect(3.6, 4.95, 7.2, 1.0);
+            bellows_touched = fingers.iter().any(|f| r.contains(*f));
             if round {
                 // bellows: folds in the case colour, edged in the direction colour
                 p.rect_filled(r, u * 0.08, rgb(look.bellows));
@@ -1093,17 +1097,19 @@ impl App {
                 let _ = self.tx.send(Cmd::Acc(AccMsg::Register(r)));
             }
         }
-        // mouse playing
-        let cur = self.acc.as_ref().unwrap().mouse;
-        if !down || press != cur {
-            if let Some(h) = cur {
-                self.acc_play(h, false);
-            }
-            self.acc.as_mut().unwrap().mouse = None;
-            if let Some(h) = press {
-                self.acc.as_mut().unwrap().mouse = Some(h);
-                self.acc_play(h, true);
-            }
+        // fingers (or the mouse): on a touch screen, a finger on the bellows bar works it like
+        // the space bar (hold = push, or pull if that's how it's set)
+        if self.touch_seen {
+            let push = bellows_touched != self.s.acc_space_pull;
+            self.acc_bellows(push);
         }
+        let cur = self.acc.as_ref().unwrap().mouse.clone();
+        for h in cur.iter().filter(|h| !presses.contains(h)) {
+            self.acc_play(*h, false);
+        }
+        for h in presses.iter().filter(|h| !cur.contains(h)) {
+            self.acc_play(*h, true);
+        }
+        self.acc.as_mut().unwrap().mouse = presses;
     }
 }

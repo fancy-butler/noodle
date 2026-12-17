@@ -221,6 +221,8 @@ pub struct Params {
     /// chord pads: on, the first key of the pad zone (eight white keys from a C), and each
     /// pad's notes (255 = none)
     pub pads_on: AtomicBool,
+    /// broken chords: a pad rolls its chord up, this many ms between notes (0 = all at once)
+    pub pads_strum: AtomicU8,
     pub pads_zone: AtomicU8,
     pub pad_notes: [[AtomicU8; 4]; 8],
     /// slot playing now (engine writes while playing; UI sets it when stopped)
@@ -401,6 +403,7 @@ impl Params {
             bass_pos: AtomicU8::new(255),
             bounce_frames: AtomicU32::new(0),
             pads_on: AtomicBool::new(false),
+            pads_strum: AtomicU8::new(0),
             pads_zone: AtomicU8::new(48),
             pad_notes: std::array::from_fn(|_| std::array::from_fn(|_| AtomicU8::new(255))),
             drum_cur: AtomicU8::new(0),
@@ -806,6 +809,8 @@ pub struct Engine {
     tape: crate::lofi::Tape,
     /// a key's chord pad went to the arpeggiator
     pad_arp: [bool; 128],
+    /// broken-chord notes still to come: (when, in samples on `clock`; note; velocity)
+    strum_q: Vec<(u64, u8, u8)>,
     /// the bounce being recorded (it never grows past what it was made with)
     bounce: Option<Vec<i16>>,
     /// the bass sequencer's voice, its buffers, and the sidechain pump's duck (1 on a kick)
@@ -984,6 +989,7 @@ impl Engine {
             prac_play: false,
             tape: crate::lofi::Tape::new(sr),
             pad_arp: [false; 128],
+            strum_q: Vec::new(),
             bounce: None,
             bass: crate::bass::Bass::new(sr),
             bassl: vec![0.0; mb],
@@ -1293,15 +1299,22 @@ impl Engine {
             let arp = self.p.arp_on.load(Relaxed);
             self.to_arp[k as usize] = false;
             self.pad_arp[k as usize] = arp;
+            let strum = self.p.pads_strum.load(Relaxed) as u64;
+            let mut order = 0u64;
             for i in 0..4 {
                 let n = self.p.pad_notes[pad][i].load(Relaxed);
                 if n < 128 {
                     slot[i] = n as i16;
                     if arp {
                         self.arp_add(n, vel);
+                    } else if strum > 0 && order > 0 {
+                        // broken chord: each next note a moment later, rolling up
+                        let due = self.clock + order * strum * self.sr as u64 / 1000;
+                        self.strum_q.push((due, n, vel));
                     } else {
                         self.route(n, vel, true);
                     }
+                    order += 1;
                     self.vis(n, vel, src::ARP);
                 }
             }
@@ -1400,6 +1413,8 @@ impl Engine {
             let slot = self.chord_of[k as usize];
             self.chord_of[k as usize] = [-1; 4];
             for n in slot.iter().filter(|n| **n >= 0) {
+                // a rolled note that hadn't sounded yet: never starts
+                self.strum_q.retain(|q| q.1 != *n as u8);
                 if self.pad_arp[k as usize] {
                     self.arp_remove(*n as u8);
                 } else {
@@ -3167,6 +3182,15 @@ impl Engine {
         let start = std::time::Instant::now();
         let n = out_l.len();
         self.drain();
+        // broken chords: notes whose turn has come
+        if !self.strum_q.is_empty() {
+            let end = self.clock + n as u64;
+            let due: Vec<(u64, u8, u8)> = self.strum_q.iter().copied().filter(|q| q.0 < end).collect();
+            self.strum_q.retain(|q| q.0 >= end);
+            for (_, k, v) in due {
+                self.route(k, v, true);
+            }
+        }
         // the recorded chanter: its knob is a real gain (0.7 = +6 dB over a plain sample instrument,
         // 1.0 ≈ +9 dB), so it stands well clear of the drones; back to 1 when it isn't the chanter
         let boost = if self.p.pipe_rec.load(Relaxed) && self.p.pipe_mode.load(Relaxed) { 2.0 * self.p.chanter_level.get().clamp(0.0, 1.0) / 0.7 } else { 1.0 };

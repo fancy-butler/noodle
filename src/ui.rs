@@ -74,6 +74,8 @@ mod live_ui;
 mod flex_ui;
 #[path = "jp_read_ui.rs"]
 mod jp_read_ui;
+#[path = "pocket_ui.rs"]
+mod pocket_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -302,6 +304,11 @@ pub struct App {
     /// fingers on the on-screen keyboard: touch id → the key it holds
     touch_keys: std::collections::HashMap<u64, Option<u8>>,
     touch_seen: bool,
+    /// every finger on the screen now: touch id → where
+    touches: std::collections::HashMap<u64, Pos2>,
+    pocket: pocket_ui::Pocket,
+    /// drawing Pocket this frame (screens shared with Full Noodle lay out for a phone)
+    pocket_now: bool,
     // scale trainer
     scale_on: bool,
     walk: bool,
@@ -1033,6 +1040,9 @@ impl App {
             mouse_note: None,
             touch_keys: Default::default(),
             touch_seen: false,
+            touches: Default::default(),
+            pocket: Default::default(),
+            pocket_now: false,
             scale_on: s.scale_on,
             walk: false,
             walk_seq: vec![],
@@ -2168,11 +2178,30 @@ impl eframe::App for App {
         #[allow(deprecated)]
         {
             let px = ctx.input(|i| i.screen_rect().width()) * ctx.pixels_per_point();
-            let want = (px / 1100.0).clamp(0.8, 4.0);
+            let native = ctx.input(|i| i.viewport().native_pixels_per_point.unwrap_or(1.0));
+            // Pocket (a phone) keeps the phone's own size of things, so fingers fit the buttons
+            // (at least ~780 points across); Full Noodle is laid out for ~1100 across
+            let want = if self.pocket_on(ctx) { native.min(px / 780.0) } else { px / 1100.0 }.clamp(0.8, 4.0);
             if px > 0.0 && (ctx.pixels_per_point() - want).abs() > 0.05 {
                 ctx.set_pixels_per_point(want);
             }
         }
+        // fingers on the screen: kept here for every touch-played surface
+        ctx.input(|i| {
+            for e in &i.events {
+                if let egui::Event::Touch { id, phase, pos, .. } = e {
+                    self.touch_seen = true;
+                    match phase {
+                        egui::TouchPhase::Start | egui::TouchPhase::Move => {
+                            self.touches.insert(id.0, *pos);
+                        }
+                        _ => {
+                            self.touches.remove(&id.0);
+                        }
+                    }
+                }
+            }
+        });
         self.gamepad_sync();
         self.audio_guard();
         self.draw_toast(ctx);
@@ -2263,6 +2292,17 @@ impl eframe::App for App {
                 if std::env::var_os("NOODLE_GRAIN").is_some() {
                     self.s.show_grain = true;
                     self.s.gran_on = true;
+                }
+                if let Some(v) = std::env::var("NOODLE_POCKET").ok().and_then(|v| v.parse::<u8>().ok()) {
+                    // NOODLE_POCKET=tab (0 Keys … 5 Record); +10: two rows; +20 scale notes, +30 scale chords
+                    self.s.pocket = 1;
+                    self.s.pocket_tab = v % 10;
+                    self.s.pocket_rows = if v / 10 == 1 { 2 } else { 1 };
+                    self.s.pocket_scale = match v / 10 { 2 => 1, 3 => 2, _ => 0 };
+                    if self.s.pocket_scale > 0 {
+                        self.s.scale_idx = crate::theory::SCALES.iter().position(|s| s.name.contains("Freygish")).unwrap_or(0);
+                        self.s.scale_root = 2;
+                    }
                 }
                 if let Ok(f) = std::env::var("NOODLE_JPREAD") {
                     self.tune_tab = 1;
@@ -2455,6 +2495,15 @@ impl eframe::App for App {
             }
         }
 
+        self.pocket_now = self.pocket_on(ctx);
+        if self.pocket_now {
+            self.pocket(ctx);
+            self.sound_browser(ctx);
+            let now = now_s(&self.t0);
+            self.autosave(now);
+            ctx.request_repaint_after(std::time::Duration::from_millis(30));
+            return;
+        }
         let page = self.s.page;
         // Tunes & songs asked for from anywhere: that's the Tunes page's library now
         if self.tunes_open {

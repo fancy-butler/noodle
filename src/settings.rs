@@ -129,6 +129,17 @@ pub struct Settings {
     pub show_orb: bool,
     /// Live mode: up to eight sounds lined up to jump between mid-tune, and which one is up
     pub show_live: bool,
+    /// Pocket, the phone-sized Noodle: 0 by itself on phones, 1 always, 2 never; its tab, the
+    /// keyboard's lowest note, one or two rows; pads' broken chords (ms between notes, 0 = off)
+    pub pocket: u8,
+    pub pocket_tab: u8,
+    #[serde(default = "pocket_base")]
+    pub pocket_base: u8,
+    #[serde(default = "one")]
+    pub pocket_rows: u8,
+    pub pads_strum: u8,
+    /// Pocket keys: 0 all keys, 1 only the scale's notes, 2 the scale's chords
+    pub pocket_scale: u8,
     /// Flex-mod: up to six wires from a moving thing (LFO, mod wheel, breath…) to a control
     pub show_flex: bool,
     pub flex_on: bool,
@@ -497,6 +508,12 @@ impl Default for Settings {
             show_grain: false,
             show_orb: false,
             show_live: false,
+            pocket: 0,
+            pocket_tab: 0,
+            pocket_base: pocket_base(),
+            pocket_rows: 1,
+            pads_strum: 0,
+            pocket_scale: 0,
             show_flex: false,
             flex_on: true,
             flex: Vec::new(),
@@ -947,4 +964,12 @@ impl Default for FlexWire {
     fn default() -> Self {
         FlexWire { src: 1, tgt: 1, depth: 0.4 }
     }
+}
+
+fn one() -> u8 {
+    1
+}
+
+fn pocket_base() -> u8 {
+    60
 }

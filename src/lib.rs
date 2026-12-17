@@ -16,6 +16,7 @@ mod jianpu;
 mod kern;
 // mod wind; (modelled winds: in progress)
 mod jp_read;
+mod chord_id;
 mod pick;
 mod platform;
 mod transcribe;

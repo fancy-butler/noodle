@@ -182,6 +182,15 @@ impl App {
             ],
         );
         self.s.setup_tab = pick;
+        // Pocket, the phone-sized Noodle: back from here
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("📱 Pocket (the phone-sized Noodle)").color(text_dim()));
+            for (v, l) in [(0u8, "On phones"), (1, "Always"), (2, "Never")] {
+                if ui.selectable_label(self.s.pocket == v, l).clicked() {
+                    self.s.pocket = v;
+                }
+            }
+        });
         ui.add_space(4.0);
         match pick {
             0 => {
