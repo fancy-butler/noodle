@@ -1,10 +1,27 @@
 # Noodle
 
-**Plug in a MIDI keyboard or a wind controller and play. Instantly. Then learn the tunes properly.**
+**Plug in a MIDI keyboard or a wind controller and play. Instantly. Then learn the tunes properly. On your desktop or your phone.**
 
-Noodle is a lightweight Linux, Windows and macOS instrument with a soft spot for traditional music. Open it and it's already making sound. Load a tune from The Session or the klezmer collection and it's on a real staff with its ornaments by name, played in its dance rhythm, on recorded whistles, uilleann pipes and smallpipes, or arranged for a band.
+Noodle is a lightweight Linux, Windows, macOS and Android instrument with a soft spot for traditional music. Open it and it's already making sound. Load a tune from The Session or the klezmer collection and it's on a real staff with its ornaments by name, played in its dance rhythm, on recorded whistles, uilleann pipes and smallpipes, or arranged for a band.
 
 ![Noodle: Banish Misfortune arranged for uilleann pipes, D whistle and harp](docs/tunes.png)
+
+## On your phone
+
+![Pocket mode on a phone: scale chords in D Freygish](docs/pocket.png)
+
+On Android, Noodle opens in **Pocket**: a layout made for fingers, with Full Noodle one tap away.
+
+| | |
+|---|---|
+| **Keys** | Big multi-touch keys, one row or two, and octave − / +. |
+| **Scale notes** | A diatonic mode: only the notes of the root and scale you pick, with every Noodle scale (modes, Freygish, maqams…). Each key shows its degree. |
+| **Scale chords** | Each key plays the chord on that degree of the scale, for one-finger accompaniment. |
+| **Pads** | Eight big chord pads in any key, major or minor, with 7ths. **Broken chords** rolls each chord. |
+| **Arp · Accordion · Stylophone · Record** | The arpeggiator with finger-sized controls, multi-touch accordion buttons with a bellows bar, a stylophone, and the groove recorder and looper. |
+| **Chord readout** | The note and chord you're holding, by name (C/E, G7…), plus a Sustain button. |
+
+Plug a USB MIDI keyboard into the phone and it plays Noodle too.
 
 ## Four pages
 
@@ -13,7 +30,7 @@ Noodle is a lightweight Linux, Windows and macOS instrument with a soft spot for
 | **Play** | Your sound, five ways: **Keyboard** (with drones, looper and fingering), **Synth** (drums, arpeggiator, effects, retro and chip sounds), **Accordion**, **Ocarina** and **Uilleann**. The panels sit in a rail you can widen; the keys and staff keep their room. |
 | **Tunes** | The library (your files, The Session's 11,000+ trad tunes, John Chambers' klezmer collection, sets, pasted ABC), then the tune itself: transport, key, Feel, ornaments, **Arrange**, the mix, play-along and the score. |
 | **Learn** | The game, every ornament on a staff slowed to 50/25/12%, and fingering charts. |
-| **Setup** | Free recorded instruments to download, audio and MIDI, and wind controllers. |
+| **Setup** | Free recorded instruments to download, audio and MIDI, wind controllers, and when to use Pocket. |
 
 ## Trad first
 
@@ -28,6 +45,8 @@ Noodle is a lightweight Linux, Windows and macOS instrument with a soft spot for
 | **🎶 Drones** | Bagpipes (Highland, smallpipes, Border, uilleann, Northumbrian, gaita, biniou, gaida) with a just-tuned chanter, shruti box, harmonium. |
 | **🎷 Recorded instruments** | One-click downloads: uilleann chanter, drones and regulators, D and low D whistles (recorded by Fancy Butler, CC0), Highland chanter and drones, Scottish smallpipes (Harmonic Frontier Audio, CC BY-NC), 5-string banjo, classical guitar, button accordion, harmonicas, and the VSCO 2 / VCSL orchestra. Winds slur between connected notes, loop smoothly and follow breath. Any .sfz or .dspreset can be dropped on the window. |
 | **🌬 Wind controllers** | Aerophone and EWI auto-detected. Breath locks onto whatever your controller sends and shapes the tone as well as the volume; teach Noodle your bite (vibrato) and two buttons that put a **cut** or a **roll** on the next note. Live meters for breath, bite and bend. On bagpipes, breath works the bag. |
+| **🎸 Strings** | Guitar, bass, ukuleles, mandolin, banjo, violin, viola and cello, drawn as the instrument itself. Notes light up on the neck as you play. Pick a tuning (open, drop, DADGAD…), see any scale in its finger positions, and use **Walk it** / **Your turn** to learn it. |
+| **📷 Read jianpu** | Open a photo, a scan or a PDF of jianpu (numbered notation) and Noodle reads it into a tune: notes, octave dots, underlines, dashes, bar lines and the time signature. Then play it, arrange it or put it on a staff. |
 | **🎮 Game** | Notes fall onto a hit line, judged Perfect/Great/Good/Miss; scale drills or any tune; grades and personal bests. **Wait for me** pauses a tune until you hit each note. |
 
 ## And the fun stuff
@@ -38,6 +57,7 @@ Noodle is a lightweight Linux, Windows and macOS instrument with a soft spot for
 | **🌆 Synthwave, Italo, Eurodance** | Supersaw, Juno-style chorused pads, Jupiter brass, gliding leads, hoovers, Moroder sequences; for the mid-90s dance chart: a '93 riff lead, bubblegum pluck, toy bells, major and minor rave stabs, sweep and choir pads, sub and offbeat basses, laser zaps, pizzicato; FM house piano and solid FM bass; Eurodance and Hi-NRG beats, and an 80s kit with a gated-reverb snare. |
 | **🎹 FM (DX7)** | A six-operator, 32-algorithm FM engine (a port of Mutable Instruments Plaits' DX7 engine). Eight of Noodle's own patches (E.piano, bass, bells, brass, marimba, organ, clav, glass pad), and any DX7 bank (.syx, 32 voices) you put in the DX7 folder plays as it did on the DX7. |
 | **👾 Chiptune** | NES, Game Boy, C64 SID, Sega Genesis, Master System, Amiga and SNES voices with their real voice counts (hold a chord and it arpeggiates at frame rate). |
+| **Sound design** | **Stacks** blend two sounds by velocity or mod wheel. The **Orb** moves filter, drive and effects together with one dot. **Flex-mod** wires LFOs, breath, velocity or the mod wheel to any knob. **Live mode** lines up eight sounds for a gig, stepped with a footswitch. 🔍 **Find a sound** searches every instrument by name. |
 | **Looper** | Record, close (snaps to bars), overdub; each layer keeps its own sound. |
 | **Layer / Split**, **Scales** (66, searchable, with Walk it and Snap), **Metronome**, **any keyboard size** 25–88, **MiniLab 3** mapped 1:1. |
 
@@ -73,9 +93,11 @@ sudo dnf install fluid-soundfont-gm     # Fedora
 
 Extra sound banks go in `~/.local/share/noodle/soundfonts` (Windows: `%APPDATA%\noodle\soundfonts`, macOS: `~/Library/Application Support/noodle/soundfonts`), and songs go in `…/noodle/songs`. Noodle also looks in your Music, Downloads and MuseScore score folders.
 
+**Android** (8.0 or later): install the `noodle-<version>-android.apk` from the latest release. To get updates as they come out, add `https://github.com/fancy-butler/noodle` to [Obtainium](https://github.com/ImranR98/Obtainium). Android will ask once to allow installs from your browser or from Obtainium. The APK is signed with Noodle's own release key, so every update installs over the last one.
+
 ## Releases
 
-Every version bump pushed to main publishes itself: the build makes release `v<version>` with the Linux .tar.gz, Windows .zip and Mac .dmg attached. Downloads: https://github.com/fancy-butler/noodle/releases/latest
+Every version bump pushed to main publishes itself: the build makes release `v<version>` with the Linux .tar.gz, Windows .zip, Mac .dmg and Android .apk attached. Downloads: https://github.com/fancy-butler/noodle/releases/latest
 
 ## Build
 
@@ -87,6 +109,14 @@ cargo build --release
 
 ## Roadmap
 
+**Next, on the phone**
+- MIDI out: play other gear or your DAW from the phone over USB or Bluetooth, or play desktop Noodle over Wi-Fi
+- Scan sheet music with the camera: mark the four corners, Noodle straightens the page and lifts the contrast, then reads it (jianpu first, then a single-line staff) into your tunebook as a tune and a MIDI file
+- Sync tunes, sets and recordings between phone and desktop
+- iOS
+
+**Later**
+- Modelled saxophones and other winds
 - Patch cables on the back of the rack (Tab to flip it round): the arpeggiator into the drums, an LFO into the filter
 - Export your own playing (the looper) to WAV and MIDI
 - Arrange: richer harmony, drones and regulator chords under the pipes, more bands
