@@ -195,6 +195,8 @@ pub struct Instrument {
     pub norm: f32,
     /// starting controller values from <control> set_ccN
     pub init_cc: Vec<(u8, u8)>,
+    /// a presence lift (0 = none, 1 ≈ +8 dB above ~2.5 kHz) for recordings that came out dull
+    pub bright: f32,
 }
 
 /// Opcode values collected from <global>/<master>/<group>/<region>.
@@ -524,7 +526,7 @@ pub fn load_sfz(path: &Path) -> Result<Instrument, String> {
     if regions.is_empty() {
         return Err(ld.err.unwrap_or_else(|| "no playable regions in that SFZ".into()));
     }
-    Ok(Instrument { name: nice_name(path), regions, mono: false, mono_from: 0, norm: 1.0, init_cc })
+    Ok(Instrument { name: nice_name(path), regions, mono: false, mono_from: 0, norm: 1.0, init_cc, bright: 0.0 })
 }
 
 // ---------------------------------------------------------------- Decent Sampler
@@ -652,7 +654,7 @@ pub fn load_dspreset(path: &Path) -> Result<Instrument, String> {
     if regions.is_empty() {
         return Err(ld.err.unwrap_or_else(|| "no samples in that Decent Sampler preset".into()));
     }
-    Ok(Instrument { name: nice_name(path), regions, mono: false, mono_from: 0, norm: 1.0, init_cc: Vec::new() })
+    Ok(Instrument { name: nice_name(path), regions, mono: false, mono_from: 0, norm: 1.0, init_cc: Vec::new(), bright: 0.0 })
 }
 
 fn nice_name(p: &Path) -> String {
@@ -675,6 +677,12 @@ pub fn load(path: &Path) -> Result<Instrument, String> {
         && !n.contains("organ")
         && !n.contains("ens")
         && !n.contains("section");
+    order_layers(&mut inst);
+    // recordings that came out dull next to the rest (the VSCO clarinet: close-miked, dark,
+    // and its loud layer is the only one with any edge): a presence lift
+    if n.contains("clarinet") {
+        inst.bright = 1.0;
+    }
     // loudness: median RMS of the regions' loudest second, times their gain
     // matched at a typical playing velocity: an instrument recorded in soft, medium and loud layers
     // was matched on all of them together, the loud one pulling it down, so it played quiet
@@ -937,6 +945,74 @@ fn smart_loop(r: &mut Region) -> bool {
 
 
 /// Even out note-to-note level within each velocity layer (recordings vary a lot).
+/// Velocity layers that get quieter as you play harder (some libraries even their layers out
+/// with volume offsets meant for a different velocity curve — the VSCO clarinet's soft layer was
+/// 11 dB louder than its loud one) are put back in order: from the layer played at a typical
+/// firm touch down, each softer one sits at least 3 dB under the next. The layers then carry the
+/// dynamics, so the velocity curve on top is gentled to half.
+fn order_layers(inst: &mut Instrument) {
+    let mut by_vel: HashMap<(u8, u8), Vec<usize>> = HashMap::new();
+    for (i, r) in inst.regions.iter().enumerate() {
+        if r.trigger == Trig::Attack {
+            by_vel.entry((r.lovel, r.hivel)).or_default().push(i);
+        }
+    }
+    if by_vel.len() < 2 || by_vel.contains_key(&(0, 127)) {
+        return;
+    }
+    let mut layers: Vec<((u8, u8), f32)> = by_vel
+        .iter()
+        .map(|(k, idx)| {
+            let mut lv: Vec<f32> = idx
+                .iter()
+                .map(|&i| {
+                    let r = &inst.regions[i];
+                    let d = &r.sample.l;
+                    rms(&d[(d.len() / 5).min(d.len())..(d.len() / 2).max(1).min(d.len())]) * r.gain
+                })
+                .filter(|x| *x > 0.0)
+                .collect();
+            lv.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            (*k, lv.get(lv.len() / 2).copied().unwrap_or(0.0))
+        })
+        .filter(|x| x.1 > 0.0)
+        .collect();
+    layers.sort_by_key(|x| x.0 .0);
+    let Some(anchor) = layers.iter().position(|x| x.0 .0 <= 96 && x.0 .1 >= 96) else { return };
+    let mut changed = false;
+    // down from the anchor: each softer layer at most −3 dB from the one above
+    for j in (0..anchor).rev() {
+        let cap = layers[j + 1].1 / 1.41;
+        if layers[j].1 > cap {
+            let f = cap / layers[j].1;
+            for &i in &by_vel[&layers[j].0] {
+                inst.regions[i].gain *= f;
+            }
+            layers[j].1 = cap;
+            changed = true;
+        }
+    }
+    // and up: a harder layer is never quieter than the one below it
+    for j in anchor + 1..layers.len() {
+        let floor = layers[j - 1].1 * 1.19;
+        if layers[j].1 < floor {
+            let f = floor / layers[j].1;
+            for &i in &by_vel[&layers[j].0] {
+                inst.regions[i].gain *= f;
+            }
+            layers[j].1 = floor;
+            changed = true;
+        }
+    }
+    if changed {
+        for r in inst.regions.iter_mut() {
+            if r.veltrack == 1.0 {
+                r.veltrack = 0.5;
+            }
+        }
+    }
+}
+
 fn even_levels(inst: &mut Instrument) {
     let mut layers: HashMap<(u8, u8), Vec<usize>> = HashMap::new();
     for (i, r) in inst.regions.iter().enumerate() {
@@ -1068,6 +1144,8 @@ struct Voice {
 }
 
 pub struct Player {
+    pre: Vec<f32>,
+    shelf: [f32; 2],
     /// extra gain on top of the instrument's own level (the bagpipe chanter knob)
     pub boost: f32,
     inst: Arc<Instrument>,
@@ -1101,7 +1179,7 @@ impl Player {
         for &(n, v) in &inst.init_cc {
             cc[n as usize] = v;
         }
-        Player { boost: 1.0, inst, sr, voices: Vec::with_capacity(MAX_VOICES), held: Vec::with_capacity(16), cc, sustain: false, bend: 0.0, fine: 0.0, gran: Gran::default(), seq: 0, rng: 0x2545_f491, vib_phase: 0.0, vib_amt: 0.0, last_key: None, expr: 1.0 }
+        Player { pre: Vec::new(), shelf: [0.0; 2], boost: 1.0, inst, sr, voices: Vec::with_capacity(MAX_VOICES), held: Vec::with_capacity(16), cc, sustain: false, bend: 0.0, fine: 0.0, gran: Gran::default(), seq: 0, rng: 0x2545_f491, vib_phase: 0.0, vib_amt: 0.0, last_key: None, expr: 1.0 }
     }
 
     fn rand(&mut self) -> f32 {
@@ -1335,6 +1413,32 @@ impl Player {
         if self.voices.is_empty() {
             return;
         }
+        let bright = self.inst.bright;
+        if bright > 0.0 {
+            // keep what was already in the buffers, so only this instrument gets the lift
+            self.pre.clear();
+            self.pre.extend_from_slice(out_l);
+            self.pre.extend_from_slice(out_r);
+        }
+        self.render_voices(out_l, out_r);
+        if bright > 0.0 {
+            // high shelf: add back some of (sound − its lowpass at ~2.5 kHz)
+            let a = (-std::f32::consts::TAU * 1800.0 / self.sr).exp();
+            let k = bright * 1.5;
+            for (c, out) in [out_l, out_r].into_iter().enumerate() {
+                let mut lp = self.shelf[c];
+                for i in 0..n {
+                    let x = out[i] - self.pre[c * n + i];
+                    lp = (1.0 - a) * x + a * lp;
+                    out[i] += k * (x - lp);
+                }
+                self.shelf[c] = lp;
+            }
+        }
+    }
+
+    fn render_voices(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
+        let n = out_l.len();
         let dt = 1.0 / self.sr;
         let block_t = n as f32 * dt;
         // vibrato from the mod wheel, 5.6 Hz, up to ±35 cents
@@ -1893,6 +1997,27 @@ mod oc_probe {
         println!("mono {} norm {}", inst.mono, inst.norm);
         for r in &inst.regions {
             println!("{}..{} center {} loop {:?} {}..{} len {}", r.lokey, r.hikey, r.center, r.loop_mode, r.loop_start, r.loop_end, r.sample.len());
+        }
+    }
+
+    /// Level and brightness of a recorded instrument at a few velocities (SAMPLER_SURVEY=path).
+    #[test]
+    #[ignore]
+    fn survey_one() {
+        let Some(p) = std::env::var_os("SAMPLER_SURVEY") else { return };
+        let inst = std::sync::Arc::new(super::load(std::path::Path::new(&p)).unwrap());
+        println!("norm {}", inst.norm);
+        for vel in [50u8, 70, 90, 110, 127] {
+            let mut pl = super::Player::new(inst.clone(), 48000.0);
+            pl.note_on(62, vel);
+            let mut l = vec![0.0; 48000];
+            let mut r = l.clone();
+            pl.render(&mut l, &mut r);
+            let s = &l[9600..];
+            let rms = (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
+            // brightness: share of energy in the first difference (a crude high-frequency measure)
+            let d: f32 = s.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f32>() / s.len() as f32;
+            println!("vel {vel:3}  rms {:6.1} dB  hf/rms {:.3}", 20.0 * rms.log10(), d.sqrt() / rms);
         }
     }
 }
