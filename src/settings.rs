@@ -177,6 +177,8 @@ pub struct Settings {
     pub omni_voice: bool,
     pub omni_zones: u8,
     pub omni_base: u8,
+    /// the Synth view's four knobs: which page (Sound, Filter, Space, Groove)
+    pub four_page: u8,
     /// ear training: intervals / chords / scales, the level of each, how it's played
     pub ear_kind: u8,
     pub ear_level: Vec<u8>,
@@ -595,6 +597,7 @@ impl Default for Settings {
             omni_voice: true,
             omni_zones: 13,
             omni_base: 55,
+            four_page: 0,
             ear_kind: 0,
             ear_level: vec![1; 5],
             ear_style: 0,

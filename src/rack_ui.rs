@@ -123,6 +123,8 @@ impl App {
         st.spacing.interact_size *= fk;
         st.spacing.button_padding *= fk;
         st.spacing.item_spacing.x *= fk;
+        self.four_strip(ui);
+        ui.add_space(gap);
         let w = ui.scope(|ui| self.rack_device(ui, 9)).response.rect.width();
         if w > full + 1.0 && std::env::var_os("NOODLE_LAYOUT_CHECK").is_some() {
             eprintln!("LAYOUT: the synth needs {w:.0}, the rack is {full:.0}");

@@ -84,6 +84,8 @@ mod hex_ui;
 mod harpejji_ui;
 #[path = "omnichord_ui.rs"]
 mod omnichord_ui;
+#[path = "four_ui.rs"]
+mod four_ui;
 #[path = "ear_ui.rs"]
 mod ear_ui;
 #[path = "wave_ui.rs"]
@@ -327,6 +329,8 @@ pub struct App {
     pocket_now: bool,
     /// when the Chord Pads panel was last on screen: its PADS ON only works while you can see it
     pads_seen: Option<std::time::Instant>,
+    /// a controller knob just turned one of the four (which, when), to show its value
+    four_touched: Option<(usize, f64)>,
     /// the latency in the header: (ms shown, when it was set)
     lat_shown: (f32, f64),
     ear: ear_ui::Ear,
@@ -1076,6 +1080,7 @@ impl App {
             pocket: Default::default(),
             pocket_now: false,
             pads_seen: None,
+            four_touched: None,
             lat_shown: (0.0, -10.0),
             ear: Default::default(),
             wave: Default::default(),
@@ -1533,7 +1538,8 @@ impl App {
             c if c >= 3 => (false, Some((c - 3) as usize).filter(|i| *i < crate::controllers::PRESETS.len())),
             _ => (ml3, if ml3 { None } else { detected }),
         };
-        let key = format!("{want_ml3}{preset:?}{:?}", self.s.learned);
+        let four = self.s.play_view == 5 && self.s.page == 0;
+        let key = format!("{want_ml3}{preset:?}{:?}{four}", self.s.learned);
         if key != self.ctl_key {
             self.ctl_key = key;
             self.ml3_active = want_ml3;
@@ -1552,6 +1558,16 @@ impl App {
             if let Some(i) = preset {
                 for (cc, t) in crate::controllers::map(&crate::controllers::PRESETS[i]) {
                     self.p.cc_map[cc as usize].store(t, Relaxed);
+                }
+            }
+            // the Synth view: the controller's first four knobs are the four knobs (unless you
+            // picked others for them)
+            if four {
+                let first: Vec<u8> = if want_ml3 { vec![74, 71, 76, 77] } else { preset.map(|i| crate::controllers::PRESETS[i].knobs.iter().take(4).copied().collect()).unwrap_or_default() };
+                for (i, cc) in first.iter().enumerate() {
+                    if !self.s.learned.iter().any(|l| l.1 == target::FOUR0 + i as u8) {
+                        self.p.cc_map[*cc as usize & 127].store(target::FOUR0 + i as u8, Relaxed);
+                    }
                 }
             }
             // what you taught it wins
@@ -1964,6 +1980,10 @@ impl App {
                 UiEvt::Program { bank, prog } => self.s.main = (bank, prog),
                 UiEvt::Trash(_) | UiEvt::TrashSong(_) => {} // dropped here, off the audio thread
                 UiEvt::Cc { cc, val } => {
+                    let t = self.p.cc_map[cc as usize & 127].load(Relaxed);
+                    if (target::FOUR0..target::FOUR0 + 4).contains(&t) {
+                        self.four_cc((t - target::FOUR0) as usize, val);
+                    }
                     self.cc_vals[cc as usize] = val;
                     self.cc_seen[cc as usize] = now;
                     // learning a wind controller's bite or button: the first other control that moves

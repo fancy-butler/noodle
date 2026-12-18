@@ -94,6 +94,8 @@ pub mod target {
     /// a footswitch (or button) that steps Live mode to its next sound
     pub const LIVE: u8 = 22;
     pub const PAD0: u8 = 30; // 30..37 → drum rows
+    /// the Synth view's four knobs (blue, green, white, orange): what they turn is up to the page
+    pub const FOUR0: u8 = 40; // 40..43
 
     pub fn name(t: u8) -> &'static str {
         match t {
@@ -113,6 +115,10 @@ pub mod target {
             BROWSE => "Sounds",
             CATEGORY => "Category",
             LIVE => "Live: next sound",
+            40 => "Knob 1 (blue)",
+            41 => "Knob 2 (green)",
+            42 => "Knob 3 (white)",
+            43 => "Knob 4 (orange)",
             _ => "—",
         }
     }
@@ -558,6 +564,35 @@ pub enum AccMsg {
     Treble { id: u16, note: u8, on: bool },
     Bass { id: u16, notes: [u8; 3], n: u8, chord: bool, on: bool },
     Bellows(bool),
+    /// automatic basses: the style (0 off, else AUTO_STYLES[style-1]) and whether one touch keeps
+    /// it going (a press latches until the next press or Stop)
+    Auto { style: u8, latch: bool },
+}
+
+/// Automatic bass styles: (name, the pattern in eighth notes: B bass, A alternate bass (the
+/// fifth), C chord, - rest).
+pub const AUTO_STYLES: [(&str, &str); 7] = [
+    ("Waltz", "B-C-C-"),
+    ("Polka", "B-C-A-C-"),
+    ("March", "B-C-A-C-B-C-A-C-"),
+    ("Tango", "B--AC-C-"),
+    ("Bulgar", "B-CA-CBC"),
+    ("Rumba", "B--A--C-"),
+    ("Swing", "B-C-A-C-"),
+];
+
+/// The automatic basses' state: the style, the bass and chord buttons held (or latched), and
+/// the next step's time and number, and the notes to stop when.
+#[derive(Default)]
+struct AutoBass {
+    style: u8,
+    latch: bool,
+    bass: Option<u8>,
+    chord: Option<([u8; 3], u8)>,
+    held: Vec<u16>,
+    next: u64,
+    step: usize,
+    off: Vec<(u64, u16)>,
 }
 
 pub enum UiEvt {
@@ -896,6 +931,7 @@ pub struct Engine {
     lim_g: f32,
     /// accordion treble buttons sounding: button id → note shown in the waterfall
     acc_vis: [i16; 320],
+    auto: AutoBass,
     /// limiter look-ahead: the last few samples (delayed output) and the gain each one needs
     lim_buf: Vec<[f32; 2]>,
     lim_req: Vec<f32>,
@@ -1082,6 +1118,7 @@ impl Engine {
             pipe_n: 0,
             lim_g: 1.0,
             acc_vis: [-1; 320],
+            auto: AutoBass::default(),
             lim_buf: vec![[0.0; 2]; lim_lookahead(sr) + 1],
             lim_req: vec![1.0; lim_lookahead(sr) + 1],
             lim_pos: 0,
@@ -1560,6 +1597,38 @@ impl Engine {
                     }
                 }
             }
+            AccMsg::Auto { style, latch } => {
+                self.auto_stop();
+                self.auto.style = style;
+                self.auto.latch = latch;
+            }
+            AccMsg::Bass { id, notes, n, chord, on } if self.auto.style > 0 => {
+                // automatic basses: the button chooses the harmony, the pattern plays it
+                let au = &mut self.auto;
+                if on {
+                    let fresh = au.bass.is_none() && au.chord.is_none() || au.latch && au.held.is_empty();
+                    if au.latch && au.held.is_empty() {
+                        // one touch: a new press replaces what was latched
+                        au.bass = None;
+                        au.chord = None;
+                    }
+                    if chord {
+                        au.chord = Some((notes, n));
+                    } else if n > 0 {
+                        au.bass = Some(notes[0]);
+                    }
+                    au.held.push(id);
+                    if fresh {
+                        au.next = self.clock;
+                        au.step = 0;
+                    }
+                } else {
+                    au.held.retain(|h| *h != id);
+                    if !au.latch && au.held.is_empty() {
+                        self.auto_stop();
+                    }
+                }
+            }
             AccMsg::Bass { id, notes, n, chord, on } => {
                 if let Some(a) = self.acc_player() {
                     if on {
@@ -1574,6 +1643,65 @@ impl Engine {
                     a.bellows(push);
                 }
             }
+        }
+    }
+
+    /// Automatic basses: silence and forget the harmony (the style stays).
+    fn auto_stop(&mut self) {
+        let off: Vec<u16> = self.auto.off.drain(..).map(|o| o.1).collect();
+        if let Some(a) = self.acc_player() {
+            for id in off {
+                a.off(id);
+            }
+        }
+        self.auto.bass = None;
+        self.auto.chord = None;
+        self.auto.held.clear();
+    }
+
+    /// Automatic basses: play the steps that fall in this block (eighth notes at the tempo).
+    fn auto_tick(&mut self, n: usize) {
+        if self.auto.style == 0 || (self.auto.bass.is_none() && self.auto.chord.is_none()) {
+            return;
+        }
+        let end = self.clock + n as u64;
+        // notes whose time is up
+        let due: Vec<u16> = self.auto.off.iter().filter(|o| o.0 < end).map(|o| o.1).collect();
+        self.auto.off.retain(|o| o.0 >= end);
+        if let Some(a) = self.acc_player() {
+            for id in due {
+                a.off(id);
+            }
+        }
+        let bpm = self.p.bpm.get().clamp(30.0, 300.0);
+        let step_len = (self.sr * 60.0 / bpm / 2.0) as u64;
+        let pat = AUTO_STYLES[(self.auto.style as usize - 1).min(AUTO_STYLES.len() - 1)].1.as_bytes();
+        while self.auto.next < end {
+            let at = self.auto.next;
+            let c = pat[self.auto.step % pat.len()];
+            self.auto.step += 1;
+            self.auto.next += step_len.max(1);
+            // the harmony: the bass button's note (or the chord's root), and the chord's notes (or
+            // a major chord on the bass)
+            let root = self.auto.bass.or(self.auto.chord.map(|c| c.0[0])).unwrap_or(48);
+            let bass = 36 + root % 12;
+            let alt = { let a = bass + 7; if a > 47 { a - 12 } else { a } };
+            let chord: Vec<u8> = match self.auto.chord {
+                Some((ns, k)) => ns[..k.max(1) as usize].to_vec(),
+                None => vec![48 + root % 12, 48 + (root + 4) % 12, 48 + (root + 7) % 12],
+            };
+            let (id, notes, is_chord, gate) = match c {
+                b'B' => (900u16, vec![bass], false, 0.85),
+                b'A' => (900, vec![alt], false, 0.85),
+                b'C' => (901, chord, true, 0.5),
+                _ => continue,
+            };
+            if let Some(a) = self.acc_player() {
+                a.off(id);
+                a.bass_on(id, &notes, is_chord);
+            }
+            self.auto.off.retain(|o| o.1 != id);
+            self.auto.off.push((at + (step_len as f32 * gate) as u64, id));
         }
     }
 
@@ -3389,6 +3517,7 @@ impl Engine {
         }
         self.apply_params();
         self.orn_tick();
+        self.auto_tick(n);
         self.clock += n as u64;
         self.pipe_bag(n);
         let wind = self.p.wind_on.load(Relaxed);
