@@ -24,6 +24,55 @@ impl App {
         p.delay_time.store(f[7] as u8, Relaxed);
     }
 
+    /// Every knob back to how Noodle starts: volumes, filter, resonance, drive, the effects
+    /// (both the Synth view's and your instruments'), the Shape sliders, the pedals, and Flex,
+    /// Orb, Grains and Tape off. For knobs a controller turned and left turned. Your sounds,
+    /// grooves, tunes and knob bindings stay.
+    pub(super) fn reset_knobs(&mut self) {
+        let d = crate::settings::Settings::default();
+        self.s.pull_from(&self.p);
+        let s = &mut self.s;
+        s.master = d.master;
+        s.layer_vol = d.layer_vol;
+        s.reverb = d.reverb;
+        s.chorus = d.chorus;
+        s.delay_mix = d.delay_mix;
+        s.delay_fb = d.delay_fb;
+        s.delay_time = d.delay_time;
+        s.cutoff = d.cutoff;
+        s.resonance = d.resonance;
+        s.drive = d.drive;
+        s.arp_gate = d.arp_gate;
+        s.swing = d.swing;
+        s.drum_vol = d.drum_vol;
+        s.bass_vol = d.bass_vol;
+        s.bass_knobs = d.bass_knobs;
+        s.mix_synth = d.mix_synth;
+        s.pump = d.pump;
+        s.acc_vol = d.acc_vol;
+        s.tape_on = d.tape_on;
+        s.tape_knobs = d.tape_knobs;
+        s.tape_cozy = d.tape_cozy;
+        s.drum_filter = d.drum_filter;
+        s.shape = d.shape.clone();
+        s.pedal_amt = d.pedal_amt;
+        s.flex_on = d.flex_on;
+        s.orb_on = d.orb_on;
+        s.gran_on = d.gran_on;
+        s.gran = d.gran;
+        s.porta = d.porta;
+        s.fx_synth = None;
+        s.fx_trad = None;
+        self.s.push_to(&self.p);
+        let p = &self.p;
+        for a in [&p.squash, &p.fold, &p.crush, &p.flanger] {
+            a.set(0.0);
+        }
+        self.shape_apply();
+        let _ = self.tx.send(Cmd::Panic);
+        self.notice("Knobs and effects back to how Noodle starts".into(), GOOD, 3.0);
+    }
+
     /// Going between the Synth view and your instruments: each keeps its own effects.
     pub(super) fn fx_switch(&mut self, to_synth: bool) {
         let now = self.fx_now();

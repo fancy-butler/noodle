@@ -121,7 +121,7 @@ impl App {
     }
 
     /// Send the playing synth its shaped patch.
-    fn shape_apply(&mut self) {
+    pub(super) fn shape_apply(&mut self) {
         if let Some(base) = self.shape_base() {
             let pt = shaped(base, &self.s.shape);
             self.synth_edit = Some((self.s.main, pt));

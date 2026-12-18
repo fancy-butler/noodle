@@ -506,6 +506,11 @@ impl App {
             ui.separator();
             ui.checkbox(&mut self.s.hide_modules, "Hide all panels (F2)");
             ui.separator();
+            if ui.button("↺ Reset knobs & effects").on_hover_text("Volumes, filter, resonance, drive, reverb, delay, chorus, Shape, pedals, Flex, Orb, Grains and Tape back to how Noodle starts — for knobs a controller left turned. Your sounds, grooves and knob bindings stay").clicked() {
+                self.reset_knobs();
+                ui.close();
+            }
+            ui.separator();
             ui.label(RichText::new(format!("Noodle {}", crate::VERSION)).size(11.0).color(text_dim()));
             ui.checkbox(&mut self.s.check_updates, "Check for updates when Noodle starts");
             if ui.button("Check for updates now").clicked() {
