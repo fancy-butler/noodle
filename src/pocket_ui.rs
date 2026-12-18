@@ -502,6 +502,8 @@ impl App {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     self.punch_card(ui);
                     ui.add_space(6.0);
+                    self.deck_card(ui);
+                    ui.add_space(6.0);
                     self.groove_card(ui);
                     ui.add_space(6.0);
                     self.loop_card(ui);

@@ -204,6 +204,8 @@ pub struct Settings {
     pub show_flex: bool,
     /// Tombola: on the Synth view's rack, its shape's sides, spin, gravity and bounce
     pub show_tombola: bool,
+    /// the 4-track tape on the Synth view's rack
+    pub show_deck: bool,
     pub tomb_sides: u8,
     pub tomb_spin: f32,
     pub tomb_grav: f32,
@@ -622,6 +624,7 @@ impl Default for Settings {
             my_sounds: Vec::new(),
             show_flex: false,
             show_tombola: false,
+            show_deck: false,
             tomb_sides: 6,
             tomb_spin: 0.4,
             tomb_grav: 1.0,

@@ -107,6 +107,7 @@ impl App {
             15 => self.orb_card(ui),
             16 => self.live_card(ui),
             17 => self.flex_card(ui),
+            19 => self.deck_card(ui),
             18 => {
                 card_h(ui, "TOMBOLA", 900.0, 300.0, |ui| self.tombola_view(ui, false));
             }
@@ -218,6 +219,7 @@ impl App {
                 (self.s.show_orb, 15),
                 (self.s.show_flex, 17),
                 (self.s.show_tombola, 18),
+                (self.s.show_deck, 19),
                 (self.s.show_tape, 8),
                 (self.s.show_xy, 6),
                 (self.s.show_stylo, 10),

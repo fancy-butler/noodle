@@ -51,6 +51,7 @@ mod pipe_pack;
 mod rec_build;
 mod pipes;
 mod punch;
+mod deck;
 mod reed;
 mod sampler;
 mod score;

@@ -150,6 +150,18 @@ pub struct Params {
     pub squash: AF32,
     /// the punch-in effect held right now (crate::punch::PUNCHES index + 1; 0 none)
     pub punch: AtomicU8,
+    /// the 4-track tape: playing, recording (onto the armed track), speed, levels, loop, and
+    /// where the head is and how long the tape is (samples; for the UI)
+    pub deck_play: AtomicBool,
+    pub deck_rec: AtomicBool,
+    pub deck_arm: AtomicU8,
+    pub deck_speed: AF32,
+    pub deck_level: [AF32; 4],
+    pub deck_loop: AtomicBool,
+    pub deck_loop_a: AtomicU32,
+    pub deck_loop_b: AtomicU32,
+    pub deck_head: AtomicU32,
+    pub deck_len: AtomicU32,
     pub fold: AF32,
     pub crush: AF32,
     pub flanger: AF32,
@@ -367,6 +379,16 @@ impl Params {
             drive: AF32::new(0.0),
             squash: AF32::new(0.0),
             punch: AtomicU8::new(0),
+            deck_play: AtomicBool::new(false),
+            deck_rec: AtomicBool::new(false),
+            deck_arm: AtomicU8::new(0),
+            deck_speed: AF32::new(1.0),
+            deck_level: std::array::from_fn(|_| AF32::new(0.8)),
+            deck_loop: AtomicBool::new(false),
+            deck_loop_a: AtomicU32::new(0),
+            deck_loop_b: AtomicU32::new(0),
+            deck_head: AtomicU32::new(0),
+            deck_len: AtomicU32::new(0),
             fold: AF32::new(0.0),
             crush: AF32::new(0.0),
             flanger: AF32::new(0.0),
@@ -523,6 +545,8 @@ pub enum Cmd {
     /// the Synth view's knobs: the main sound's synth patch, edited (voices keep playing)
     SynthEdit(crate::analog::Patch),
     FmEdit(dx7::Patch, f32),
+    /// the 4-track tape
+    Deck(crate::deck::DeckMsg),
     LoopButton,
     LoopStop,
     LoopClear,
@@ -606,6 +630,11 @@ pub enum UiEvt {
     /// handed back so the UI thread frees it, never the audio thread
     #[allow(dead_code)]
     Trash(Box<SynthPair>),
+    /// the 4-track's old tape, to be let go of off the audio thread
+    #[allow(dead_code)]
+    DeckTrash(Box<[Vec<i16>; 4]>),
+    /// the 4-track: an overview point of a track being recorded (track, index, peak)
+    DeckPeak(u8, u32, f32),
     #[allow(dead_code)]
     TrashSong(Arc<Song>),
     /// every incoming CC (for the controller view)
@@ -811,6 +840,7 @@ pub struct Engine {
     cr_n: f32,
     fl_buf: [Vec<f32>; 2],
     punch: crate::punch::Punch,
+    deck: crate::deck::Deck,
     fl_pos: usize,
     fl_ph: f32,
     cut_s: f32,
@@ -1023,6 +1053,7 @@ impl Engine {
             cr_n: 0.0,
             fl_buf: [vec![0.0; 4096], vec![0.0; 4096]],
             punch: crate::punch::Punch::new(sr),
+            deck: crate::deck::Deck::new(sr),
             fl_pos: 0,
             fl_ph: 0.0,
             cut_s: 1.0,
@@ -3368,6 +3399,11 @@ impl Engine {
                 Cmd::LoopClear => self.lp_clear(),
                 Cmd::LoopUndo => self.lp_undo(),
                 Cmd::Panic => self.panic(),
+                Cmd::Deck(m) => {
+                    if let Some(old) = self.deck.msg(m) {
+                        let _ = self.tx.try_send(UiEvt::DeckTrash(old));
+                    }
+                }
                 Cmd::Synths(s) => {
                     if let Some(old) = self.synths.replace(s) {
                         let _ = self.tx.try_send(UiEvt::Trash(old));
@@ -3674,6 +3710,14 @@ impl Engine {
             let song_vol = self.p.song_vol.get();
             let drive = self.p.drive.get();
             let pfx = self.p.punch.load(Relaxed);
+            let dio = crate::deck::DeckIo {
+                play: self.p.deck_play.load(Relaxed),
+                rec: self.p.deck_rec.load(Relaxed),
+                arm: self.p.deck_arm.load(Relaxed) as usize,
+                speed: self.p.deck_speed.get(),
+                levels: std::array::from_fn(|k| self.p.deck_level[k].get()),
+                looping: if self.p.deck_loop.load(Relaxed) { Some((self.p.deck_loop_a.load(Relaxed) as usize, self.p.deck_loop_b.load(Relaxed) as usize)) } else { None },
+            };
             let beat_len = sr * 60.0 / self.p.bpm.get().clamp(30.0, 300.0);
             let (squash, fold, crush, flanger) = (self.p.squash.get().clamp(0.0, 1.0), self.p.fold.get().clamp(0.0, 1.0), self.p.crush.get().clamp(0.0, 1.0), self.p.flanger.get().clamp(0.0, 1.0));
             // Squash: threshold down to -30 dB, 4:1, fast attack, ~120 ms release, made up again
@@ -3842,6 +3886,11 @@ impl Engine {
                         m = [music[0] + d[0], music[1] + d[1]];
                     }
                 }
+                let (dk, dpk) = self.deck.process((m[0] + m[1]) * 0.5, &dio);
+                if let Some((t, i, v)) = dpk {
+                    let _ = self.tx.try_send(UiEvt::DeckPeak(t as u8, i as u32, v));
+                }
+                let m = [m[0] + dk, m[1] + dk];
                 let m = self.punch.process(m, pfx, beat_len);
                 let pre_l = hpf(0, m[0] * master * 1.6);
                 let pre_r = hpf(1, m[1] * master * 1.6);
@@ -3880,6 +3929,8 @@ impl Engine {
             done += len;
         }
         self.p.beat.set(self.beat);
+        self.p.deck_head.store(self.deck.head as u32, Relaxed);
+        self.p.deck_len.store(self.deck.len() as u32, Relaxed);
         if let Some(b) = self.bounce.as_ref() {
             self.p.bounce_frames.store((b.len() / 2) as u32, Relaxed);
         }

@@ -88,6 +88,8 @@ mod omnichord_ui;
 mod four_ui;
 #[path = "tombola_ui.rs"]
 mod tombola_ui;
+#[path = "deck_ui.rs"]
+mod deck_ui;
 #[path = "ear_ui.rs"]
 mod ear_ui;
 #[path = "wave_ui.rs"]
@@ -336,6 +338,7 @@ pub struct App {
     /// when the punch-in pads were last drawn: an effect held when they vanish lets go
     punch_seen: Option<std::time::Instant>,
     tomb: tombola_ui::Tombola,
+    deck: deck_ui::DeckUi,
     /// the latency in the header: (ms shown, when it was set)
     lat_shown: (f32, f64),
     ear: ear_ui::Ear,
@@ -1088,6 +1091,7 @@ impl App {
             four_touched: None,
             punch_seen: None,
             tomb: Default::default(),
+            deck: Default::default(),
             lat_shown: (0.0, -10.0),
             ear: Default::default(),
             wave: Default::default(),
@@ -1986,7 +1990,8 @@ impl App {
                     }
                 }
                 UiEvt::Program { bank, prog } => self.s.main = (bank, prog),
-                UiEvt::Trash(_) | UiEvt::TrashSong(_) => {} // dropped here, off the audio thread
+                UiEvt::Trash(_) | UiEvt::TrashSong(_) | UiEvt::DeckTrash(_) => {} // dropped here, off the audio thread
+                UiEvt::DeckPeak(t, i, v) => self.deck_peak(t, i, v),
                 UiEvt::Cc { cc, val } => {
                     let t = self.p.cc_map[cc as usize & 127].load(Relaxed);
                     if (target::FOUR0..target::FOUR0 + 4).contains(&t) {
