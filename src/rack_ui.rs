@@ -1018,6 +1018,19 @@ impl App {
                 }
             });
             ui.horizontal(|ui| {
+                ui.label(RichText::new("A click on a lit step:").size(12.0).color(text_dim()));
+                for (i, n, tip) in [
+                    (0u8, "On / off", "Toggles the step"),
+                    (1, "Odds", "How likely the step plays: always → 75% → 50% → 25%"),
+                    (2, "Repeat", "How many times the step hits: once → twice → three → four (a ratchet)"),
+                    (3, "Pitch", "The step's own pitch: as set → up → down → an octave up (the synth drum kits)"),
+                ] {
+                    if ui.selectable_label(self.s.drum_tool == i, n).on_hover_text(tip).clicked() {
+                        self.s.drum_tool = i;
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
                 // step grid for the selected slot, drawn like a TR-style groove box: a run of
                 // step LEDs on top, pads in four colour groups, step numbers underneath
                 let k = knob_k();
@@ -1119,6 +1132,25 @@ impl App {
                             painter.rect_filled(cell, 3.0, c);
                             let top = Rect::from_min_size(cell.min + Vec2::new(2.0, 1.5), Vec2::new(cell.width() - 4.0, (cell.height() * 0.3).max(2.0)));
                             painter.rect_filled(top, 2.0, Color32::from_white_alpha(70));
+                            // the step's extras: odds, repeats, pitch
+                            let two = |a: &std::sync::atomic::AtomicU32| (a.load(Relaxed) >> (2 * s)) & 3;
+                            let (od, ra, pi) = (two(&p.drum_odds[sel][r]), two(&p.drum_ratch[sel][r]), two(&p.drum_pitch[sel][r]));
+                            let mut tag = String::new();
+                            if od > 0 {
+                                tag.push_str(["", "¾", "½", "¼"][od as usize]);
+                            }
+                            if ra > 0 {
+                                tag.push_str(["", "×2", "×3", "×4"][ra as usize]);
+                            }
+                            if pi > 0 {
+                                tag.push_str(["", "↑", "↓", "8"][pi as usize]);
+                            }
+                            if od > 0 {
+                                painter.rect_filled(cell, 3.0, Color32::from_black_alpha([0, 50, 100, 150][od as usize]));
+                            }
+                            if !tag.is_empty() {
+                                painter.text(cell.center(), Align2::CENTER_CENTER, tag, FontId::proportional((chh * 0.5).clamp(9.0, 13.0)), Color32::BLACK);
+                            }
                         } else {
                             painter.rect_filled(cell, 3.0, Color32::from_rgb(0x1c, 0x1c, 0x1e));
                             painter.rect_stroke(cell, 3.0, Stroke::new(1.0_f32, tr.gamma_multiply(if here { 0.9 } else { 0.28 })), StrokeKind::Inside);
@@ -1146,8 +1178,22 @@ impl App {
                             let s = ((pos.x - rect.left() - lw) / cw).floor();
                             if s >= 0.0 && s < 16.0 && r >= 0.0 && (r as usize) < DRUM_ROWS {
                                 let r = r as usize;
-                                let v = p.drum_bank[sel][r].load(Relaxed) ^ (1 << s as u16);
-                                p.drum_bank[sel][r].store(v, Relaxed);
+                                let s = s as u32;
+                                let lit = p.drum_bank[sel][r].load(Relaxed) & (1 << s) != 0;
+                                if lit && self.s.drum_tool > 0 {
+                                    // step the lit step's odds / repeats / pitch round its four values
+                                    let a = match self.s.drum_tool {
+                                        1 => &p.drum_odds[sel][r],
+                                        2 => &p.drum_ratch[sel][r],
+                                        _ => &p.drum_pitch[sel][r],
+                                    };
+                                    let w = a.load(Relaxed);
+                                    let cur = (w >> (2 * s)) & 3;
+                                    a.store((w & !(3 << (2 * s))) | (((cur + 1) & 3) << (2 * s)), Relaxed);
+                                } else {
+                                    let v = p.drum_bank[sel][r].load(Relaxed) ^ (1 << s as u16);
+                                    p.drum_bank[sel][r].store(v, Relaxed);
+                                }
                             }
                         }
                     }

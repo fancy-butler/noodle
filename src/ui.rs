@@ -2258,6 +2258,17 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Android: Noodle got as far as drawing a few screens, so the door's "starting" mark
+        // goes (if it's still there next time, the door shows the crash log instead)
+        #[cfg(target_os = "android")]
+        {
+            static FRAMES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            if FRAMES.fetch_add(1, Relaxed) == 3 {
+                if let Some(files) = crate::platform::base_dir().and_then(|d| d.parent()) {
+                    let _ = std::fs::remove_file(files.join("starting"));
+                }
+            }
+        }
         // Android: the screen is laid out for ~1100 points across (landscape), whatever the
         // phone's density — at its own density a phone gives only ~400 points, too few for Noodle
         #[cfg(target_os = "android")]

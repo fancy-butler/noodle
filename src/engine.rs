@@ -207,6 +207,12 @@ pub struct Params {
     pub drum_accent: [AtomicU16; DRUM_SLOTS],
     /// slots whose steps are 8ths, not 16ths (the odd meters: 7/8, 9/8, 11/8 …)
     pub drum_eighth: [AtomicBool; DRUM_SLOTS],
+    /// each step's extras, two bits a step for each row of each slot: the odds it plays
+    /// (always, 75 %, 50 %, 25 %), how many times it hits (1–4, a ratchet), and its pitch
+    /// (as set, up, down, an octave up; on the synth drum kits)
+    pub drum_odds: [[AtomicU32; DRUM_ROWS]; DRUM_SLOTS],
+    pub drum_ratch: [[AtomicU32; DRUM_ROWS]; DRUM_SLOTS],
+    pub drum_pitch: [[AtomicU32; DRUM_ROWS]; DRUM_SLOTS],
     /// pads write into the pattern while it plays
     pub drum_rec: AtomicBool,
     /// the tracker: where it is (order << 16 | row), whether it's playing, its level
@@ -420,6 +426,9 @@ impl Params {
             drum_bank_len: std::array::from_fn(|_| AtomicU8::new(16)),
             drum_accent: Default::default(),
             drum_eighth: Default::default(),
+            drum_odds: Default::default(),
+            drum_ratch: Default::default(),
+            drum_pitch: Default::default(),
             drum_rec: AtomicBool::new(false),
             trk_pos: AtomicU32::new(0),
             trk_playing: AtomicBool::new(false),
@@ -840,6 +849,9 @@ pub struct Engine {
     cr_n: f32,
     fl_buf: [Vec<f32>; 2],
     punch: crate::punch::Punch,
+    /// ratchets: the repeat hits to come (beat, row, velocity, pitch), and the dice for the odds
+    drum_q: Vec<(f64, usize, i32, u32)>,
+    dice: u64,
     deck: crate::deck::Deck,
     fl_pos: usize,
     fl_ph: f32,
@@ -1053,6 +1065,8 @@ impl Engine {
             cr_n: 0.0,
             fl_buf: [vec![0.0; 4096], vec![0.0; 4096]],
             punch: crate::punch::Punch::new(sr),
+            drum_q: Vec::with_capacity(64),
+            dice: 0x9e37_79b9_7f4a_7c15,
             deck: crate::deck::Deck::new(sr),
             fl_pos: 0,
             fl_ph: 0.0,
@@ -2894,6 +2908,21 @@ impl Engine {
         }
     }
 
+    /// One drum hit, at a pitch lock (0 as set, 1 up a fourth, 2 down a fourth, 3 up an octave;
+    /// the synth kits read their tuning as they strike).
+    fn drum_hit(&mut self, row: usize, v: i32, pitch: u32) {
+        if pitch == 0 || row >= DRUM_ROWS {
+            self.msg(DRUM_CH, 0x90, DRUM_NOTES[row.min(DRUM_ROWS - 1)] as i32, v);
+            return;
+        }
+        let a = &crate::tr::TUNE[row];
+        let was = crate::tr::get(a);
+        let st = [0.0f32, 5.0, -5.0, 12.0][pitch as usize & 3];
+        crate::tr::set(a, (was + st / 24.0).clamp(0.0, 1.0));
+        self.msg(DRUM_CH, 0x90, DRUM_NOTES[row] as i32, v);
+        crate::tr::set(a, was);
+    }
+
     fn tick_drums(&mut self, b0: f64, b1: f64) {
         self.drum_now = b0;
         let on = self.p.drums_on.load(Relaxed);
@@ -2915,7 +2944,20 @@ impl Engine {
         }
         self.drums_were_on = on;
         if !on {
+            self.drum_q.clear();
             return;
+        }
+        // ratchet repeats whose time has come
+        if !self.drum_q.is_empty() {
+            let mut i = 0;
+            while i < self.drum_q.len() {
+                if self.drum_q[i].0 < b1 {
+                    let (_, row, v, pitch) = self.drum_q.swap_remove(i);
+                    self.drum_hit(row, v, pitch);
+                } else {
+                    i += 1;
+                }
+            }
         }
         let swing = self.p.swing.get().clamp(0.0, 1.0) as f64;
         loop {
@@ -2965,7 +3007,25 @@ impl Engine {
                         self.sc_duck = 1.0;
                     }
                     let v = if acc { 127 } else if accents != 0 { DRUM_VEL[row] * 85 / 100 } else { DRUM_VEL[row] };
-                    self.msg(DRUM_CH, 0x90, DRUM_NOTES[row] as i32, v);
+                    let slot = self.drum_slot;
+                    let two = |a: &AtomicU32| (a.load(Relaxed) >> (2 * step)) & 3;
+                    let (odds, ratch, pitch) = (two(&self.p.drum_odds[slot][row]), two(&self.p.drum_ratch[slot][row]), two(&self.p.drum_pitch[slot][row]));
+                    if odds > 0 {
+                        // xorshift dice
+                        self.dice ^= self.dice << 13;
+                        self.dice ^= self.dice >> 7;
+                        self.dice ^= self.dice << 17;
+                        if (self.dice % 100) as u32 >= [100, 75, 50, 25][odds as usize] {
+                            continue;
+                        }
+                    }
+                    self.drum_hit(row, v, pitch);
+                    // a ratchet: the step's other hits, evenly through it, a little softer
+                    for j in 1..=ratch {
+                        if self.drum_q.len() < self.drum_q.capacity() {
+                            self.drum_q.push((t + dur * j as f64 / (ratch + 1) as f64, row, v * 85 / 100, pitch));
+                        }
+                    }
                 }
             }
             // the bassline: its own length, counted from when the drums started

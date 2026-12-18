@@ -4,7 +4,7 @@
 use crate::engine::{Params, DRUM_ROWS};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::sync::atomic::Ordering::Relaxed;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
@@ -62,6 +62,12 @@ pub struct Settings {
     pub drum_slot_names: Vec<String>,
     /// accent steps per slot
     pub drum_accents: Vec<u16>,
+    /// each slot's step extras (two bits a step, a u32 a row): odds, ratchets, pitch locks
+    pub drum_odds: Vec<[u32; DRUM_ROWS]>,
+    pub drum_ratch: Vec<[u32; DRUM_ROWS]>,
+    pub drum_pitch: Vec<[u32; DRUM_ROWS]>,
+    /// what a click on a lit step does: 0 toggles it, 1 odds, 2 repeats, 3 pitch
+    pub drum_tool: u8,
     /// per slot: steps are 8ths (odd meters), and how the beats group (e.g. 2+2+3)
     pub drum_eighths: Vec<bool>,
     pub drum_groups: Vec<Vec<u8>>,
@@ -541,6 +547,10 @@ impl Default for Settings {
             drum_chain: vec![(0, false, 4), (1, true, 4)],
             drum_chip: None,
             drum_accents: Vec::new(),
+            drum_odds: Vec::new(),
+            drum_ratch: Vec::new(),
+            drum_pitch: Vec::new(),
+            drum_tool: 0,
             drum_eighths: Vec::new(),
             drum_groups: Vec::new(),
             drum_tune: [0.5; DRUM_ROWS],
@@ -905,6 +915,13 @@ impl Settings {
             }
             p.drum_bank_len[k].store(*len, Relaxed);
         }
+        for (store, from) in [(&p.drum_odds, &self.drum_odds), (&p.drum_ratch, &self.drum_ratch), (&p.drum_pitch, &self.drum_pitch)] {
+            for (k, rows) in from.iter().enumerate().take(crate::engine::DRUM_SLOTS) {
+                for (r, v) in rows.iter().enumerate() {
+                    store[k][r].store(*v, Relaxed);
+                }
+            }
+        }
         for (k, a) in self.drum_accents.iter().enumerate().take(crate::engine::DRUM_SLOTS) {
             p.drum_accent[k].store(*a, Relaxed);
         }
@@ -983,6 +1000,10 @@ impl Settings {
             slot.1 = p.drum_bank_len[k].load(Relaxed);
         }
         self.drum_accents = p.drum_accent.iter().map(|a| a.load(Relaxed)).collect();
+        let grab = |s: &[[AtomicU32; DRUM_ROWS]; crate::engine::DRUM_SLOTS]| s.iter().map(|rows| std::array::from_fn(|r| rows[r].load(Relaxed))).collect::<Vec<[u32; DRUM_ROWS]>>();
+        self.drum_odds = grab(&p.drum_odds);
+        self.drum_ratch = grab(&p.drum_ratch);
+        self.drum_pitch = grab(&p.drum_pitch);
         self.drum_eighths = p.drum_eighth.iter().map(|a| a.load(Relaxed)).collect();
         for r in 0..DRUM_ROWS {
             self.drum_tune[r] = crate::tr::get(&crate::tr::TUNE[r]);
