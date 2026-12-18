@@ -157,6 +157,46 @@ impl App {
         let _ = self.tx.send(Cmd::Acc(AccMsg::Setup(Some((reg, bass, tuning, reeds)))));
         let push = self.acc.as_ref().map(|a| a.push).unwrap_or(false);
         let _ = self.tx.send(Cmd::Acc(AccMsg::Bellows(push)));
+        let _ = self.tx.send(Cmd::Acc(AccMsg::Auto { style: self.s.acc_auto, latch: self.s.acc_auto_latch }));
+    }
+
+    /// Automatic basses: the style (off, waltz, polka…), one touch, and the tempo.
+    fn acc_auto_row(&mut self, ui: &mut egui::Ui, big: bool) {
+        let sz = if big { 15.0 } else { 13.0 };
+        let h = if big { 36.0 } else { 0.0 };
+        let cur = self.s.acc_auto;
+        let name = if cur == 0 { "Basses: by hand".to_string() } else { format!("Basses: {}", crate::engine::AUTO_STYLES[(cur as usize - 1).min(crate::engine::AUTO_STYLES.len() - 1)].0) };
+        let mut pick = cur;
+        egui::ComboBox::from_id_salt("acc_auto").selected_text(RichText::new(name).size(sz)).width(if big { 150.0 } else { 140.0 }).show_ui(ui, |ui| {
+            ui.selectable_value(&mut pick, 0, "By hand").on_hover_text("The bass buttons play when you press them");
+            for (i, (n, pat)) in crate::engine::AUTO_STYLES.iter().enumerate() {
+                let shown: String = pat.chars().map(|c| match c { 'B' => '●', 'A' => '○', 'C' => '♪', _ => '·' }).collect();
+                ui.selectable_value(&mut pick, i as u8 + 1, format!("{n}   {shown}")).on_hover_text("Press a bass or a chord button: the pattern plays it in time (● bass, ○ its fifth, ♪ the chord)");
+            }
+        }).response.on_hover_text("Automatic basses: press a bass or chord button and it plays a waltz, polka, march… in time");
+        let mut latch = self.s.acc_auto_latch;
+        if cur > 0 && ui.add(egui::Button::new(RichText::new("One touch").size(sz)).selected(latch).min_size(Vec2::new(0.0, h))).on_hover_text("On: a press keeps the pattern going until the next press (or Stop). Off: it plays while you hold").clicked() {
+            latch = !latch;
+        }
+        if cur > 0 && latch && ui.add(egui::Button::new(RichText::new("■ Stop").size(sz)).min_size(Vec2::new(0.0, h))).clicked() {
+            // re-sending the style stops what's playing
+            let _ = self.tx.send(Cmd::Acc(AccMsg::Auto { style: cur, latch }));
+        }
+        if cur > 0 {
+            let p = self.p.clone();
+            if ui.add(egui::Button::new(RichText::new("−").size(sz)).min_size(Vec2::new(28.0, h))).clicked() {
+                p.bpm.set((p.bpm.get() - 5.0).max(40.0));
+            }
+            ui.label(RichText::new(format!("{:.0} bpm", p.bpm.get())).size(sz));
+            if ui.add(egui::Button::new(RichText::new("+").size(sz)).min_size(Vec2::new(28.0, h))).clicked() {
+                p.bpm.set((p.bpm.get() + 5.0).min(260.0));
+            }
+        }
+        if pick != cur || latch != self.s.acc_auto_latch {
+            self.s.acc_auto = pick;
+            self.s.acc_auto_latch = latch;
+            let _ = self.tx.send(Cmd::Acc(AccMsg::Auto { style: pick, latch }));
+        }
     }
 
     fn acc_release_all(&mut self) {
@@ -557,6 +597,7 @@ impl App {
                 if ui.add(egui::Button::new(RichText::new("⚙").size(18.0)).min_size(Vec2::new(44.0, 36.0))).on_hover_text("Sound, look, names, tremolo, volume").clicked() {
                     self.acc.as_mut().unwrap().more = true;
                 }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| self.acc_auto_row(ui, true));
             });
         } else {
             let ui = &mut bar;
@@ -708,6 +749,10 @@ impl App {
                 self.p.acc_vol.set(v);
             }
             ui.label(RichText::new(format!("Volume {:+.0} dB", 20.0 * v.log10())).size(12.0).color(text_dim()));
+            if !self.pocket_now {
+                ui.separator();
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| self.acc_auto_row(ui, false));
+            }
         }
         if leave {
             self.exit_accordion();

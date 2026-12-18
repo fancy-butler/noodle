@@ -964,6 +964,22 @@ fn render_test(out: &str, sf: Option<String>) -> Result<(), String> {
         if m.0 < 0.02 {
             fails.push("MIDI key silent in accordion mode".into());
         }
+        // automatic basses: a waltz from one touch keeps going after the button's let go, and
+        // stops when the style goes back to by hand
+        tx.send(Cmd::Acc(AccMsg::Auto { style: 1, latch: true })).unwrap();
+        tx.send(Cmd::Acc(AccMsg::Bass { id: 300, notes: [bn[0], bn[1], bn[2]], n: 3, chord, on: true })).unwrap();
+        render(0.1, "", &mut eng);
+        tx.send(Cmd::Acc(AccMsg::Bass { id: 300, notes: [0; 3], n: 0, chord, on: false })).unwrap();
+        let w = render(1.5, "  automatic waltz (button let go, one touch)", &mut eng);
+        if w.0 < 0.02 {
+            fails.push("automatic basses: the waltz didn't play".into());
+        }
+        tx.send(Cmd::Acc(AccMsg::Auto { style: 0, latch: false })).unwrap();
+        render(1.5, "  waltz stopped (tail)", &mut eng);
+        let q = render(0.6, "  then quiet", &mut eng);
+        if q.1 > 0.003 {
+            fails.push("automatic basses kept playing after Stop".into());
+        }
         tx.send(Cmd::Acc(AccMsg::Setup(None))).unwrap();
         render(0.5, "", &mut eng);
     }
@@ -1091,6 +1107,7 @@ fn render_test(out: &str, sf: Option<String>) -> Result<(), String> {
             p.chanter_voice.store(3, Relaxed);
             p.pipe_tonic.store(62, Relaxed);
             p.regs_on.store(true, Relaxed);
+            p.regs_keys.store(true, Relaxed); // the low keys play the regulators (you turn that on)
             tx.send(note(59, true)).unwrap(); // B3
             let (mut gl, mut gr) = (vec![0.0f32; block], vec![0.0f32; block]);
             let mut e = 0.0f32;
