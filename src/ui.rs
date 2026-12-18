@@ -338,6 +338,9 @@ pub struct App {
     /// when the punch-in pads were last drawn: an effect held when they vanish lets go
     punch_seen: Option<std::time::Instant>,
     tomb: tombola_ui::Tombola,
+    /// the Shape page's creature: playing last frame, and when the latest note started
+    cartoon_was: bool,
+    cartoon_hit: f32,
     deck: deck_ui::DeckUi,
     /// the latency in the header: (ms shown, when it was set)
     lat_shown: (f32, f64),
@@ -1091,6 +1094,8 @@ impl App {
             four_touched: None,
             punch_seen: None,
             tomb: Default::default(),
+            cartoon_was: false,
+            cartoon_hit: -10.0,
             deck: Default::default(),
             lat_shown: (0.0, -10.0),
             ear: Default::default(),

@@ -262,6 +262,12 @@ impl App {
         let mut changed = false;
         let mut started = false;
         let mut sh = self.s.shape;
+        // the creature beside the sliders
+        let pic = Vec2::new((ui.available_width() * 0.28).clamp(140.0, 260.0), 150.0);
+        let left = ui.available_width() - pic.x - 12.0;
+        let mut col = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(ui.cursor().min, Vec2::new(left, 1000.0))).layout(egui::Layout::top_down(egui::Align::Min)));
+        {
+        let ui = &mut col;
         for (l, r, v) in [("Dark", "Bright", &mut sh.bright), ("Thin", "Fat", &mut sh.fat), ("Soft", "Punchy", &mut sh.punch), ("Short", "Long", &mut sh.long)] {
             ui.horizontal(|ui| {
                 ui.add_sized(Vec2::new(56.0, 30.0), egui::Label::new(RichText::new(l).size(15.0)));
@@ -277,6 +283,12 @@ impl App {
                 ui.label(RichText::new(r).size(15.0));
             });
         }
+        }
+        let used = col.min_rect();
+        let mut picui = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(Pos2::new(used.right() + 12.0, used.top()), pic)));
+        let pic_h = pic.y.max(used.height());
+        self.shape_cartoon(&mut picui, Vec2::new(pic.x, pic_h));
+        ui.allocate_space(Vec2::new(ui.available_width(), pic_h.max(used.height())));
         // ---- Movement ----
         ui.add_space(6.0);
         ui.label(RichText::new("MOVEMENT").size(11.0).color(text_dim()));
@@ -360,5 +372,131 @@ impl App {
             self.pedals_set(v);
         }
         ui.label(RichText::new("Echo follows the tempo. The sound goes through them in this order.").size(11.5).color(text_dim()));
+    }
+}
+
+impl App {
+    /// The sound as a little creature (the OP-1's cartoons): Fat makes it wide, Bright lights it
+    /// up and makes it sparkle, Punchy opens its eyes and makes it jump harder, Long gives it a
+    /// tail; Movement is how it moves (shivers, sways, talks, throbs, changes colour). It sings
+    /// when you play.
+    pub(super) fn shape_cartoon(&mut self, ui: &mut egui::Ui, size: Vec2) {
+        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+        let p = ui.painter_at(rect);
+        let t = now_s(&self.t0) as f32;
+        let sh = self.s.shape;
+        let notes = self.held.first().map(|h| h.iter().filter(|v| **v > 0).count()).unwrap_or(0);
+        // a note just started: remember when, for the jump
+        let playing = notes > 0;
+        if playing && !self.cartoon_was {
+            self.cartoon_hit = t;
+        }
+        self.cartoon_was = playing;
+        let since = t - self.cartoon_hit;
+        let rate = 0.6 + sh.speed * 6.0;
+        let ph = t * rate * std::f32::consts::TAU;
+        p.rect_filled(rect, 12.0, Color32::from_rgb(0x12, 0x14, 0x1a));
+        // ---- how it moves ----
+        let (mut dx, mut tilt, mut throb, mut talk, mut hue) = (0.0f32, 0.0f32, 1.0f32, 0.0f32, 0.0f32);
+        match sh.movement {
+            2 => dx = (ph * 3.0).sin() * 2.5,           // vibrato: a shiver
+            3 => tilt = ph.sin() * 0.25,                // wobble: a sway
+            4 => talk = ph.sin() * 0.5 + 0.5,           // wah: its mouth goes wah-wah
+            5 => throb = 1.0 + (ph.sin() * 0.5 + 0.5) * 0.12, // pulse
+            6 => hue = (ph * 0.25).sin() * 0.5 + 0.5,   // sweep: its colour slides
+            _ => {}
+        }
+        // a jump when a note starts, harder with Punchy; a gentle breath otherwise
+        let punch = (sh.punch + 1.0) / 2.0;
+        let jump = if since < 0.5 { (since / 0.5 * std::f32::consts::PI).sin() * (8.0 + punch * 26.0) } else { 0.0 };
+        let squash = if since < 0.08 { 1.0 - punch * 0.25 * (1.0 - since / 0.08) } else { 1.0 };
+        let breathe = if sh.movement == 1 { 0.0 } else { (t * 1.6).sin() * 1.5 };
+        let fat = (sh.fat + 1.0) / 2.0;
+        let bright = (sh.bright + 1.0) / 2.0;
+        let long = (sh.long + 1.0) / 2.0;
+        let base_r = rect.height().min(rect.width()) * 0.26;
+        let w = base_r * (0.75 + fat * 0.7) * throb / squash.sqrt();
+        let h = base_r * (1.15 - fat * 0.25) * throb * squash;
+        let c = Pos2::new(rect.center().x + dx + rect.width() * 0.08, rect.bottom() - h - 12.0 - jump + breathe);
+        // its colour: deep blue when dark, hot pink-orange when bright (sweep slides it about)
+        let dark = Color32::from_rgb(0x3b, 0x3f, 0x9e);
+        let lit = Color32::from_rgb(0xff, 0x7a, 0x9c);
+        let gold = Color32::from_rgb(0xff, 0xd2, 0x4a);
+        let mut body = dark.lerp_to_gamma(lit, bright);
+        if hue > 0.0 {
+            body = body.lerp_to_gamma(gold, hue);
+        }
+        // ---- the tail: Long ----
+        if long > 0.05 {
+            let n = (4.0 + long * 14.0) as usize;
+            for i in 0..n {
+                let k = (i + 1) as f32 / n as f32;
+                let at = Pos2::new(c.x - w * 0.8 - k * rect.width() * 0.32 * long, c.y + h * 0.4 + (t * 3.0 - k * 6.0).sin() * 6.0 * k);
+                p.circle_filled(at, (w * 0.32 * (1.0 - k)).max(1.5), body.gamma_multiply(0.85 - k * 0.6));
+            }
+        }
+        // ---- the body ----
+        let shadow_w = w * (1.0 - jump / 80.0).max(0.4);
+        p.add(egui::Shape::ellipse_filled(Pos2::new(c.x, rect.bottom() - 10.0), Vec2::new(shadow_w, 4.0), Color32::from_black_alpha(120)));
+        let pts: Vec<Pos2> = (0..48).map(|i| {
+            let a = i as f32 / 48.0 * std::f32::consts::TAU;
+            // a blob: flatter underneath, wobbling a little
+            let wob = 1.0 + (a * 3.0 + t * 2.0).sin() * 0.02;
+            let v = Vec2::new(a.cos() * w * wob, a.sin() * h * if a.sin() > 0.0 { 0.85 } else { 1.0 });
+            let rot = Vec2::new(v.x * tilt.cos() - v.y * tilt.sin(), v.x * tilt.sin() + v.y * tilt.cos());
+            c + rot
+        }).collect();
+        p.add(egui::Shape::convex_polygon(pts, body, Stroke::new(2.0_f32, body.lerp_to_gamma(Color32::WHITE, 0.3))));
+        // a shine
+        p.circle_filled(c + Vec2::new(-w * 0.45, -h * 0.5), w * 0.12, Color32::from_white_alpha(60));
+        // ---- the face: Punchy opens the eyes and frowns ----
+        let eye_y = c.y - h * 0.22 + tilt * w * 0.4;
+        let blink = ((t * 0.7).sin() > 0.985) as i32 as f32;
+        for side in [-1.0f32, 1.0] {
+            let e = Pos2::new(c.x + side * w * 0.33 + tilt * h * 0.3, eye_y + side * tilt * w * 0.3);
+            let er = (w * 0.16).max(3.0);
+            let open = ((0.25 + punch * 0.75) * (1.0 - blink)).max(0.08);
+            p.add(egui::Shape::ellipse_filled(e, Vec2::new(er, er * open), Color32::WHITE));
+            p.circle_filled(e + Vec2::new(side * er * 0.15, 0.0), er * 0.5 * open.max(0.4), Color32::from_rgb(0x18, 0x18, 0x22));
+            if punch > 0.65 {
+                // determined eyebrows
+                let lift = er * 1.3;
+                p.line_segment([e + Vec2::new(-side * er * 1.1, -lift * 1.05), e + Vec2::new(side * er * 0.9, -lift * 0.7)], Stroke::new(2.5_f32, Color32::from_rgb(0x18, 0x18, 0x22)));
+            }
+        }
+        // the mouth: sings with the notes (wider for chords), talks with wah, smiles at rest
+        let sing = if playing { (0.35 + (notes as f32 * 0.15).min(0.5)) * (0.8 + (t * 9.0).sin() * 0.2) } else { 0.0 };
+        let open = sing.max(talk * 0.6);
+        let m = Pos2::new(c.x + tilt * h * 0.2, c.y + h * 0.25);
+        if open > 0.05 {
+            p.add(egui::Shape::ellipse_filled(m, Vec2::new(w * 0.2, h * 0.25 * open), Color32::from_rgb(0x40, 0x10, 0x20)));
+        } else {
+            let pts: Vec<Pos2> = (0..9).map(|i| {
+                let x = (i as f32 / 8.0 - 0.5) * w * 0.4;
+                m + Vec2::new(x, (1.0 - (x / (w * 0.2)).powi(2)) * h * 0.08)
+            }).collect();
+            p.add(egui::Shape::line(pts, Stroke::new(2.5_f32, Color32::from_rgb(0x18, 0x18, 0x22))));
+        }
+        // ---- Bright: sparkles round it ----
+        if bright > 0.55 {
+            let n = ((bright - 0.55) * 18.0) as usize + 1;
+            for i in 0..n {
+                let a = i as f32 * 2.399 + t * 0.6;
+                let r = w * 1.25 + (i as f32 * 7.0) % (rect.height() * 0.2);
+                let s = Pos2::new(c.x + a.cos() * r, c.y + a.sin() * r * 0.7);
+                let tw = ((t * 4.0 + i as f32).sin() * 0.5 + 0.5) * 4.0 + 1.5;
+                p.line_segment([s - Vec2::new(tw, 0.0), s + Vec2::new(tw, 0.0)], Stroke::new(1.5_f32, gold));
+                p.line_segment([s - Vec2::new(0.0, tw), s + Vec2::new(0.0, tw)], Stroke::new(1.5_f32, gold));
+            }
+        }
+        // music notes floating off while it sings
+        if playing {
+            for i in 0..notes.min(3) {
+                let k = ((t * 0.8 + i as f32 * 0.33) % 1.0) as f32;
+                let at = Pos2::new(c.x + w * 0.9 + k * 30.0 + i as f32 * 8.0, c.y - h * 0.6 - k * rect.height() * 0.4);
+                p.text(at, Align2::CENTER_CENTER, "♪", FontId::proportional(16.0), Color32::from_white_alpha((255.0 * (1.0 - k)) as u8));
+            }
+        }
+        ui.ctx().request_repaint();
     }
 }
