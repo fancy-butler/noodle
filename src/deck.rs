@@ -10,7 +10,9 @@ pub const PEAK_EVERY: usize = 2048;
 
 pub enum DeckMsg {
     /// the tape itself (made on the UI thread, so the audio thread never allocates)
-    Load(Box<[Vec<i16>; TRACKS]>, Vec<i16>),
+    Load(Box<[Vec<i16>; TRACKS]>, Vec<i16>, [usize; TRACKS]),
+    /// hand the tape to the UI for a moment (to save it): it comes back with Load
+    Lend,
     Clear(usize),
     /// take the stretch out of a track (into the clipboard), leaving silence
     Lift { track: usize, from: usize, to: usize },
@@ -56,14 +58,19 @@ impl Deck {
 
     pub fn msg(&mut self, m: DeckMsg) -> Option<Box<[Vec<i16>; TRACKS]>> {
         match m {
-            DeckMsg::Load(t, clip) => {
-                // (sent once, when the tape is first opened)
-                self.clip = clip;
+            DeckMsg::Load(t, clip, used) => {
+                // (sent when the tape is first opened, and when it comes back from being saved)
+                if clip.capacity() > 0 {
+                    self.clip = clip;
+                }
                 let old = self.tr.replace(t);
-                self.used = [0; TRACKS];
-                self.head = 0.0;
+                self.used = used.map(|u| u.min(self.cap()));
+                if old.is_none() {
+                    self.head = 0.0;
+                }
                 return old;
             }
+            DeckMsg::Lend => return self.tr.take(),
             DeckMsg::Clear(k) => {
                 if let Some(t) = self.tr.as_mut() {
                     let u = self.used[k.min(TRACKS - 1)];
@@ -177,7 +184,7 @@ mod tests {
     #[test]
     fn records_then_plays_back_and_backwards() {
         let mut d = Deck::new(48000.0);
-        d.msg(DeckMsg::Load(Box::new(std::array::from_fn(|_| vec![0; 48000])), Vec::with_capacity(48000)));
+        d.msg(DeckMsg::Load(Box::new(std::array::from_fn(|_| vec![0; 48000])), Vec::with_capacity(48000), [0; TRACKS]));
         // record a ramp onto track 2
         for i in 0..1000 {
             d.process(i as f32 / 2000.0, &io(true, true, 2, 1.0));
@@ -199,7 +206,7 @@ mod tests {
     #[test]
     fn lift_and_drop_move_a_piece() {
         let mut d = Deck::new(48000.0);
-        d.msg(DeckMsg::Load(Box::new(std::array::from_fn(|_| vec![0; 4000])), Vec::with_capacity(4000)));
+        d.msg(DeckMsg::Load(Box::new(std::array::from_fn(|_| vec![0; 4000])), Vec::with_capacity(4000), [0; TRACKS]));
         for _ in 0..1000 {
             d.process(0.5, &io(true, true, 0, 1.0));
         }

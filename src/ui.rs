@@ -1995,7 +1995,8 @@ impl App {
                     }
                 }
                 UiEvt::Program { bank, prog } => self.s.main = (bank, prog),
-                UiEvt::Trash(_) | UiEvt::TrashSong(_) | UiEvt::DeckTrash(_) => {} // dropped here, off the audio thread
+                UiEvt::Trash(_) | UiEvt::TrashSong(_) | UiEvt::DeckTrash(_, None) => {} // dropped here, off the audio thread
+                UiEvt::DeckTrash(t, Some(used)) => self.deck_save(t, used),
                 UiEvt::DeckPeak(t, i, v) => self.deck_peak(t, i, v),
                 UiEvt::Cc { cc, val } => {
                     let t = self.p.cc_map[cc as usize & 127].load(Relaxed);

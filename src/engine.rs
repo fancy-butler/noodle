@@ -640,8 +640,9 @@ pub enum UiEvt {
     #[allow(dead_code)]
     Trash(Box<SynthPair>),
     /// the 4-track's old tape, to be let go of off the audio thread
-    #[allow(dead_code)]
-    DeckTrash(Box<[Vec<i16>; 4]>),
+    /// the 4-track's tape: an old one to let go of off the audio thread, or (lent) the tape
+    /// itself to save, with how much of each track is used
+    DeckTrash(Box<[Vec<i16>; 4]>, Option<[usize; 4]>),
     /// the 4-track: an overview point of a track being recorded (track, index, peak)
     DeckPeak(u8, u32, f32),
     #[allow(dead_code)]
@@ -3460,8 +3461,10 @@ impl Engine {
                 Cmd::LoopUndo => self.lp_undo(),
                 Cmd::Panic => self.panic(),
                 Cmd::Deck(m) => {
+                    let lend = matches!(m, crate::deck::DeckMsg::Lend);
+                    let used = self.deck.used;
                     if let Some(old) = self.deck.msg(m) {
-                        let _ = self.tx.try_send(UiEvt::DeckTrash(old));
+                        let _ = self.tx.try_send(UiEvt::DeckTrash(old, if lend { Some(used) } else { None }));
                     }
                 }
                 Cmd::Synths(s) => {

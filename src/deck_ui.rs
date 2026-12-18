@@ -26,14 +26,81 @@ impl App {
         p[i] = v;
     }
 
+    fn deck_dir() -> std::path::PathBuf {
+        crate::sounds::user_dir().join("tape")
+    }
+
     fn deck_load(&mut self) {
         if self.deck.loaded {
             return;
         }
         self.deck.loaded = true;
         let n = (self.sample_rate as f32 * MAX_SECS) as usize;
-        let tracks: Box<[Vec<i16>; TRACKS]> = Box::new(std::array::from_fn(|_| vec![0i16; n]));
-        let _ = self.tx.send(Cmd::Deck(DeckMsg::Load(tracks, Vec::with_capacity(n))));
+        let mut tracks: Box<[Vec<i16>; TRACKS]> = Box::new(std::array::from_fn(|_| vec![0i16; n]));
+        // the tape you saved last time comes back (at this sample rate's length)
+        let mut used = [0usize; TRACKS];
+        for (k, t) in tracks.iter_mut().enumerate() {
+            if let Ok(mut r) = hound::WavReader::open(Self::deck_dir().join(format!("track-{}.wav", k + 1))) {
+                for (i, s) in r.samples::<i16>().take(n).enumerate() {
+                    t[i] = s.unwrap_or(0);
+                    used[k] = i + 1;
+                }
+                // its overview
+                let pk = &mut self.deck.peaks[k];
+                pk.clear();
+                for c in t[..used[k]].chunks(PEAK_EVERY) {
+                    pk.push(c.iter().map(|v| (*v as f32 / 32767.0).abs()).fold(0.0, f32::max));
+                }
+            }
+        }
+        let _ = self.tx.send(Cmd::Deck(DeckMsg::Load(tracks, Vec::with_capacity(n), used)));
+    }
+
+    /// The tape, lent by the engine: each track as a WAV, and a mix of all four; then it goes back.
+    pub(super) fn deck_save(&mut self, tracks: Box<[Vec<i16>; TRACKS]>, used: [usize; TRACKS]) {
+        let dir = Self::deck_dir();
+        let sr = self.sample_rate;
+        let res = (|| -> Result<(), String> {
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let spec = |ch| hound::WavSpec { channels: ch, sample_rate: sr, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+            for k in 0..TRACKS {
+                let f = dir.join(format!("track-{}.wav", k + 1));
+                if used[k] == 0 {
+                    let _ = std::fs::remove_file(&f);
+                    continue;
+                }
+                let mut w = hound::WavWriter::create(&f, spec(1)).map_err(|e| e.to_string())?;
+                for s in &tracks[k][..used[k]] {
+                    w.write_sample(*s).map_err(|e| e.to_string())?;
+                }
+                w.finalize().map_err(|e| e.to_string())?;
+            }
+            // the mix, at each track's level
+            let len = used.iter().copied().max().unwrap_or(0);
+            if len > 0 {
+                let lv: [f32; TRACKS] = std::array::from_fn(|k| self.p.deck_level[k].get());
+                let mut w = hound::WavWriter::create(dir.join("mix.wav"), spec(1)).map_err(|e| e.to_string())?;
+                for i in 0..len {
+                    let v: f32 = (0..TRACKS).map(|k| if i < used[k] { tracks[k][i] as f32 * lv[k] } else { 0.0 }).sum();
+                    w.write_sample(v.clamp(-32767.0, 32767.0) as i16).map_err(|e| e.to_string())?;
+                }
+                w.finalize().map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        })();
+        // the tape goes straight back, whatever happened
+        let _ = self.tx.send(Cmd::Deck(DeckMsg::Load(tracks, Vec::new(), used)));
+        match res {
+            Ok(()) => {
+                self.notice(format!("Tape saved: {} (each track, and mix.wav)", dir.display()), GOOD, 6.0);
+                #[cfg(feature = "desktop")]
+                {
+                    let opener = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
+                    let _ = std::process::Command::new(opener).arg(&dir).spawn();
+                }
+            }
+            Err(e) => self.notice(format!("Couldn't save the tape: {e}"), BAD, 6.0),
+        }
     }
 
     pub(super) fn deck_card(&mut self, ui: &mut egui::Ui) {
@@ -134,6 +201,10 @@ impl App {
                                 *v = v.max(0.3);
                             }
                         }
+                    }
+                    ui.separator();
+                    if ui.add_enabled(len > 0 && !rec, egui::Button::new(RichText::new("💾 Save tape").size(14.0 * k)).min_size(Vec2::new(0.0, bh))).on_hover_text("Each track as a WAV, and a mix of all four; the tape comes back next time you open Noodle").clicked() {
+                        let _ = self.tx.send(Cmd::Deck(DeckMsg::Lend));
                     }
                 });
                 ui.horizontal(|ui| {
