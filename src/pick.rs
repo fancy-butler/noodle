@@ -64,10 +64,13 @@ pub fn take(kind: Kind) -> Option<Vec<PathBuf>> {
 
 /// Take a photo with the phone's camera (Android); the answer comes back as one file.
 pub fn camera() {
-    if busy(Kind::Camera) {
-        return;
+    // (no "already open" check: if an earlier ask never came back, a new tap should still work)
+    crate::platform::log_line("rust: camera asked for".into());
+    let mut p = PENDING.lock().unwrap();
+    if !p.contains(&Kind::Camera) {
+        p.push(Kind::Camera);
     }
-    PENDING.lock().unwrap().push(Kind::Camera);
+    drop(p);
     if !crate::platform::open_camera(Kind::Camera.id()) {
         deliver(Kind::Camera, Vec::new());
     }

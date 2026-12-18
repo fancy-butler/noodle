@@ -320,6 +320,8 @@ pub struct App {
     ear: ear_ui::Ear,
     /// what went wrong last time Noodle stopped, if it crashed (shown once, to send in)
     last_crash: Option<String>,
+    /// Noodle's own log is showing (Setup → Noodle's log)
+    show_log: bool,
     // scale trainer
     scale_on: bool,
     walk: bool,
@@ -1056,6 +1058,7 @@ impl App {
             pocket_now: false,
             lat_shown: (0.0, -10.0),
             ear: Default::default(),
+            show_log: false,
             last_crash: std::fs::read_to_string(crate::sounds::user_dir().join("last-crash.txt")).ok().filter(|s| !s.trim().is_empty()),
             scale_on: s.scale_on,
             walk: false,
@@ -2526,6 +2529,7 @@ impl eframe::App for App {
         }
 
         self.crash_window(ctx);
+        self.log_window(ctx);
         self.jp_camera_in(ctx);
         for n in crate::platform::notes_take() {
             self.notice(n, YOURS, 8.0);

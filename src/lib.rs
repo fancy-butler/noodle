@@ -252,6 +252,11 @@ pub fn android_midi(data: &[u8]) {
     platform::midi_bytes(data);
 }
 
+/// A line for Noodle's own log, from the Android side.
+pub fn android_log(text: String) {
+    platform::log_line(format!("java: {text}"));
+}
+
 /// A message from the Android side for the person (shown as a notice).
 pub fn android_note(text: String) {
     platform::note_push(text);
@@ -275,7 +280,32 @@ pub fn android_midi_devices(names: Vec<String>) {
 /// The Android app's start (called from android/'s `android_main`).
 #[cfg(target_os = "android")]
 pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
-    android_logger::init_once(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("noodle"));
+    // the log goes to Android's log and to Noodle's own (Setup → Noodle's log, to send in)
+    struct Tee(android_logger::AndroidLogger);
+    impl log::Log for Tee {
+        fn enabled(&self, m: &log::Metadata) -> bool {
+            self.0.enabled(m)
+        }
+        fn log(&self, r: &log::Record) {
+            if self.enabled(r.metadata()) {
+                platform::log_line(format!("{} {}: {}", r.level(), r.target(), r.args()));
+            }
+            self.0.log(r)
+        }
+        fn flush(&self) {}
+    }
+    static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if STARTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        // Android made a new window for Noodle in the same process (it does that after some
+        // changes). The UI can't start twice in one process: end it, and Android starts Noodle
+        // afresh.
+        log::warn!("noodle: started a second time in one process; restarting");
+        std::process::exit(0);
+    }
+    let _ = log::set_boxed_logger(Box::new(Tee(android_logger::AndroidLogger::new(
+        android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("noodle"),
+    ))));
+    log::set_max_level(log::LevelFilter::Info);
     if let Some(d) = app.internal_data_path() {
         platform::set_base_dir(d.join("noodle"));
         let _ = std::fs::create_dir_all(d.join("noodle"));
@@ -293,6 +323,10 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
     if let Err(e) = res {
         log::error!("noodle: {e}");
     }
+    // the window is gone for good (Android closed it): end the process too, so the next start is
+    // a fresh one rather than one that can't open its window
+    log::info!("noodle: window closed, ending");
+    std::process::exit(0);
 }
 
 /// How loud each kind of sound comes out for the same played note (C4-ish, velocity 100), relative to

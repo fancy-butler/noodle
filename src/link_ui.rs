@@ -100,6 +100,10 @@ impl App {
             self.p.midi_out.store(self.s.midi_out, Relaxed);
             self.s.midi_out_to = t;
         }
+        ui.add_space(8.0);
+        if ui.button("📋 Noodle's log").on_hover_text("What Noodle and the phone said lately: send it in with a bug").clicked() {
+            self.show_log = true;
+        }
         if !self.s.midi_out_to.is_empty() {
             ui.label(RichText::new("Notes, Sustain, bends and the mod wheel go there as you play. This phone still sounds too; turn its volume down to use it as a controller only.").size(12.0).color(text_dim()));
         }

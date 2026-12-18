@@ -295,6 +295,7 @@ impl App {
                         self.tunes_prac = false;
                         self.tune_tab = 1;
                         crate::pick::camera();
+                self.notice("Opening the camera…".into(), YOURS, 3.0);
                     }
                     if ui.add(b("📄 Read a page (photo, scan, PDF)")).clicked() {
                         self.s.tunes_lib = true;

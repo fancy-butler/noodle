@@ -546,6 +546,31 @@ impl App {
         ui.ctx().request_repaint();
     }
 
+    /// Noodle's own log (what the Android side and Noodle said lately), to send in with a bug.
+    pub(super) fn log_window(&mut self, ctx: &egui::Context) {
+        if !self.show_log {
+            return;
+        }
+        let text = format!("Noodle {} log\n{}", env!("CARGO_PKG_VERSION"), crate::platform::log_text());
+        let mut open = true;
+        egui::Window::new("Noodle's log").open(&mut open).resizable(true).default_width(620.0).anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                if crate::platform::HAS_CAMERA && ui.add(egui::Button::new(RichText::new("📤 Send").size(15.0)).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                    crate::platform::share_text(&text);
+                }
+                if ui.add(egui::Button::new(RichText::new("📋 Copy").size(15.0)).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                    ui.ctx().copy_text(text.clone());
+                }
+            });
+            egui::ScrollArea::vertical().max_height(360.0).stick_to_bottom(true).show(ui, |ui| {
+                ui.label(RichText::new(&text).monospace().size(11.0));
+            });
+        });
+        if !open {
+            self.show_log = false;
+        }
+    }
+
     /// Noodle crashed last time: say so, show what it said, and let it be copied to send in.
     pub(super) fn crash_window(&mut self, ctx: &egui::Context) {
         let Some(text) = self.last_crash.clone() else { return };

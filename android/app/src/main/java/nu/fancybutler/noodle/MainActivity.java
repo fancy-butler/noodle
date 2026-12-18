@@ -64,6 +64,13 @@ public class MainActivity extends NativeActivity {
     static native void nativeMidiDevices(String[] names);
     static native void nativeMidiOuts(String[] names);
     static native void nativeNote(String text);
+    static native void nativeLog(String text);
+
+    /** A line for Android's log and Noodle's own. */
+    static void say(String s) {
+        android.util.Log.i("noodle", s);
+        try { nativeLog(s); } catch (Throwable ignored) {}
+    }
     static native void nativeBle(String[] names, String[] addrs, String status);
 
     private MidiManager midi;
@@ -486,27 +493,29 @@ public class MainActivity extends NativeActivity {
 
     /** Called from the native side: take a photo for request `id` (a page of music to read). */
     public void openCamera(final int id) {
+        say("camera: asked for (request " + id + ")");
         main.post(() -> {
-            String name = "page-" + System.currentTimeMillis() + ".jpg";
-            shot = new File(ShotProvider.dir(this), name);
-            shotId = id;
-            // Android may close Noodle while the camera is open (it needs the memory): remember
-            // where the photo goes, so the next Noodle picks it up
-            prefs().edit().putString("shot", shot.getAbsolutePath()).putInt("shotId", id).apply();
-            Uri uri = Uri.parse("content://" + ShotProvider.AUTHORITY + "/" + name);
-            Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
-            i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri);
-            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            i.setClipData(android.content.ClipData.newRawUri("", uri));
             try {
-                android.util.Log.i("noodle", "camera: asking for a photo into " + uri);
+                String name = "page-" + System.currentTimeMillis() + ".jpg";
+                shot = new File(ShotProvider.dir(this), name);
+                shotId = id;
+                // Android may close Noodle while the camera is open (it needs the memory): remember
+                // where the photo goes, so the next Noodle picks it up
+                prefs().edit().putString("shot", shot.getAbsolutePath()).putInt("shotId", id).apply();
+                Uri uri = Uri.parse("content://" + ShotProvider.AUTHORITY + "/" + name);
+                Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+                i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri);
+                i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                i.setClipData(android.content.ClipData.newRawUri("", uri));
+                say("camera: opening the camera app for " + uri);
                 startActivityForResult(i, 5000);
-            } catch (Exception e) {
-                android.util.Log.w("noodle", "camera: couldn't open one", e);
+                say("camera: camera app asked");
+            } catch (Throwable e) {
+                say("camera: couldn't open a camera app: " + e);
                 shot = null;
                 prefs().edit().remove("shot").remove("shotId").apply();
                 nativePicked(id, new String[0]);
-                note("No camera app answered. Take the photo with your camera, then use Read a page.");
+                note("Couldn't open the camera (" + e.getClass().getSimpleName() + "). Take the photo with your camera app, then use Read a page.");
             }
         });
     }
@@ -526,7 +535,7 @@ public class MainActivity extends NativeActivity {
             shot = null;
             prefs().edit().remove("shot").remove("shotId").apply();
             boolean ok = result == RESULT_OK && f != null && f.length() > 0;
-            android.util.Log.i("noodle", "camera: result " + result + ", photo " + (f == null ? "none" : f.length() + " bytes"));
+            say("camera: result " + result + ", photo " + (f == null ? "none" : f.length() + " bytes"));
             if (!ok) {
                 nativePicked(id, new String[0]);
                 return;

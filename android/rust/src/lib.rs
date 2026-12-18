@@ -70,3 +70,10 @@ pub extern "system" fn Java_nu_fancybutler_noodle_MainActivity_nativeNote(mut en
     let s: String = env.get_string(&text).map(|v| v.into()).unwrap_or_default();
     noodle::android_note(s);
 }
+
+/// MainActivity.nativeLog(String text): a line for Noodle's own log
+#[no_mangle]
+pub extern "system" fn Java_nu_fancybutler_noodle_MainActivity_nativeLog(mut env: JNIEnv, _c: JClass, text: JString) {
+    let s: String = env.get_string(&text).map(|v| v.into()).unwrap_or_default();
+    noodle::android_log(s);
+}

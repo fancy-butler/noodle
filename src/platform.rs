@@ -164,7 +164,9 @@ pub fn open_picker(id: i32, exts: &[String], many: bool) -> bool {
 /// The phone's camera app, saving its photo where Noodle can read it. false if there's none.
 #[cfg(target_os = "android")]
 pub fn open_camera(id: i32) -> bool {
-    android::call_int("openCamera", id).is_ok()
+    let r = android::call_int("openCamera", id);
+    log_line(format!("rust: openCamera → {r:?}"));
+    r.is_ok()
 }
 
 #[cfg(not(target_os = "android"))]
@@ -193,6 +195,22 @@ pub fn share_text(text: &str) -> bool {
 #[cfg(not(target_os = "android"))]
 pub fn share_text(_text: &str) -> bool {
     false
+}
+
+/// Noodle's own log: the last few hundred lines (to look at, or send in, from the app).
+static LOG: Mutex<std::collections::VecDeque<String>> = Mutex::new(std::collections::VecDeque::new());
+
+pub fn log_line(s: String) {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() % 86400).unwrap_or(0);
+    let mut l = LOG.lock().unwrap();
+    l.push_back(format!("{:02}:{:02}:{:02} {s}", secs / 3600, secs / 60 % 60, secs % 60));
+    while l.len() > 400 {
+        l.pop_front();
+    }
+}
+
+pub fn log_text() -> String {
+    LOG.lock().unwrap().iter().cloned().collect::<Vec<_>>().join("\n")
 }
 
 /// Messages for the person from the platform side, waiting to be shown.

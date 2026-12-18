@@ -56,6 +56,7 @@ impl App {
             }
             if crate::platform::HAS_CAMERA && ui.add_enabled(!busy, egui::Button::new(RichText::new("📸 Take a photo").size(14.0))).on_hover_text("Photograph the page: straight on, the whole page in the frame, evenly lit").clicked() {
                 crate::pick::camera();
+                self.notice("Opening the camera…".into(), YOURS, 3.0);
             }
             if let Some(f) = crate::pick::take(crate::pick::Kind::JianpuPage).and_then(|v| v.into_iter().next()) {
                 self.jp_page_in(f, ui.ctx());
