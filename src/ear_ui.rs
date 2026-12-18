@@ -545,4 +545,32 @@ impl App {
         }
         ui.ctx().request_repaint();
     }
+
+    /// Noodle crashed last time: say so, show what it said, and let it be copied to send in.
+    pub(super) fn crash_window(&mut self, ctx: &egui::Context) {
+        let Some(text) = self.last_crash.clone() else { return };
+        let mut close = false;
+        egui::Window::new("Noodle stopped last time").collapsible(false).resizable(true).default_width(560.0).anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
+            ui.label("Sorry about that. This is what went wrong; copy it and send it in so it can be fixed.");
+            ui.horizontal(|ui| {
+                if crate::platform::HAS_CAMERA && ui.add(egui::Button::new(RichText::new("📤 Send").size(15.0)).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Email or message it").clicked() {
+                    crate::platform::share_text(&text);
+                }
+                if ui.add(egui::Button::new(RichText::new("📋 Copy").size(15.0)).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                    ui.ctx().copy_text(text.clone());
+                    self.notice("Copied".into(), GOOD, 3.0);
+                }
+                if ui.add(egui::Button::new(RichText::new("Close").size(15.0)).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                    close = true;
+                }
+            });
+            egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+                ui.label(RichText::new(text.lines().take(60).collect::<Vec<_>>().join("\n")).monospace().size(11.0));
+            });
+        });
+        if close {
+            self.last_crash = None;
+            let _ = std::fs::remove_file(crate::sounds::user_dir().join("last-crash.txt"));
+        }
+    }
 }

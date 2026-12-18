@@ -63,6 +63,7 @@ public class MainActivity extends NativeActivity {
     static native void nativeMidi(byte[] data);
     static native void nativeMidiDevices(String[] names);
     static native void nativeMidiOuts(String[] names);
+    static native void nativeNote(String text);
     static native void nativeBle(String[] names, String[] addrs, String status);
 
     private MidiManager midi;
@@ -74,8 +75,42 @@ public class MainActivity extends NativeActivity {
     private final Set<Integer> opening = new HashSet<>();
     private final Handler main = new Handler(Looper.getMainLooper());
 
+    /** A short message for the person, shown in Noodle. */
+    private void note(String s) {
+        try { nativeNote(s); } catch (Throwable ignored) {}
+    }
+
+    /** Called from the native side: hand some text to another app (email, messages, notes…). */
+    public void shareText(final String text) {
+        main.post(() -> {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_SUBJECT, "Noodle crash report");
+            i.putExtra(Intent.EXTRA_TEXT, text);
+            try { startActivity(Intent.createChooser(i, "Send the crash report")); } catch (Exception ignored) {}
+        });
+    }
+
+    /** A crash on the Java side is written down for the next start to show (as Rust panics are). */
+    private void keepCrashes() {
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((th, ex) -> {
+            try {
+                File d = new File(getFilesDir(), "noodle");
+                d.mkdirs();
+                java.io.StringWriter sw = new java.io.StringWriter();
+                ex.printStackTrace(new java.io.PrintWriter(sw));
+                java.io.FileWriter w = new java.io.FileWriter(new File(d, "last-crash.txt"));
+                w.write("Noodle (Android side) · thread " + th.getName() + "\n" + sw);
+                w.close();
+            } catch (Exception ignored) {}
+            if (prev != null) prev.uncaughtException(th, ex);
+        });
+    }
+
     @Override
     protected void onCreate(Bundle saved) {
+        keepCrashes();
         super.onCreate(saved);
         fullScreen();
         startMidi();
@@ -402,6 +437,48 @@ public class MainActivity extends NativeActivity {
         });
     }
 
+    /** A photo no bigger than `max` pixels on its long side, the right way up (as its EXIF
+     *  says), as a JPEG next to it. The original if it's already small or can't be read. */
+    private File shrink(File f, int max) {
+        try {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+            int big = Math.max(o.outWidth, o.outHeight);
+            int rot = 0;
+            try {
+                android.media.ExifInterface ex = new android.media.ExifInterface(f.getAbsolutePath());
+                switch (ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                    case 6: rot = 90; break;
+                    case 3: rot = 180; break;
+                    case 8: rot = 270; break;
+                }
+            } catch (Exception ignored) {}
+            if (big <= 0 || (big <= max && rot == 0)) return f;
+            int sample = 1;
+            while (big / (sample * 2) >= max) sample *= 2;
+            android.graphics.BitmapFactory.Options d = new android.graphics.BitmapFactory.Options();
+            d.inSampleSize = sample;
+            android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), d);
+            if (b == null) return f;
+            float k = Math.min(1f, (float) max / Math.max(b.getWidth(), b.getHeight()));
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.postScale(k, k);
+            m.postRotate(rot);
+            android.graphics.Bitmap r = android.graphics.Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+            File out = new File(f.getParentFile(), f.getName().replaceAll("\\.[^.]*$", "") + "-small.jpg");
+            try (FileOutputStream s = new FileOutputStream(out)) {
+                r.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, s);
+            }
+            if (r != b) r.recycle();
+            b.recycle();
+            return out;
+        } catch (Throwable e) {
+            android.util.Log.w("noodle", "shrink: " + e);
+            return f;
+        }
+    }
+
     // ---- the camera ---------------------------------------------------------------------------
 
     private File shot;
@@ -413,16 +490,23 @@ public class MainActivity extends NativeActivity {
             String name = "page-" + System.currentTimeMillis() + ".jpg";
             shot = new File(ShotProvider.dir(this), name);
             shotId = id;
+            // Android may close Noodle while the camera is open (it needs the memory): remember
+            // where the photo goes, so the next Noodle picks it up
+            prefs().edit().putString("shot", shot.getAbsolutePath()).putInt("shotId", id).apply();
             Uri uri = Uri.parse("content://" + ShotProvider.AUTHORITY + "/" + name);
             Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
             i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri);
             i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             i.setClipData(android.content.ClipData.newRawUri("", uri));
             try {
+                android.util.Log.i("noodle", "camera: asking for a photo into " + uri);
                 startActivityForResult(i, 5000);
             } catch (Exception e) {
+                android.util.Log.w("noodle", "camera: couldn't open one", e);
                 shot = null;
+                prefs().edit().remove("shot").remove("shotId").apply();
                 nativePicked(id, new String[0]);
+                note("No camera app answered. Take the photo with your camera, then use Read a page.");
             }
         });
     }
@@ -432,9 +516,29 @@ public class MainActivity extends NativeActivity {
         super.onActivityResult(request, result, data);
         if (request == 5000) {
             File f = shot;
+            int id = shotId;
+            if (f == null) {
+                // a new Noodle (the old one was closed while the camera was open)
+                String p = prefs().getString("shot", null);
+                f = p == null ? null : new File(p);
+                id = prefs().getInt("shotId", -1);
+            }
             shot = null;
+            prefs().edit().remove("shot").remove("shotId").apply();
             boolean ok = result == RESULT_OK && f != null && f.length() > 0;
-            nativePicked(shotId, ok ? new String[]{f.getAbsolutePath()} : new String[0]);
+            android.util.Log.i("noodle", "camera: result " + result + ", photo " + (f == null ? "none" : f.length() + " bytes"));
+            if (!ok) {
+                nativePicked(id, new String[0]);
+                return;
+            }
+            final File photo = f;
+            final int pid = id;
+            // a phone camera's photo is huge (50 megapixels): shrink it here, where Android can
+            // decode it at a fraction of the size, before Noodle reads it
+            new Thread(() -> {
+                File small = shrink(photo, 2400);
+                nativePicked(pid, new String[]{small.getAbsolutePath()});
+            }).start();
             return;
         }
         if (request < 4000 || request > 4100) return;
@@ -459,7 +563,8 @@ public class MainActivity extends NativeActivity {
                     byte[] buf = new byte[65536];
                     int n;
                     while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                    paths.add(f.getAbsolutePath());
+                    String low = name.toLowerCase();
+                    paths.add((low.endsWith(".jpg") || low.endsWith(".jpeg") || low.endsWith(".png") ? shrink(f, 2400) : f).getAbsolutePath());
                 } catch (Exception ignored) {}
             }
             nativePicked(id, paths.toArray(new String[0]));

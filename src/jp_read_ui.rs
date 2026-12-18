@@ -57,17 +57,8 @@ impl App {
             if crate::platform::HAS_CAMERA && ui.add_enabled(!busy, egui::Button::new(RichText::new("📸 Take a photo").size(14.0))).on_hover_text("Photograph the page: straight on, the whole page in the frame, evenly lit").clicked() {
                 crate::pick::camera();
             }
-            if let Some(f) = crate::pick::take(crate::pick::Kind::JianpuPage).or_else(|| crate::pick::take(crate::pick::Kind::Camera)).and_then(|v| v.into_iter().next()) {
-                // a photo goes to straightening first; a PDF or a clean scan can go straight in
-                let photo = f.extension().and_then(|e| e.to_str()).map(|e| matches!(e.to_lowercase().as_str(), "jpg" | "jpeg" | "png")).unwrap_or(false);
-                match photo.then(|| crate::scan::load(&f, 2000)) {
-                    Some(Ok(img)) => {
-                        let corners = crate::scan::find_page(&img);
-                        self.jpr.crop = Some(Crop { img, tex: None, corners, contrast: 0.4, drag: None });
-                        self.jpr.note = None;
-                    }
-                    _ => self.jp_read_start(f, ui.ctx()),
-                }
+            if let Some(f) = crate::pick::take(crate::pick::Kind::JianpuPage).and_then(|v| v.into_iter().next()) {
+                self.jp_page_in(f, ui.ctx());
             }
             if busy {
                 ui.spinner();
@@ -111,6 +102,37 @@ impl App {
     }
 
     /// The page, for checking the text against (shown beside the paste box).
+    /// A page arrived (picked, or from the camera): a photo goes to straightening first; a PDF or
+    /// anything that won't open as a picture goes straight to reading.
+    pub(super) fn jp_page_in(&mut self, f: std::path::PathBuf, ctx: &egui::Context) {
+        let photo = f.extension().and_then(|e| e.to_str()).map(|e| matches!(e.to_lowercase().as_str(), "jpg" | "jpeg" | "png")).unwrap_or(false);
+        match photo.then(|| crate::scan::load(&f, 2000)) {
+            Some(Ok(img)) => {
+                let corners = crate::scan::find_page(&img);
+                self.jpr.crop = Some(Crop { img, tex: None, corners, contrast: 0.4, drag: None });
+                self.jpr.note = None;
+            }
+            Some(Err(e)) => self.jpr.note = Some(format!("Couldn't open the photo: {e}")),
+            None => self.jp_read_start(f, ctx),
+        }
+    }
+
+    /// A photo from the camera, whenever it arrives (even after Android restarted Noodle while the
+    /// camera was open): show the reader with it.
+    pub(super) fn jp_camera_in(&mut self, ctx: &egui::Context) {
+        let Some(got) = crate::pick::take(crate::pick::Kind::Camera) else { return };
+        let Some(f) = got.into_iter().next() else { return };
+        self.s.tunes_lib = true;
+        self.tunes_prac = false;
+        self.tune_tab = 1;
+        if self.pocket_on(ctx) {
+            self.s.pocket_tab = 7;
+        } else {
+            self.set_page(1);
+        }
+        self.jp_page_in(f, ctx);
+    }
+
     /// The photo with the page's four corners to drag into place; then flatten, even the light, read.
     fn jp_crop(&mut self, ui: &mut egui::Ui) {
         let mut read: Option<image::GrayImage> = None;

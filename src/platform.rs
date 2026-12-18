@@ -184,6 +184,28 @@ pub fn mic_allowed() -> bool {
     true
 }
 
+/// Hand text to another app (Android's share sheet). false where there's no such thing.
+#[cfg(target_os = "android")]
+pub fn share_text(text: &str) -> bool {
+    android::call_str("shareText", text).is_ok()
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn share_text(_text: &str) -> bool {
+    false
+}
+
+/// Messages for the person from the platform side, waiting to be shown.
+static NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+pub fn note_push(s: String) {
+    NOTES.lock().unwrap().push(s);
+}
+
+pub fn notes_take() -> Vec<String> {
+    std::mem::take(&mut *NOTES.lock().unwrap())
+}
+
 pub const HAS_CAMERA: bool = cfg!(target_os = "android");
 
 /// Open a web page (or a download) in the phone's browser.
@@ -203,68 +225,81 @@ pub fn open_picker(_id: i32, _exts: &[String], _many: bool) -> bool {
 #[cfg(target_os = "android")]
 mod android {
     use jni::objects::{JObject, JValue};
+    use jni::JNIEnv;
+
+    /// Run `f` with the JVM and the activity. Anything the Java side throws is written to the
+    /// log and cleared: an exception left pending makes the next call into Java abort the app.
+    fn with<T>(permanent: bool, f: impl FnOnce(&mut JNIEnv, &JObject) -> Result<T, jni::errors::Error>) -> Result<T, jni::errors::Error> {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
+        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+        let run = |env: &mut JNIEnv| {
+            let r = f(env, &activity);
+            if env.exception_check().unwrap_or(false) {
+                let _ = env.exception_describe();
+                let _ = env.exception_clear();
+            }
+            if let Err(e) = &r {
+                log::warn!("noodle: call into Java failed: {e}");
+            }
+            r
+        };
+        if permanent {
+            let mut env = vm.attach_current_thread_permanently()?;
+            run(&mut env)
+        } else {
+            let mut env = vm.attach_current_thread()?;
+            run(&mut env)
+        }
+    }
 
     pub fn call_str(method: &str, s: &str) -> Result<(), jni::errors::Error> {
-        let ctx = ndk_context::android_context();
-        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
-        let mut env = vm.attach_current_thread()?;
-        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
-        let js = env.new_string(s)?;
-        env.call_method(&activity, method, "(Ljava/lang/String;)V", &[JValue::Object(&js)])?;
-        Ok(())
-    }
-
-    pub fn call_bool(method: &str) -> Result<bool, jni::errors::Error> {
-        let ctx = ndk_context::android_context();
-        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
-        let mut env = vm.attach_current_thread()?;
-        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
-        env.call_method(&activity, method, "()Z", &[])?.z()
-    }
-
-    pub fn call_int(method: &str, v: i32) -> Result<(), jni::errors::Error> {
-        let ctx = ndk_context::android_context();
-        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
-        let mut env = vm.attach_current_thread()?;
-        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
-        env.call_method(&activity, method, "(I)V", &[JValue::Int(v)])?;
-        Ok(())
-    }
-
-    pub fn call_void(method: &str) -> Result<(), jni::errors::Error> {
-        let ctx = ndk_context::android_context();
-        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
-        let mut env = vm.attach_current_thread()?;
-        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
-        env.call_method(&activity, method, "()V", &[])?;
-        Ok(())
-    }
-
-    /// From the MIDI-out thread, many times a second: it stays attached to the JVM.
-    pub fn call_send(name: &str, bytes: &[u8]) -> Result<(), jni::errors::Error> {
-        let ctx = ndk_context::android_context();
-        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
-        let mut env = vm.attach_current_thread_permanently()?;
-        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
-        env.with_local_frame(8, |env| -> Result<(), jni::errors::Error> {
-            let js = env.new_string(name)?;
-            let arr = env.byte_array_from_slice(bytes)?;
-            env.call_method(&activity, "midiSend", "(Ljava/lang/String;[B)V", &[JValue::Object(&js), JValue::Object(&arr)])?;
+        with(false, |env, a| {
+            let js = env.new_string(s)?;
+            env.call_method(a, method, "(Ljava/lang/String;)V", &[JValue::Object(&js)])?;
             Ok(())
         })
     }
 
+    pub fn call_bool(method: &str) -> Result<bool, jni::errors::Error> {
+        with(false, |env, a| env.call_method(a, method, "()Z", &[])?.z())
+    }
+
+    pub fn call_int(method: &str, v: i32) -> Result<(), jni::errors::Error> {
+        with(false, |env, a| {
+            env.call_method(a, method, "(I)V", &[JValue::Int(v)])?;
+            Ok(())
+        })
+    }
+
+    pub fn call_void(method: &str) -> Result<(), jni::errors::Error> {
+        with(false, |env, a| {
+            env.call_method(a, method, "()V", &[])?;
+            Ok(())
+        })
+    }
+
+    /// From the MIDI-out thread, many times a second: it stays attached to the JVM.
+    pub fn call_send(name: &str, bytes: &[u8]) -> Result<(), jni::errors::Error> {
+        with(true, |env, a| {
+            env.with_local_frame(8, |env| -> Result<(), jni::errors::Error> {
+                let js = env.new_string(name)?;
+                let arr = env.byte_array_from_slice(bytes)?;
+                env.call_method(a, "midiSend", "(Ljava/lang/String;[B)V", &[JValue::Object(&js), JValue::Object(&arr)])?;
+                Ok(())
+            })
+        })
+    }
+
     pub fn call_picker(id: i32, mimes: &[String], many: bool) -> Result<(), jni::errors::Error> {
-        let ctx = ndk_context::android_context();
-        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
-        let mut env = vm.attach_current_thread()?;
-        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
-        let arr = env.new_object_array(mimes.len() as i32, "java/lang/String", JObject::null())?;
-        for (i, m) in mimes.iter().enumerate() {
-            let s = env.new_string(m)?;
-            env.set_object_array_element(&arr, i as i32, s)?;
-        }
-        env.call_method(&activity, "openPicker", "(I[Ljava/lang/String;Z)V", &[JValue::Int(id), JValue::Object(&arr), JValue::Bool(many as u8)])?;
-        Ok(())
+        with(false, |env, a| {
+            let arr = env.new_object_array(mimes.len() as i32, "java/lang/String", JObject::null())?;
+            for (i, m) in mimes.iter().enumerate() {
+                let s = env.new_string(m)?;
+                env.set_object_array_element(&arr, i as i32, s)?;
+            }
+            env.call_method(a, "openPicker", "(I[Ljava/lang/String;Z)V", &[JValue::Int(id), JValue::Object(&arr), JValue::Bool(many as u8)])?;
+            Ok(())
+        })
     }
 }

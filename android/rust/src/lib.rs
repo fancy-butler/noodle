@@ -63,3 +63,10 @@ pub extern "system" fn Java_nu_fancybutler_noodle_MainActivity_nativeBle(mut env
     let s: String = env.get_string(&status).map(|v| v.into()).unwrap_or_default();
     noodle::android_ble(n.into_iter().zip(a).collect(), s);
 }
+
+/// MainActivity.nativeNote(String text): a message for the person
+#[no_mangle]
+pub extern "system" fn Java_nu_fancybutler_noodle_MainActivity_nativeNote(mut env: JNIEnv, _c: JClass, text: JString) {
+    let s: String = env.get_string(&text).map(|v| v.into()).unwrap_or_default();
+    noodle::android_note(s);
+}

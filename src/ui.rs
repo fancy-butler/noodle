@@ -318,6 +318,8 @@ pub struct App {
     /// the latency in the header: (ms shown, when it was set)
     lat_shown: (f32, f64),
     ear: ear_ui::Ear,
+    /// what went wrong last time Noodle stopped, if it crashed (shown once, to send in)
+    last_crash: Option<String>,
     // scale trainer
     scale_on: bool,
     walk: bool,
@@ -1054,6 +1056,7 @@ impl App {
             pocket_now: false,
             lat_shown: (0.0, -10.0),
             ear: Default::default(),
+            last_crash: std::fs::read_to_string(crate::sounds::user_dir().join("last-crash.txt")).ok().filter(|s| !s.trim().is_empty()),
             scale_on: s.scale_on,
             walk: false,
             walk_seq: vec![],
@@ -2522,6 +2525,11 @@ impl eframe::App for App {
             }
         }
 
+        self.crash_window(ctx);
+        self.jp_camera_in(ctx);
+        for n in crate::platform::notes_take() {
+            self.notice(n, YOURS, 8.0);
+        }
         self.pocket_now = self.pocket_on(ctx);
         if self.pocket_now {
             self.pocket(ctx);

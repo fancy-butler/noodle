@@ -252,6 +252,11 @@ pub fn android_midi(data: &[u8]) {
     platform::midi_bytes(data);
 }
 
+/// A message from the Android side for the person (shown as a notice).
+pub fn android_note(text: String) {
+    platform::note_push(text);
+}
+
 /// Devices Noodle can play (MIDI out).
 pub fn android_midi_outs(names: Vec<String>) {
     platform::midi_outs_set(names);
@@ -276,7 +281,11 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
         let _ = std::fs::create_dir_all(d.join("noodle"));
     }
     std::panic::set_hook(Box::new(|info| {
-        log::error!("{info}\n{}", std::backtrace::Backtrace::force_capture());
+        let bt = std::backtrace::Backtrace::force_capture();
+        log::error!("{info}\n{bt}");
+        // kept for the next start, which shows it so it can be sent in
+        let th = std::thread::current().name().unwrap_or("?").to_string();
+        let _ = std::fs::write(sounds::user_dir().join("last-crash.txt"), format!("Noodle {VERSION} · thread {th}\n{info}\n\n{bt}"));
     }));
     let handles = start_engine();
     let options = eframe::NativeOptions { android_app: Some(app), ..Default::default() };
