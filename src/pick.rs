@@ -23,6 +23,8 @@ pub enum Kind {
     JianpuPage,
     /// a photo straight from the phone's camera
     Camera,
+    /// FM → a DX7 bank or voice (.syx)
+    Syx,
 }
 
 impl Kind {
@@ -30,7 +32,7 @@ impl Kind {
         self as i32
     }
     pub fn from_id(i: i32) -> Option<Kind> {
-        [Kind::Tunes, Kind::Recordings, Kind::Recording, Kind::JianpuPage, Kind::Camera].into_iter().find(|k| k.id() == i)
+        [Kind::Tunes, Kind::Recordings, Kind::Recording, Kind::JianpuPage, Kind::Camera, Kind::Syx].into_iter().find(|k| k.id() == i)
     }
 }
 

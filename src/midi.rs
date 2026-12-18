@@ -225,3 +225,35 @@ pub fn spawn_out(rx: crossbeam_channel::Receiver<[u8; 3]>, status: Arc<Mutex<Str
         })
         .expect("spawn midi out thread");
 }
+
+/// MIDI outputs on this computer (keyboards, synths: an FM-1, say), by name.
+#[cfg(feature = "desktop")]
+pub fn out_ports() -> Vec<String> {
+    // asked every frame by the FM panel: looked up at most every two seconds
+    static CACHE: Mutex<Option<(std::time::Instant, Vec<String>)>> = Mutex::new(None);
+    let mut c = CACHE.lock().unwrap();
+    if let Some((t, v)) = c.as_ref() {
+        if t.elapsed() < Duration::from_secs(2) {
+            return v.clone();
+        }
+    }
+    let v: Vec<String> = match midir::MidiOutput::new("Noodle-list") {
+        Ok(o) => o.ports().iter().filter_map(|p| o.port_name(p).ok()).filter(|n| !n.to_lowercase().contains("noodle")).collect(),
+        Err(_) => Vec::new(),
+    };
+    *c = Some((std::time::Instant::now(), v.clone()));
+    v
+}
+
+/// Send some bytes (a SysEx patch, say) to the output called `name`, on a thread of its own.
+#[cfg(feature = "desktop")]
+pub fn send_to(name: String, bytes: Vec<u8>) {
+    std::thread::spawn(move || {
+        let Ok(o) = midir::MidiOutput::new("Noodle-send") else { return };
+        let Some(p) = o.ports().into_iter().find(|p| o.port_name(p).map(|n| n == name).unwrap_or(false)) else { return };
+        if let Ok(mut c) = o.connect(&p, "noodle-send") {
+            let _ = c.send(&bytes);
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    });
+}

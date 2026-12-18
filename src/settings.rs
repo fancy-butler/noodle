@@ -185,6 +185,8 @@ pub struct Settings {
     pub omni_base: u8,
     /// the Synth view's four knobs: which page (Sound, Filter, Space, Groove)
     pub four_page: u8,
+    /// where FM patches are sent (a hardware synth's MIDI port: an FM-1, a DX7)
+    pub fm_send_to: String,
     /// accordion automatic basses: the style (0 off), and one touch keeps it going
     pub acc_auto: u8,
     pub acc_auto_latch: bool,
@@ -619,6 +621,7 @@ impl Default for Settings {
             omni_zones: 13,
             omni_base: 55,
             four_page: 0,
+            fm_send_to: String::new(),
             acc_auto: 0,
             acc_auto_latch: false,
             ear_kind: 0,

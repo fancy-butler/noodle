@@ -375,10 +375,83 @@ impl App {
             });
             });
             ui.label(RichText::new("Carriers (green) make the sound you hear; modulators shape them: more level, brighter tone. The algorithm decides which is which. Decay is each operator's second envelope rate.").size(11.0 * knob_k().powf(0.8)).color(Color32::from_gray(140)));
+            self.fm_share_row(ui, &cur);
         });
         if ch {
             self.fm_edit = Some((self.s.main, cur.clone()));
             let _ = self.tx.send(Cmd::FmEdit(cur.patch, cur.gain));
+        }
+    }
+}
+
+impl App {
+    /// DX7 banks in and out, and the patch to a hardware FM synth (an FM-1, a DX7, Dexed).
+    fn fm_share_row(&mut self, ui: &mut egui::Ui, cur: &crate::fm::FmPatch) {
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("DX7 · FM-1").strong().color(Color32::from_gray(150)));
+            if ui.button("⬇ Bring in a .syx").on_hover_text("A DX7 bank (32 voices) or one voice: it joins the FM sounds").clicked() {
+                crate::pick::request(crate::pick::Kind::Syx, "A DX7 bank or voice", "DX7 SysEx", &["syx"], true);
+            }
+            if ui.button("💾 Save as .syx").on_hover_text("This sound as a DX7 bank file (it's voice 1; Noodle's own fill the rest), in Noodle's dx7 folder: an FM-1, a DX7 or Dexed can load it").clicked() {
+                let name: String = cur.patch.name().chars().filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '-').collect::<String>().trim().to_string();
+                let name = if name.is_empty() { "noodle".to_string() } else { name };
+                if let Some(dir) = crate::fm::bank_dirs().into_iter().next() {
+                    let _ = std::fs::create_dir_all(&dir);
+                    let to = dir.join(format!("{name}.syx"));
+                    match std::fs::write(&to, crate::fm::bank_syx(&[cur.patch])) {
+                        Ok(()) => self.notice(format!("Saved {}", to.display()), GOOD, 5.0),
+                        Err(e) => self.notice(format!("Couldn't save: {e}"), BAD, 5.0),
+                    }
+                    #[cfg(feature = "desktop")]
+                    {
+                        let opener = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
+                        let _ = std::process::Command::new(opener).arg(&dir).spawn();
+                    }
+                }
+            }
+            ui.separator();
+            #[cfg(feature = "desktop")]
+            let outs = crate::midi::out_ports();
+            #[cfg(not(feature = "desktop"))]
+            let outs = crate::platform::midi_outs();
+            if outs.is_empty() {
+                ui.label(RichText::new("Plug in an FM-1 (USB, or Bluetooth MIDI) to send it this sound").size(11.5).color(text_dim()));
+            } else {
+                if !outs.contains(&self.s.fm_send_to) {
+                    // an FM-1 if there is one, else the first
+                    self.s.fm_send_to = outs.iter().find(|n| n.to_lowercase().contains("fm")).cloned().unwrap_or_else(|| outs[0].clone());
+                }
+                egui::ComboBox::from_id_salt("fm_send_to").selected_text(self.s.fm_send_to.clone()).width(170.0).show_ui(ui, |ui| {
+                    for n in &outs {
+                        ui.selectable_value(&mut self.s.fm_send_to, n.clone(), n);
+                    }
+                });
+                if ui.button("➜ Send this sound").on_hover_text("As a DX7 single-voice dump: the synth puts it in its edit buffer, ready to play (store it there to keep it)").clicked() {
+                    let bytes = crate::fm::voice_syx(&cur.patch, 0);
+                    #[cfg(feature = "desktop")]
+                    crate::midi::send_to(self.s.fm_send_to.clone(), bytes);
+                    #[cfg(not(feature = "desktop"))]
+                    crate::platform::midi_send(&self.s.fm_send_to, &bytes);
+                    self.notice(format!("Sent {} to {}", cur.patch.name(), self.s.fm_send_to), GOOD, 4.0);
+                }
+            }
+        });
+        if let Some(files) = crate::pick::take(crate::pick::Kind::Syx) {
+            let mut got = 0;
+            let mut err = None;
+            for f in files {
+                match crate::fm::import(&f) {
+                    Ok(n) => got += n,
+                    Err(e) => err = Some(e),
+                }
+            }
+            if got > 0 {
+                self.add_native_presets();
+                self.notice(format!("{got} FM voices brought in: they're in the FM sounds"), GOOD, 5.0);
+            } else if let Some(e) = err {
+                self.notice(format!("Couldn't bring it in: {e}"), BAD, 6.0);
+            }
         }
     }
 }
