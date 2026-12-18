@@ -147,6 +147,6 @@ jobs:
           [ -f noodle-emulator.png ] || exit 0
           git init -q shots && cd shots
           git config user.name "noodle-ci" && git config user.email "noodle-ci@users.noreply.github.com"
-          cp ../noodle-emulator.png . && (cp ../noodle-phone.png ../noodle-tunes.png ../noodle-resume.png ../noodle-camera.png ../noodle-back.png . || true) && (grep -iE "noodle|panicked|FATAL|AndroidRuntime|DEBUG|Abort|libc" ../logcat.txt | tail -600 > logcat-noodle.txt || true) && (cp ../crash.txt . || true)
+          cp ../noodle-emulator.png . && (cp ../noodle-phone.png ../noodle-tunes.png ../noodle-resume.png ../noodle-camera.png ../noodle-back.png . || true) && (grep -iE "noodle|panicked|FATAL|AndroidRuntime|DEBUG|Abort|libc|System.err" ../logcat.txt | tail -600 > logcat-noodle.txt || true) && (cp ../crash.txt . || true)
           git checkout -q -b ci-shots && git add . && git commit -qm "emulator screenshot ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots

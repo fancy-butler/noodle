@@ -247,18 +247,35 @@ mod android {
 
     /// Run `f` with the JVM and the activity. Anything the Java side throws is written to the
     /// log and cleared: an exception left pending makes the next call into Java abort the app.
-    fn with<T>(permanent: bool, f: impl FnOnce(&mut JNIEnv, &JObject) -> Result<T, jni::errors::Error>) -> Result<T, jni::errors::Error> {
+    /// Take the pending Java exception, clear it, and say what it was.
+    fn describe(env: &mut JNIEnv) -> String {
+        let ex = env.exception_occurred();
+        let _ = env.exception_clear();
+        let Ok(ex) = ex else { return "?".into() };
+        let s = env.call_method(&ex, "toString", "()Ljava/lang/String;", &[]).and_then(|v| v.l());
+        let _ = env.exception_clear();
+        match s {
+            Ok(o) => env.get_string(&jni::objects::JString::from(o)).map(|v| v.into()).unwrap_or_else(|_| "?".into()),
+            Err(_) => "?".into(),
+        }
+    }
+
+    fn with<T>(what_for: &str, permanent: bool, f: impl FnOnce(&mut JNIEnv, &JObject) -> Result<T, jni::errors::Error>) -> Result<T, jni::errors::Error> {
         let ctx = ndk_context::android_context();
         let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
         let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
         let run = |env: &mut JNIEnv| {
+            // something left pending from before would make this call fail: clear it first
+            if env.exception_check().unwrap_or(false) {
+                let what = describe(env);
+                super::log_line(format!("rust: a Java exception was left pending: {what}"));
+            }
             let r = f(env, &activity);
             if env.exception_check().unwrap_or(false) {
-                let _ = env.exception_describe();
-                let _ = env.exception_clear();
-            }
-            if let Err(e) = &r {
-                log::warn!("noodle: call into Java failed: {e}");
+                let what = describe(env);
+                log::warn!("noodle: call into Java ({what_for}) threw: {what}");
+            } else if let Err(e) = &r {
+                log::warn!("noodle: call into Java ({what_for}) failed: {e}");
             }
             r
         };
@@ -272,7 +289,7 @@ mod android {
     }
 
     pub fn call_str(method: &str, s: &str) -> Result<(), jni::errors::Error> {
-        with(false, |env, a| {
+        with(method, false, |env, a| {
             let js = env.new_string(s)?;
             env.call_method(a, method, "(Ljava/lang/String;)V", &[JValue::Object(&js)])?;
             Ok(())
@@ -280,18 +297,18 @@ mod android {
     }
 
     pub fn call_bool(method: &str) -> Result<bool, jni::errors::Error> {
-        with(false, |env, a| env.call_method(a, method, "()Z", &[])?.z())
+        with(method, false, |env, a| env.call_method(a, method, "()Z", &[])?.z())
     }
 
     pub fn call_int(method: &str, v: i32) -> Result<(), jni::errors::Error> {
-        with(false, |env, a| {
+        with(method, false, |env, a| {
             env.call_method(a, method, "(I)V", &[JValue::Int(v)])?;
             Ok(())
         })
     }
 
     pub fn call_void(method: &str) -> Result<(), jni::errors::Error> {
-        with(false, |env, a| {
+        with(method, false, |env, a| {
             env.call_method(a, method, "()V", &[])?;
             Ok(())
         })
@@ -299,7 +316,7 @@ mod android {
 
     /// From the MIDI-out thread, many times a second: it stays attached to the JVM.
     pub fn call_send(name: &str, bytes: &[u8]) -> Result<(), jni::errors::Error> {
-        with(true, |env, a| {
+        with("midiSend", true, |env, a| {
             env.with_local_frame(8, |env| -> Result<(), jni::errors::Error> {
                 let js = env.new_string(name)?;
                 let arr = env.byte_array_from_slice(bytes)?;
@@ -310,7 +327,7 @@ mod android {
     }
 
     pub fn call_picker(id: i32, mimes: &[String], many: bool) -> Result<(), jni::errors::Error> {
-        with(false, |env, a| {
+        with("openPicker", false, |env, a| {
             let arr = env.new_object_array(mimes.len() as i32, "java/lang/String", JObject::null())?;
             for (i, m) in mimes.iter().enumerate() {
                 let s = env.new_string(m)?;
