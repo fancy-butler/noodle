@@ -172,6 +172,18 @@ pub fn open_camera(_id: i32) -> bool {
     false
 }
 
+/// May Noodle use the microphone? On Android this asks the first time (and says no until the
+/// person answers); elsewhere always yes.
+#[cfg(target_os = "android")]
+pub fn mic_allowed() -> bool {
+    android::call_bool("micAllowed").unwrap_or(true)
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn mic_allowed() -> bool {
+    true
+}
+
 pub const HAS_CAMERA: bool = cfg!(target_os = "android");
 
 /// Open a web page (or a download) in the phone's browser.
@@ -200,6 +212,14 @@ mod android {
         let js = env.new_string(s)?;
         env.call_method(&activity, method, "(Ljava/lang/String;)V", &[JValue::Object(&js)])?;
         Ok(())
+    }
+
+    pub fn call_bool(method: &str) -> Result<bool, jni::errors::Error> {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
+        let mut env = vm.attach_current_thread()?;
+        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+        env.call_method(&activity, method, "()Z", &[])?.z()
     }
 
     pub fn call_int(method: &str, v: i32) -> Result<(), jni::errors::Error> {

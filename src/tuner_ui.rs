@@ -104,6 +104,10 @@ impl App {
             self.heard.running.store(false, Relaxed);
             return;
         }
+        if !crate::platform::mic_allowed() {
+            self.notice("Allow Noodle to use the microphone, then turn it on again.".into(), YOURS, 8.0);
+            return;
+        }
         let ctx = self.egui_ctx.clone();
         let repaint = move || ctx.request_repaint();
         match crate::tuner::listen(self.s.mic_name.as_deref(), self.heard.clone(), repaint) {

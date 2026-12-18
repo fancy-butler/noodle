@@ -155,7 +155,7 @@ pub struct Settings {
     pub hex_base: u8,
     /// ear training: intervals / chords / scales, the level of each, how it's played
     pub ear_kind: u8,
-    pub ear_level: [u8; 3],
+    pub ear_level: Vec<u8>,
     pub ear_style: u8,
     /// Flex-mod: up to six wires from a moving thing (LFO, mod wheel, breath…) to a control
     pub show_flex: bool,
@@ -540,7 +540,7 @@ impl Default for Settings {
             hex_lock: 0,
             hex_base: 41,
             ear_kind: 0,
-            ear_level: [1, 1, 1],
+            ear_level: vec![1; 5],
             ear_style: 0,
             show_flex: false,
             flex_on: true,

@@ -192,6 +192,15 @@ public class MainActivity extends NativeActivity {
         }
     }
 
+    // ---- the microphone (tuner, sing-it-back, mic game) --------------------------------------
+
+    /** Called from the native side: may Noodle use the mic? If not yet, ask (the answer comes later). */
+    public boolean micAllowed() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return true;
+        main.post(() -> requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 78));
+        return false;
+    }
+
     // ---- Bluetooth MIDI ---------------------------------------------------------------------
 
     private static final ParcelUuid MIDI_SERVICE_UUID = new ParcelUuid(UUID.fromString("03B80E5A-EDE8-4B33-A751-6CE34EC4C700"));

@@ -2318,8 +2318,10 @@ impl eframe::App for App {
                     }
                     self.s.pocket_tab = if (6..=8).contains(&v) { v } else { v % 10 };
                     if v == 8 {
-                        self.s.ear_kind = 1;
-                        self.s.ear_level[1] = 3;
+                        let k: u8 = std::env::var("NOODLE_EARKIND").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+                        self.s.ear_kind = k;
+                        self.s.ear_level.resize(5, 1);
+                        self.s.ear_level[k as usize] = 3;
                         self.ear_new();
                     }
                     self.s.pocket_rows = if v / 10 == 1 { 2 } else { 1 };

@@ -13,6 +13,18 @@ pub(super) struct JpReader {
     pub pages: Vec<egui::TextureHandle>,
     page: usize,
     pub note: Option<String>,
+    /// a photo being straightened before it's read
+    crop: Option<Crop>,
+}
+
+/// Straightening a photo: the picture, its texture, the page's corners (in picture pixels), how
+/// hard to push the contrast, and which corner a finger is moving.
+pub(super) struct Crop {
+    img: image::GrayImage,
+    tex: Option<egui::TextureHandle>,
+    corners: [(f32, f32); 4],
+    contrast: f32,
+    drag: Option<usize>,
 }
 
 impl App {
@@ -46,7 +58,16 @@ impl App {
                 crate::pick::camera();
             }
             if let Some(f) = crate::pick::take(crate::pick::Kind::JianpuPage).or_else(|| crate::pick::take(crate::pick::Kind::Camera)).and_then(|v| v.into_iter().next()) {
-                self.jp_read_start(f, ui.ctx());
+                // a photo goes to straightening first; a PDF or a clean scan can go straight in
+                let photo = f.extension().and_then(|e| e.to_str()).map(|e| matches!(e.to_lowercase().as_str(), "jpg" | "jpeg" | "png")).unwrap_or(false);
+                match photo.then(|| crate::scan::load(&f, 2000)) {
+                    Some(Ok(img)) => {
+                        let corners = crate::scan::find_page(&img);
+                        self.jpr.crop = Some(Crop { img, tex: None, corners, contrast: 0.4, drag: None });
+                        self.jpr.note = None;
+                    }
+                    _ => self.jp_read_start(f, ui.ctx()),
+                }
             }
             if busy {
                 ui.spinner();
@@ -56,6 +77,9 @@ impl App {
                 ui.label(RichText::new(n).size(12.0).color(text_dim()));
             }
         });
+        if self.jpr.crop.is_some() {
+            self.jp_crop(ui);
+        }
         // finished?
         let done = self.jpr.job.as_ref().and_then(|j| j.lock().unwrap().take());
         if let Some(r) = done {
@@ -87,6 +111,92 @@ impl App {
     }
 
     /// The page, for checking the text against (shown beside the paste box).
+    /// The photo with the page's four corners to drag into place; then flatten, even the light, read.
+    fn jp_crop(&mut self, ui: &mut egui::Ui) {
+        let mut read: Option<image::GrayImage> = None;
+        let mut cancel = false;
+        let mut redo = false;
+        let mut turn = false;
+        let ctx = ui.ctx().clone();
+        let Some(c) = self.jpr.crop.as_mut() else { return };
+        ui.add_space(4.0);
+        ui.label(RichText::new("Drag the four corners onto the page's corners, then Straighten & read.").size(14.0).strong());
+        ui.horizontal_wrapped(|ui| {
+            let b = |s: &str| egui::Button::new(RichText::new(s).size(15.0)).min_size(Vec2::new(0.0, 36.0));
+            if ui.add(egui::Button::new(RichText::new("✓ Straighten & read").size(15.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(0.0, 36.0))).clicked() {
+                read = Some(crate::scan::straighten(&c.img, &c.corners, c.contrast));
+            }
+            if ui.add(b("↻ Turn")).on_hover_text("A quarter turn clockwise").clicked() {
+                turn = true;
+            }
+            if ui.add(b("⌖ Find the page again")).clicked() {
+                redo = true;
+            }
+            ui.label(RichText::new("Contrast").color(text_dim()));
+            ui.add(egui::Slider::new(&mut c.contrast, 0.0..=1.0).show_value(false));
+            if ui.add(b("Cancel")).clicked() {
+                cancel = true;
+            }
+        });
+        if turn {
+            let (img, corners) = crate::scan::rotate(&c.img, &c.corners);
+            c.img = img;
+            c.corners = corners;
+            c.tex = None;
+        }
+        if redo {
+            c.corners = crate::scan::find_page(&c.img);
+        }
+        let (iw, ih) = (c.img.width() as f32, c.img.height() as f32);
+        let tex = c
+            .tex
+            .get_or_insert_with(|| ctx.load_texture("scan_photo", egui::ColorImage::from_gray([iw as usize, ih as usize], c.img.as_raw()), egui::TextureOptions::LINEAR))
+            .clone();
+        // fit the photo in the room there is
+        let avail = ui.available_size();
+        let k = (avail.x / iw).min((avail.y.max(260.0)) / ih).min(1.0);
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(iw * k, ih * k), Sense::click_and_drag());
+        let p = ui.painter_at(rect);
+        p.image(tex.id(), rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+        let to_screen = |q: (f32, f32)| Pos2::new(rect.left() + q.0 * k, rect.top() + q.1 * k);
+        let pts: Vec<Pos2> = c.corners.iter().map(|q| to_screen(*q)).collect();
+        // darken what's outside the page, outline it, big handles on the corners
+        p.add(egui::Shape::closed_line(pts.clone(), Stroke::new(3.0_f32, YOURS)));
+        let grab = 26.0;
+        if resp.drag_started() {
+            if let Some(at) = resp.interact_pointer_pos() {
+                c.drag = pts.iter().enumerate().map(|(i, q)| (i, q.distance(at))).filter(|(_, d)| *d < grab * 2.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(i, _)| i);
+            }
+        }
+        if resp.dragged() {
+            if let (Some(i), Some(at)) = (c.drag, resp.interact_pointer_pos()) {
+                c.corners[i] = (((at.x - rect.left()) / k).clamp(0.0, iw), ((at.y - rect.top()) / k).clamp(0.0, ih));
+            }
+        }
+        if resp.drag_stopped() {
+            c.drag = None;
+        }
+        for (i, q) in pts.iter().enumerate() {
+            let on = c.drag == Some(i);
+            p.circle_filled(*q, grab * 0.5, Color32::from_black_alpha(120));
+            p.circle_stroke(*q, grab * 0.5, Stroke::new(3.0_f32, if on { GOOD } else { YOURS }));
+            p.circle_filled(*q, 3.0, YOURS);
+        }
+        if cancel {
+            self.jpr.crop = None;
+        } else if let Some(flat) = read {
+            self.jpr.crop = None;
+            let dir = crate::sounds::user_dir().join("scans");
+            let _ = std::fs::create_dir_all(&dir);
+            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let path = dir.join(format!("page-{stamp}.png"));
+            match flat.save(&path) {
+                Ok(()) => self.jp_read_start(path, &ctx),
+                Err(e) => self.jpr.note = Some(format!("Couldn't save the straightened page: {e}")),
+            }
+        }
+    }
+
     pub(super) fn jp_page_view(&mut self, ui: &mut egui::Ui, height: f32) {
         if self.jpr.pages.is_empty() {
             return;

@@ -63,11 +63,40 @@ const SCALE_SET: [(&str, u8); 16] = [
     ("Whole tone", 4),
 ];
 
-const KINDS: [&str; 3] = ["Intervals", "Chords", "Scales"];
-const LEVEL_TIPS: [[&str; 4]; 3] = [
+const M: &[u8] = &[0, 4, 7];
+const MI: &[u8] = &[0, 3, 7];
+const D7: &[u8] = &[0, 4, 7, 10];
+const M7: &[u8] = &[0, 4, 7, 11];
+const MI7: &[u8] = &[0, 3, 7, 10];
+
+/// chord progressions: (name, chords as (root above the key, chord), from level)
+const PROGS: [(&str, &[(u8, &[u8])], u8); 17] = [
+    ("I – IV – V – I", &[(0, M), (5, M), (7, M), (0, M)], 1),
+    ("I – V – vi – IV", &[(0, M), (7, M), (9, MI), (5, M)], 1),
+    ("I – vi – IV – V", &[(0, M), (9, MI), (5, M), (7, M)], 1),
+    ("ii – V – I", &[(2, MI), (7, M), (0, M)], 2),
+    ("vi – IV – I – V", &[(9, MI), (5, M), (0, M), (7, M)], 2),
+    ("I – ♭VII – IV – I", &[(0, M), (10, M), (5, M), (0, M)], 2),
+    ("I – IV – vi – V", &[(0, M), (5, M), (9, MI), (7, M)], 2),
+    ("i – iv – V – i", &[(0, MI), (5, MI), (7, M), (0, MI)], 3),
+    ("i – VI – III – VII", &[(0, MI), (8, M), (3, M), (10, M)], 3),
+    ("Andalusian: i – ♭VII – ♭VI – V", &[(0, MI), (10, M), (8, M), (7, M)], 3),
+    ("Freygish: I – iv – ♭VII – I", &[(0, M), (5, MI), (10, M), (0, M)], 3),
+    ("i – iv – i – V", &[(0, MI), (5, MI), (0, MI), (7, M)], 3),
+    ("ii7 – V7 – Imaj7", &[(2, MI7), (7, D7), (0, M7)], 4),
+    ("Turnaround: I – vi – ii – V", &[(0, M7), (9, MI7), (2, MI7), (7, D7)], 4),
+    ("iii – vi – ii – V – I", &[(4, MI7), (9, MI7), (2, MI7), (7, D7), (0, M7)], 4),
+    ("Tritone sub: ii – ♭II7 – I", &[(2, MI7), (1, D7), (0, M7)], 4),
+    ("Blues: I7 – IV7 – I7 – V7", &[(0, D7), (5, D7), (0, D7), (7, D7)], 4),
+];
+
+const KINDS: [&str; 5] = ["Intervals", "Chords", "Scales", "Progressions", "🎤 Sing it"];
+const LEVEL_TIPS: [[&str; 4]; 5] = [
     ["3rds, 5th, octave", "+ 2nds, 4th, 6th", "every interval", "every interval"],
     ["major, minor", "+ dim, aug, sus4", "+ the 7th chords", "+ 6ths, 9th, sus2…"],
     ["major, minor", "+ harmonic minor, pentatonics, blues", "+ the modes, Freygish", "+ double harmonic, Hungarian…"],
+    ["the big three pop ones", "+ ii–V–I, ♭VII rock", "+ minor, Andalusian, Freygish", "+ jazz: 7ths, turnarounds, tritone subs"],
+    ["3rds, 5th, octave", "+ 2nds, 4th, 6th", "every interval", "every interval"],
 ];
 
 pub(super) struct Ear {
@@ -83,12 +112,15 @@ pub(super) struct Ear {
     missed: HashMap<(u8, usize), u32>,
     play: Arc<AtomicU32>,
     rng: u64,
+    /// sing it: since when the right note has been held, and whether the mic was opened here
+    hold: Option<f64>,
+    opened_mic: bool,
 }
 
 impl Default for Ear {
     fn default() -> Self {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7) | 1;
-        Ear { q: None, picked: None, right: 0, asked: 0, streak: 0, best: 0, missed: HashMap::new(), play: Arc::new(AtomicU32::new(0)), rng: seed }
+        Ear { q: None, picked: None, right: 0, asked: 0, streak: 0, best: 0, missed: HashMap::new(), play: Arc::new(AtomicU32::new(0)), rng: seed, hold: None, opened_mic: false }
     }
 }
 
@@ -105,12 +137,17 @@ impl Ear {
 }
 
 impl App {
+    fn ear_level(&self) -> u8 {
+        self.s.ear_level.get(self.s.ear_kind as usize).copied().unwrap_or(1).clamp(1, 4)
+    }
+
     /// The items at this level: (index, name, intervals).
     fn ear_items(&self) -> Vec<(usize, &'static str, Vec<u8>)> {
-        let lv = self.s.ear_level[self.s.ear_kind as usize % 3].clamp(1, 4);
+        let lv = self.ear_level();
         match self.s.ear_kind {
-            0 => INTERVALS.iter().enumerate().filter(|(_, x)| x.2 <= lv).map(|(i, x)| (i, x.0, x.1.to_vec())).collect(),
+            0 | 4 => INTERVALS.iter().enumerate().filter(|(_, x)| x.2 <= lv).map(|(i, x)| (i, x.0, x.1.to_vec())).collect(),
             1 => CHORDS.iter().enumerate().filter(|(_, x)| x.2 <= lv).map(|(i, x)| (i, x.0, x.1.to_vec())).collect(),
+            3 => PROGS.iter().enumerate().filter(|(_, x)| x.2 <= lv).map(|(i, x)| (i, x.0, Vec::new())).collect(),
             _ => SCALE_SET
                 .iter()
                 .enumerate()
@@ -141,12 +178,21 @@ impl App {
         let root = match kind {
             0 => 55 + (self.ear.rand() % 12) as u8,
             1 => 50 + (self.ear.rand() % 12) as u8,
+            3 => 53 + (self.ear.rand() % 12) as u8,
+            // singing: a root most voices can sing a fifth or so above
+            4 => 48 + (self.ear.rand() % 10) as u8,
             _ => 55 + (self.ear.rand() % 8) as u8,
         };
-        let notes: Vec<u8> = items[pick].2.iter().map(|s| root + s).collect();
+        let notes: Vec<u8> = if items[pick].2.is_empty() { vec![root] } else { items[pick].2.iter().map(|s| root + s).collect() };
         self.ear.q = Some((items[pick].0, notes));
         self.ear.picked = None;
-        self.ear_play(None);
+        self.ear.hold = None;
+        if kind == 4 {
+            // just the starting note: the interval is for you to sing
+            self.ear_play_notes(vec![(0, root, true), (900, root, false)]);
+        } else {
+            self.ear_play(None);
+        }
     }
 
     /// Play the question (or, given an item, that item from the same root).
@@ -162,6 +208,29 @@ impl App {
         // (ms from now, key, on)
         let mut ev: Vec<(u64, u8, bool)> = Vec::new();
         match self.s.ear_kind {
+            3 => {
+                let which = item.unwrap_or(ans);
+                let chords = PROGS.get(which).map(|p| p.1).unwrap_or(&[]);
+                for (k, (r, q)) in chords.iter().enumerate() {
+                    let t = k as u64 * 950;
+                    // the bass on the root, low; the chord's notes gathered around middle C
+                    let pc = (root + r) % 12;
+                    let bass = 36 + pc;
+                    let mut voice: Vec<u8> = q.iter().map(|i| {
+                        let p = (pc + i) % 12;
+                        if 55 + (p + 12 - 55 % 12) % 12 >= 67 { 55 + (p + 12 - 55 % 12) % 12 - 12 } else { 55 + (p + 12 - 55 % 12) % 12 }
+                    }).collect();
+                    voice.push(bass);
+                    for n in voice {
+                        ev.push((t, n, true));
+                        ev.push((t + 900, n, false));
+                    }
+                }
+            }
+            4 => {
+                let target = *keys.last().unwrap();
+                ev.extend([(0, root, true), (700, root, false), (700, target, true), (1600, target, false)]);
+            }
             0 => match self.s.ear_style {
                 // up, down, together
                 1 => {
@@ -206,6 +275,10 @@ impl App {
                 }
             }
         }
+        self.ear_play_notes(ev);
+    }
+
+    fn ear_play_notes(&mut self, mut ev: Vec<(u64, u8, bool)>) {
         ev.sort_by_key(|e| (e.0, e.2));
         let gen = self.ear.play.fetch_add(1, Relaxed) + 1;
         let play = self.ear.play.clone();
@@ -240,13 +313,20 @@ impl App {
                 if ui.add(big(k).selected(self.s.ear_kind == i as u8)).clicked() && self.s.ear_kind != i as u8 {
                     self.s.ear_kind = i as u8;
                     self.ear.q = None;
+                    if i != 4 && self.ear.opened_mic {
+                        self.ear.opened_mic = false;
+                        self.set_listening(false);
+                    }
                 }
             }
             ui.separator();
             ui.label(RichText::new("Level").size(14.0).color(text_dim()));
-            let kind = self.s.ear_kind as usize % 3;
+            let kind = (self.s.ear_kind as usize).min(KINDS.len() - 1);
+            if self.s.ear_level.len() < KINDS.len() {
+                self.s.ear_level.resize(KINDS.len(), 1);
+            }
             for lv in 1..=4u8 {
-                let on = self.s.ear_level[kind] == lv;
+                let on = self.ear_level() == lv;
                 if ui.add(big(&lv.to_string()).selected(on)).on_hover_text(LEVEL_TIPS[kind][lv as usize - 1]).clicked() && !on {
                     self.s.ear_level[kind] = lv;
                     self.ear.q = None;
@@ -256,14 +336,15 @@ impl App {
             let styles: &[&str] = match kind {
                 0 => &["Up", "Down", "Together"],
                 1 => &["Together", "Broken"],
-                _ => &["Up", "Up & down"],
+                2 => &["Up", "Up & down"],
+                _ => &[],
             };
             for (i, s) in styles.iter().enumerate() {
                 if ui.add(big(s).selected(self.s.ear_style == i as u8)).clicked() {
                     self.s.ear_style = i as u8;
                 }
             }
-            if self.s.ear_style as usize >= styles.len() {
+            if !styles.is_empty() && self.s.ear_style as usize >= styles.len() {
                 self.s.ear_style = 0;
             }
             ui.separator();
@@ -278,9 +359,16 @@ impl App {
                 if ui.add(egui::Button::new(RichText::new("▶ Start").size(20.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(160.0, 48.0))).clicked() {
                     self.ear_new();
                 }
-                ui.label(RichText::new(format!("Noodle plays {}, you say which. Missed ones come back more often.", ["an interval", "a chord", "a scale"][self.s.ear_kind as usize % 3])).color(text_dim()));
+                let what = match self.s.ear_kind {
+                    0 => "Noodle plays an interval, you say which.",
+                    1 => "Noodle plays a chord, you say which.",
+                    2 => "Noodle plays a scale, you say which.",
+                    3 => "Noodle plays a chord progression in a random key, you say which.",
+                    _ => "Noodle plays a note and names an interval; sing it (or play it on an instrument) into the mic.",
+                };
+                ui.label(RichText::new(format!("{what} Missed ones come back more often.")).color(text_dim()));
             } else {
-                if ui.add(egui::Button::new(RichText::new("↻ Hear it again").size(17.0)).min_size(Vec2::new(170.0, 44.0))).clicked() {
+                if self.s.ear_kind != 4 && ui.add(egui::Button::new(RichText::new("↻ Hear it again").size(17.0)).min_size(Vec2::new(170.0, 44.0))).clicked() {
                     self.ear_play(None);
                 }
                 if self.ear.picked.is_some() && ui.add(egui::Button::new(RichText::new("Next ▶").size(17.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(120.0, 44.0))).clicked() {
@@ -288,6 +376,10 @@ impl App {
                 }
             }
         });
+        if self.s.ear_kind == 4 && self.ear.q.is_some() {
+            self.ear_sing(ui, now);
+            return;
+        }
         // feedback
         if let (Some((ans, _)), Some((p, t))) = (self.ear.q.clone(), self.ear.picked) {
             let items = self.ear_items();
@@ -319,7 +411,7 @@ impl App {
             let items = self.ear_items();
             let ans = self.ear.q.as_ref().map(|q| q.0).unwrap_or(0);
             let w = ui.available_width();
-            let cols = ((w / 190.0).floor() as usize).clamp(2, 6);
+            let cols = ((w / if self.s.ear_kind == 3 { 280.0 } else { 190.0 }).floor() as usize).clamp(2, 6);
             let bw = w / cols as f32 - 8.0;
             egui::Grid::new("ear_answers").spacing(Vec2::new(8.0, 8.0)).show(ui, |ui| {
                 for (k, (i, n, _)) in items.iter().enumerate() {
@@ -360,5 +452,97 @@ impl App {
                 ui.label(RichText::new("Tap any answer to hear it from the same note.").size(12.0).color(text_dim()));
             }
         }
+    }
+
+    /// Sing it: the starting note sounds, the interval is named, and the mic listens for the
+    /// note that far above (in any octave, so it fits your voice). Hold it in tune to score.
+    fn ear_sing(&mut self, ui: &mut egui::Ui, now: f64) {
+        // open the mic once (if it can't open, say why, and don't keep trying every frame)
+        if self.mic.is_none() && !self.ear.opened_mic {
+            self.ear.opened_mic = true;
+            self.set_listening(true);
+        }
+        let Some((ans, notes)) = self.ear.q.clone() else { return };
+        let items = self.ear_items();
+        let name = items.iter().find(|x| x.0 == ans).map(|x| x.1).unwrap_or("?");
+        let root = notes[0];
+        let target = *notes.last().unwrap();
+        ui.add_space(6.0);
+        ui.label(RichText::new(format!("Sing a {} above {}", name.to_lowercase(), theory::note_name_oct(root))).size(26.0).strong());
+        ui.horizontal(|ui| {
+            if ui.add(egui::Button::new(RichText::new("▶ The starting note").size(16.0)).min_size(Vec2::new(0.0, 40.0))).clicked() {
+                self.ear_play_notes(vec![(0, root, true), (900, root, false)]);
+            }
+            if ui.add(egui::Button::new(RichText::new("Show me").size(16.0)).min_size(Vec2::new(0.0, 40.0))).on_hover_text("Hear it (counts as a miss)").clicked() {
+                if self.ear.picked.is_none() {
+                    self.ear.asked += 1;
+                    self.ear.streak = 0;
+                    *self.ear.missed.entry((4, ans)).or_insert(0) += 1;
+                    self.ear.picked = Some((usize::MAX, now));
+                }
+                self.ear_play(None);
+            }
+            if ui.add(egui::Button::new(RichText::new("Next ▶").size(16.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(110.0, 40.0))).clicked() {
+                self.ear_new();
+            }
+        });
+        ui.add_space(10.0);
+        // what the mic hears, against the target
+        let r = self.reading(0);
+        let (line, col, good) = match r {
+            Some(rd) => {
+                let mut d = (rd.written - target as f32) % 12.0;
+                if d > 6.0 {
+                    d -= 12.0;
+                }
+                if d < -6.0 {
+                    d += 12.0;
+                }
+                let n = rd.written.round() as i32;
+                let heard = theory::note_name_oct(n.clamp(0, 127) as u8);
+                let cents = ((rd.written - n as f32) * 100.0).round();
+                let good = d.abs() < 0.4;
+                let txt = if good {
+                    format!("🎤 {heard}  {cents:+.0}¢  — that's it, hold it…")
+                } else if d < 0.0 {
+                    format!("🎤 {heard}  {cents:+.0}¢  — higher")
+                } else {
+                    format!("🎤 {heard}  {cents:+.0}¢  — lower")
+                };
+                (txt, if good { GOOD } else { YOURS }, good)
+            }
+            None => ("🎤 Listening… (sing or play the note)".to_string(), text_dim(), false),
+        };
+        ui.label(RichText::new(line).size(22.0).color(col));
+        let status = self.heard.status.lock().map(|s| s.clone()).unwrap_or_default();
+        if self.mic.is_none() && !status.is_empty() {
+            ui.label(RichText::new(status).size(12.0).color(BAD));
+        }
+        if self.ear.picked.is_none() {
+            if good {
+                let since = *self.ear.hold.get_or_insert(now);
+                if now - since > 0.6 {
+                    self.ear.picked = Some((ans, now));
+                    self.ear.asked += 1;
+                    self.ear.right += 1;
+                    self.ear.streak += 1;
+                    self.ear.best = self.ear.best.max(self.ear.streak);
+                    if let Some(m) = self.ear.missed.get_mut(&(4, ans)) {
+                        *m = m.saturating_sub(1);
+                    }
+                }
+            } else {
+                self.ear.hold = None;
+            }
+        }
+        if let Some((p, t)) = self.ear.picked {
+            if p == ans {
+                ui.label(RichText::new(format!("✓ {name}")).size(20.0).color(GOOD).strong());
+                if now - t > 1.2 {
+                    self.ear_new();
+                }
+            }
+        }
+        ui.ctx().request_repaint();
     }
 }

@@ -18,6 +18,7 @@ mod kern;
 mod jp_read;
 mod chord_id;
 mod pick;
+mod scan;
 mod platform;
 mod link;
 mod transcribe;
@@ -101,6 +102,17 @@ pub fn desktop_main() {
                 Err(e) => eprintln!("{e}"),
             }
         }
+        return;
+    }
+    if let Some(i) = args.iter().position(|a| a == "--scan") {
+        // --scan PHOTO OUT.png: find the page, flatten it, even the light (as the camera scan does)
+        let img = scan::load(std::path::Path::new(&args[i + 1]), 2000).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(1)
+        });
+        let c = scan::find_page(&img);
+        eprintln!("corners {c:?}");
+        let _ = scan::straighten(&img, &c, 0.4).save(&args[i + 2]);
         return;
     }
     if let Some(i) = args.iter().position(|a| a == "--jp-read") {
