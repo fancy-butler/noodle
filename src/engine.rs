@@ -165,6 +165,8 @@ pub struct Params {
     pub arp_notes: AtomicU8,
     /// send what you play out of the "Noodle" MIDI port
     pub midi_out: AtomicBool,
+    /// an MPE controller is plugged in: MIDI channels 2–16 are its notes (channel 10 too, not drums)
+    pub mpe_in: AtomicBool,
     /// accordion mode volume (gain on the accordion channel)
     pub acc_vol: AF32,
     /// MIDI learn: the next CC is reported, not used
@@ -368,6 +370,7 @@ impl Params {
             arp_latch: AtomicBool::new(false),
             arp_notes: AtomicU8::new(0),
             midi_out: AtomicBool::new(false),
+            mpe_in: AtomicBool::new(false),
             acc_vol: AF32::new(1.6),
             learn: AtomicBool::new(false),
             arp_gate: AF32::new(0.6),
@@ -526,6 +529,11 @@ pub enum Cmd {
     DroneLoop(Option<Arc<crate::drone_rec::DroneLoop>>),
     /// a note straight to the main sound, bypassing the keyboard (a sample set's own drones)
     RawNote { key: u8, vel: u8 },
+    /// a note with its own expression (the Wave keyboard): like a keyboard note, but on MIDI out
+    /// it gets a channel of its own (MPE), so its bends and swells stay its own
+    ExprNote { key: u8, vel: u8 },
+    /// a sounding note's expression: bend (semitones), timbre and pressure (0..1, 0.5 = as played)
+    Expr { key: u8, bend: f32, timbre: f32, press: f32 },
     /// recorded regulators (None = the modelled ones)
     RegSet(Option<Arc<crate::drone_rec::RegSet>>),
     /// an arrangement part: this song channel plays on its own sound (a recorded instrument),
@@ -879,6 +887,18 @@ pub struct Engine {
     /// subsonic high-pass state per channel (x1, x2, y1, y2)
     hp: [[f32; 4]; 2],
     chord_of: [[i16; 4]; 128],
+    /// MPE: each expressive note's own channel (1..=8, MIDI channels 2–9; 0 = none), the next to
+    /// hand out, whether the MPE zone has been announced on MIDI out, and (on the way in) the key
+    /// sounding on each channel of an MPE controller
+    mpe_ch: [u8; 128],
+    mpe_next: u8,
+    mpe_told: bool,
+    mpe_key: [i16; 16],
+    mpe_in: [(f32, f32, f32); 16],
+    /// the SoundFont's bend range is widened while a Wave finger bends (it can't bend one note)
+    sf_wide: bool,
+    /// the RPN selected on channel 1 (to hear an MPE configuration message)
+    rpn: (u8, u8),
 }
 
 /// SoundFont drum kits hit far harder than a held instrument note: the synthpop pattern peaked ~9 dB
@@ -1044,6 +1064,13 @@ impl Engine {
             lim_hold: 0,
             hp: [[0.0; 4]; 2],
             chord_of: [[-1; 4]; 128],
+            mpe_ch: [0; 128],
+            mpe_next: 1,
+            mpe_told: false,
+            mpe_key: [-1; 16],
+            mpe_in: [(0.0, 0.5, 0.5); 16],
+            sf_wide: false,
+            rpn: (127, 127),
         }
     }
 
@@ -1079,7 +1106,9 @@ impl Engine {
         let _ = self.tx.try_send(UiEvt::Note { key, vel, src, pos: self.song_pos });
         if src == src::LIVE && self.p.midi_out.load(Relaxed) {
             if let Some(o) = &self.midi_out {
-                let _ = o.try_send(if vel > 0 { [0x90, key, vel] } else { [0x80, key, 0] });
+                // an expressive note goes out on its own channel (MPE)
+                let ch = self.mpe_ch[key as usize & 127];
+                let _ = o.try_send(if vel > 0 { [0x90 | ch, key, vel] } else { [0x80 | ch, key, 0] });
             }
         }
     }
@@ -1524,9 +1553,125 @@ impl Engine {
         }
     }
 
+    /// An expressive note on or off: sounds like a keyboard note; on MIDI out it takes a channel
+    /// of its own, with its bend, timbre and pressure reset first.
+    fn expr_note(&mut self, key: u8, vel: u8) {
+        let k = key as usize & 127;
+        if vel > 0 {
+            if self.p.midi_out.load(Relaxed) {
+                if let Some(o) = &self.midi_out {
+                    if !self.mpe_told {
+                        // MPE configuration: a lower zone on channel 1 with 8 member channels
+                        for m in [[0xB0, 101, 0], [0xB0, 100, 6], [0xB0, 6, 8]] {
+                            let _ = o.try_send(m);
+                        }
+                        self.mpe_told = true;
+                    }
+                    let ch = self.mpe_next;
+                    self.mpe_next = self.mpe_next % 8 + 1;
+                    self.mpe_ch[k] = ch;
+                    for m in [[0xE0 | ch, 0, 64], [0xB0 | ch, 74, 64], [0xD0 | ch, 0, 0]] {
+                        let _ = o.try_send(m);
+                    }
+                }
+            }
+            self.handle_midi([0x90, key, vel]);
+        } else {
+            self.handle_midi([0x80, key, 0]);
+            self.mpe_ch[k] = 0;
+            if self.sf_wide && self.mpe_ch.iter().all(|c| *c == 0) {
+                // the last expressive note is up: the SoundFont's wheel back to normal
+                self.sf_bend_range(2);
+                self.msg(MAIN_CH, 0xE0, 0, 64);
+                self.sf_wide = false;
+            }
+        }
+    }
+
+    /// A sounding note's expression, to the sound (each note its own on Noodle's synths and
+    /// recorded instruments; the SoundFont can only bend everything together) and, when it came
+    /// from here, out as MPE.
+    fn expr(&mut self, key: u8, bend: f32, timbre: f32, press: f32, out: bool) {
+        let mut native = false;
+        for ch in [MAIN_CH, LAYER_CH] {
+            if let Some(n) = self.native.get_mut(ch as usize).and_then(|n| n.as_mut()) {
+                n.expr(key, bend, timbre, press);
+                native |= ch == MAIN_CH;
+            }
+        }
+        if !native {
+            if !self.sf_wide {
+                self.sf_bend_range(24);
+                self.sf_wide = true;
+            }
+            let v = (8192.0 + bend.clamp(-24.0, 24.0) / 24.0 * 8191.0) as i32;
+            self.msg(MAIN_CH, 0xE0, v & 127, v >> 7);
+            self.msg(MAIN_CH, 0xB0, 11, (40.0 + press.clamp(0.0, 1.0) * 87.0) as i32);
+        }
+        if out && self.p.midi_out.load(Relaxed) {
+            let ch = self.mpe_ch[key as usize & 127];
+            if let (Some(o), true) = (&self.midi_out, ch > 0) {
+                // MPE's per-note bend range is ±48 semitones
+                let v = (8192.0 + bend.clamp(-48.0, 48.0) / 48.0 * 8191.0) as i32;
+                let _ = o.try_send([0xE0 | ch, (v & 127) as u8, (v >> 7) as u8]);
+                let _ = o.try_send([0xB0 | ch, 74, (timbre.clamp(0.0, 1.0) * 127.0) as u8]);
+                let _ = o.try_send([0xD0 | ch, (press.clamp(0.0, 1.0) * 127.0) as u8, 0]);
+            }
+        }
+    }
+
+    /// The SoundFont main channel's pitch-wheel range, in semitones (RPN 0).
+    fn sf_bend_range(&mut self, semis: i32) {
+        for (c, v) in [(101, 0), (100, 0), (6, semis), (38, 0), (101, 127), (100, 127)] {
+            self.msg(MAIN_CH, 0xB0, c, v);
+        }
+    }
+
     fn handle_midi(&mut self, m: [u8; 3]) {
         let st = m[0] & 0xF0;
         let ch = m[0] & 0x0F;
+        // an MPE controller (a Seaboard, or Noodle on a phone): each note on a channel of its own,
+        // its bend, slide (CC74) and pressure its own
+        // (an MPE configuration message, RPN 6 on channel 1, switches this on by itself)
+        if st == 0xB0 && ch == 0 {
+            match m[1] {
+                101 => self.rpn.0 = m[2],
+                100 => self.rpn.1 = m[2],
+                6 if self.rpn == (0, 6) => self.p.mpe_in.store(m[2] > 0, Relaxed),
+                _ => {}
+            }
+        }
+        if self.p.mpe_in.load(Relaxed) && ch != 0 {
+            let c = ch as usize;
+            match st {
+                0x90 if m[2] > 0 => {
+                    self.mpe_key[c] = m[1] as i16;
+                    self.mpe_in[c] = (0.0, 0.5, 0.5);
+                }
+                0x80 | 0x90 => {
+                    if self.mpe_key[c] == m[1] as i16 {
+                        self.mpe_key[c] = -1;
+                    }
+                }
+                0xE0 | 0xB0 | 0xD0 => {
+                    let e = &mut self.mpe_in[c];
+                    match st {
+                        0xE0 => e.0 = ((((m[2] as i32) << 7) | m[1] as i32) - 8192) as f32 / 8192.0 * 48.0,
+                        0xB0 if m[1] == 74 => e.1 = m[2] as f32 / 127.0,
+                        0xD0 => e.2 = m[1] as f32 / 127.0,
+                        _ => return self.handle_midi([m[0] & 0xF0, m[1], m[2]]),
+                    }
+                    let (b, tm, pr) = *e;
+                    if self.mpe_key[c] >= 0 {
+                        self.expr(self.mpe_key[c] as u8, b, tm, pr, false);
+                    }
+                    return;
+                }
+                _ => {}
+            }
+            // the note itself plays like any keyboard's
+            return self.handle_midi([m[0] & 0xF0, m[1], m[2]]);
+        }
         // pedals, wheels and bends go out with the notes (MIDI out)
         if (st == 0xE0 || (st == 0xB0 && matches!(m[1], 1 | 7 | 11 | 64 | 66 | 67))) && self.p.midi_out.load(Relaxed) {
             if let Some(o) = &self.midi_out {
@@ -3124,6 +3269,8 @@ impl Engine {
                 }
                 Cmd::SongSeek(t) => self.song_seek(t),
                 Cmd::Acc(m) => self.acc(m),
+                Cmd::ExprNote { key, vel } => self.expr_note(key, vel),
+                Cmd::Expr { key, bend, timbre, press } => self.expr(key, bend, timbre, press, true),
                 Cmd::RawNote { key, vel } => {
                     if vel > 0 {
                         self.msg(MAIN_CH, 0x90, key as i32, vel as i32);

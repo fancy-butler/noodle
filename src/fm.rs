@@ -266,6 +266,10 @@ struct FmVoice {
     vel: f32,
     age: u64,
     quiet: usize,
+    /// per-note expression: bend (semitones), brightness (0..1), gain
+    xb: f32,
+    xt: f32,
+    xg: f32,
 }
 
 /// A polyphonic FM player (16 voices).
@@ -308,13 +312,22 @@ impl Player {
         self.clock += 1;
         // the same key again: that voice starts over; otherwise a free voice, or the oldest
         let idx = self.voices.iter().position(|v| v.key == k).or_else(|| if self.voices.len() < POLY { None } else { self.voices.iter().enumerate().min_by_key(|(_, v)| (v.gate, v.age)).map(|(i, _)| i) });
-        let fresh = FmVoice { v: Voice::new(self.patch, self.sr), key: k, gate: true, vel: vel as f32 / 127.0, age: self.clock, quiet: 0 };
+        let fresh = FmVoice { v: Voice::new(self.patch, self.sr), key: k, gate: true, vel: vel as f32 / 127.0, age: self.clock, quiet: 0, xb: 0.0, xt: 0.5, xg: 1.0 };
         match idx {
             Some(i) => self.voices[i] = fresh,
             None => self.voices.push(fresh),
         }
         self.held.retain(|h| *h != k);
         self.held.push(k);
+    }
+
+    /// Per-note expression for `k`: bend (semitones), timbre (the FM brightness), pressure.
+    pub fn expr(&mut self, k: u8, bend: f32, timbre: f32, press: f32) {
+        for v in self.voices.iter_mut().filter(|v| v.key == k && v.gate) {
+            v.xb = bend;
+            v.xt = timbre.clamp(0.0, 1.0);
+            v.xg = 0.35 + press.clamp(0.0, 1.0) * 1.3;
+        }
     }
 
     pub fn note_off(&mut self, k: u8) {
@@ -375,12 +388,12 @@ impl Player {
             let am = self.lfo.amp_mod();
             let mut mix = [0.0f32; BLOCK];
             for vo in self.voices.iter_mut() {
-                let params = Parameters { gate: vo.gate, sustain: false, note: vo.key as f32 + self.bend, velocity: vo.vel, brightness: 0.5, envelope_control: 0.5, pitch_mod: pm, amp_mod: am };
+                let params = Parameters { gate: vo.gate, sustain: false, note: vo.key as f32 + self.bend + vo.xb, velocity: vo.vel, brightness: vo.xt, envelope_control: 0.5, pitch_mod: pm, amp_mod: am };
                 self.buf.iter_mut().for_each(|x| *x = 0.0);
                 vo.v.render_temp(&params, &mut self.buf);
                 let mut peak = 0.0f32;
                 for (j, m) in mix.iter_mut().enumerate() {
-                    let s = self.buf[j];
+                    let s = self.buf[j] * vo.xg;
                     *m += s;
                     peak = peak.max(s.abs());
                 }

@@ -1141,6 +1141,12 @@ struct Voice {
     grains: [Grain; GRAINS],
     gnext: f32,
     gpos: f64,
+    /// per-note expression (a finger on the Wave keyboard, or MPE): bend in semitones, a gain
+    /// (pressure), and a darkening low-pass (finger low on the key) with its state
+    xb: f32,
+    xg: f32,
+    xlp: f32,
+    xz: [f32; 2],
 }
 
 pub struct Player {
@@ -1276,6 +1282,10 @@ impl Player {
                 grains: [Grain::default(); GRAINS],
                 gnext: 0.0,
                 gpos: -1.0,
+                xb: 0.0,
+                xg: 1.0,
+                xlp: 1.0,
+                xz: [0.0; 2],
             });
         }
     }
@@ -1338,6 +1348,22 @@ impl Player {
         for v in self.voices.iter_mut().filter(|v| v.key == key && v.stage != Stage::Dead) {
             v.fade_step = step;
             v.sustained = false;
+        }
+    }
+
+    /// Per-note expression for `key`: bend (semitones), timbre (0 dark … 0.5 as recorded … 1),
+    /// pressure (0..1; 0.5 is as played).
+    pub fn expr(&mut self, key: u8, bend: f32, timbre: f32, press: f32) {
+        let sr = self.sr;
+        for v in self.voices.iter_mut().filter(|v| v.key == key && v.stage != Stage::Release) {
+            v.xb = bend;
+            v.xg = 0.35 + press.clamp(0.0, 1.0) * 1.3;
+            // below the middle of the key: close a low-pass from open down to ~500 Hz
+            let fc = if timbre >= 0.5 { sr * 0.49 } else { 500.0 * 2f32.powf(timbre * 2.0 * 5.5) };
+            v.xlp = (1.0 - (-std::f32::consts::TAU * fc.min(sr * 0.49) / sr).exp()).clamp(0.0, 1.0);
+            if timbre >= 0.5 {
+                v.xlp = 1.0;
+            }
         }
     }
 
@@ -1471,13 +1497,13 @@ impl Player {
             if v.porta.abs() < 0.002 {
                 v.porta = 0.0;
             }
-            let step = (s.rate / sr) as f64 * 2f64.powf(((v.pitch + v.porta + bend + vib) / 12.0) as f64);
+            let step = (s.rate / sr) as f64 * 2f64.powf(((v.pitch + v.porta + bend + vib + v.xb) / 12.0) as f64);
             let (gl, gr) = {
                 let p = r.pan;
                 let a = (p + 1.0) * std::f32::consts::FRAC_PI_4;
                 (a.cos() * std::f32::consts::SQRT_2, a.sin() * std::f32::consts::SQRT_2)
             };
-            let base = r.gain * v.vel_gain * vol * 0.5 * inst.norm;
+            let base = r.gain * v.vel_gain * vol * 0.5 * inst.norm * v.xg;
             let looping = matches!(r.loop_mode, LoopMode::Continuous) || (r.loop_mode == LoopMode::Sustain && v.stage != Stage::Release);
             let (ls, le) = (r.loop_start as f64, (r.loop_end + 1) as f64);
             let end = r.end as f64;
@@ -1631,6 +1657,12 @@ impl Player {
                         sl = sl * gl_ + lin(&s.l) * gb;
                         sr_ = sr_ * gl_ + s.r.as_ref().map(|d| lin(d)).unwrap_or_else(|| lin(&s.l)) * gb;
                     }
+                }
+                if v.xlp < 0.999 {
+                    v.xz[0] += v.xlp * (sl - v.xz[0]);
+                    v.xz[1] += v.xlp * (sr_ - v.xz[1]);
+                    sl = v.xz[0];
+                    sr_ = v.xz[1];
                 }
                 out_l[i] += sl * a * gl;
                 out_r[i] += sr_ * a * gr;

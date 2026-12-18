@@ -250,6 +250,11 @@ struct Voice {
     lad: [f32; 4],
     t: f32,
     noise: u32,
+    /// per-note expression: bend (semitones), filter (octaves), gain, extra vibrato
+    xb: f32,
+    xf: f32,
+    xg: f32,
+    xv: f32,
 }
 
 #[inline]
@@ -358,6 +363,7 @@ impl Player {
             v.root = root as i16;
             v.vel = vel as f32 / 127.0;
             v.target_hz = target;
+            (v.xb, v.xf, v.xg, v.xv) = (0.0, 0.0, 1.0, 0.0);
             if self.patch.glide <= 0.0 || v.hz <= 0.0 {
                 v.hz = target;
             }
@@ -380,6 +386,7 @@ impl Player {
         v.flt.stage = 1;
         v.flt.v = 0.0;
         v.t = 0.0;
+        (v.xb, v.xf, v.xg, v.xv) = (0.0, 0.0, 1.0, 0.0);
         // random start phases: the analog "life"
         for (k, p) in v.ph.iter_mut().enumerate() {
             v.noise = v.noise.wrapping_mul(1664525).wrapping_add(1013904223 + k as u32);
@@ -402,6 +409,18 @@ impl Player {
         if self.patch.mono {
             let v = &mut self.v[0];
             v.hz = v.target_hz;
+        }
+    }
+
+    /// Per-note expression for `key` (and its stacked chord notes): bend (semitones), timbre
+    /// (0..1, 0.5 = the patch as it is: lower is darker, higher brighter), pressure (0..1:
+    /// louder, and past the middle a little vibrato).
+    pub fn expr(&mut self, key: u8, bend: f32, timbre: f32, press: f32) {
+        for v in self.v.iter_mut().filter(|v| v.root == key as i16 && v.amp.stage != 0 && v.amp.stage != 4) {
+            v.xb = bend;
+            v.xf = (timbre - 0.5) * 5.0;
+            v.xg = 0.35 + press.clamp(0.0, 1.0) * 1.3;
+            v.xv = ((press - 0.6) * 0.5).max(0.0);
         }
     }
 
@@ -492,9 +511,9 @@ impl Player {
                     let lfo = (lph * std::f32::consts::TAU).sin();
                     v.t += dt;
                     v.hz = v.target_hz + (v.hz - v.target_hz) * glide_k;
-                    let vib_amt = if v.t > pt.lfo.4 { pt.lfo.1 } else { pt.lfo.1 * v.t / pt.lfo.4.max(0.001) } + self.modw * 0.35;
+                    let vib_amt = if v.t > pt.lfo.4 { pt.lfo.1 } else { pt.lfo.1 * v.t / pt.lfo.4.max(0.001) } + self.modw * 0.35 + v.xv;
                     let penv = if pt.pitch_env.0 != 0.0 { pt.pitch_env.0 * (-v.t / pt.pitch_env.1.max(0.001)).exp() } else { 0.0 };
-                    let hz = v.hz * 2f32.powf((self.bend + lfo * vib_amt + if pt.sync { 0.0 } else { penv }) / 12.0);
+                    let hz = v.hz * 2f32.powf((self.bend + v.xb + lfo * vib_amt + if pt.sync { 0.0 } else { penv }) / 12.0);
                     let inc = (hz / sr) as f64;
                     let pw = (0.5 + lfo * pt.lfo.2 * 0.42) as f64;
                     let osc = |w: Wave, ph: &mut [f64; 9], base: usize, inc: f64| -> f32 {
@@ -551,7 +570,7 @@ impl Player {
                     let x = s1 + s2 * if pt.sync { 1.0 } else { pt.mix2 } + sub * pt.sub + nz * pt.noise;
                     // filter: cutoff × envelope × keytrack × velocity × LFO, 4-pole ladder
                     let fe = v.flt.tick(pt.f_adsr, dt);
-                    let oct = fe * pt.env_amt * (1.0 - pt.vel_filter + pt.vel_filter * v.vel) + (v.key as f32 - 60.0) / 12.0 * pt.keytrack + lfo * pt.lfo.3;
+                    let oct = fe * pt.env_amt * (1.0 - pt.vel_filter + pt.vel_filter * v.vel) + (v.key as f32 - 60.0) / 12.0 * pt.keytrack + lfo * pt.lfo.3 + v.xf;
                     let fc = (pt.cutoff * 2f32.powf(oct)).clamp(20.0, sr * 0.45);
                     let g = 1.0 - (-std::f32::consts::TAU * fc / sr).exp();
                     let fb = pt.res * 3.9;
@@ -561,7 +580,7 @@ impl Player {
                     v.lad[2] += g * (v.lad[1] - v.lad[2]);
                     v.lad[3] += g * (v.lad[2] - v.lad[3]);
                     let a = v.amp.tick(pt.a_adsr, dt);
-                    mono[i] += v.lad[3] * a * (0.4 + 0.6 * v.vel) * (1.0 + pt.res * 0.8);
+                    mono[i] += v.lad[3] * a * (0.4 + 0.6 * v.vel) * (1.0 + pt.res * 0.8) * v.xg;
                 }
                 if v.amp.stage == 0 {
                     v.key = -1;
@@ -657,6 +676,39 @@ mod tests {
         }
         eprintln!("peak {peak}");
     }
+    /// A finger's bend reaches its own note only: bend one of two notes up an octave.
+    #[test]
+    fn expression_bends_one_note() {
+        let mut pt = PATCHES[0];
+        pt.w2 = Wave::Off;
+        pt.lfo = (0.0, 0.0, 0.0, 0.0, 0.0);
+        pt.chorus = 0.0;
+        pt.echo.2 = 0.0;
+        pt.cutoff = 12000.0;
+        pt.w1 = Wave::Tri;
+        pt.sub = 0.0;
+        pt.noise = 0.0;
+        pt.res = 0.0;
+        pt.pitch_env = (0.0, 0.1);
+        pt.chord = &[];
+        pt.mono = false;
+        let crossings = |p: &mut Player| {
+            let (mut l, mut r) = (vec![0.0; 48000], vec![0.0; 48000]);
+            p.render(&mut l, &mut r);
+            l[24000..].windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count()
+        };
+        let mut p = Player::new(pt, 48000.0);
+        p.note_on(45, 100);
+        let before = crossings(&mut p);
+        p.expr(45, 12.0, 0.5, 0.5);
+        let after = crossings(&mut p);
+        assert!((after as f32 / before as f32 - 2.0).abs() < 0.15, "{before} → {after}");
+        // another key's expression leaves it alone
+        p.expr(50, -12.0, 0.5, 0.5);
+        let still = crossings(&mut p);
+        assert!((still as f32 - after as f32).abs() / (after as f32) < 0.05, "{after} → {still}");
+    }
+
     #[test]
     fn every_patch_plays() {
         for pt in BANKS.iter().flat_map(|b| b.iter()).copied() {

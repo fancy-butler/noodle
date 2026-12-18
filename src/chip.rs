@@ -217,6 +217,9 @@ struct V {
     flt: [f32; 2],
     lp: f32,
     pan: u8,
+    /// per-note expression: bend (semitones) and gain
+    xb: f32,
+    xg: f32,
 }
 
 pub struct Player {
@@ -301,6 +304,10 @@ impl Player {
                 used[i] = true;
                 let retrig = self.v[i].env.stage == 0 || self.v[i].env.stage == 4;
                 let v = &mut self.v[i];
+                if v.key != k as i16 {
+                    v.xb = 0.0;
+                    v.xg = 1.0;
+                }
                 v.key = k as i16;
                 v.vel = vel as f32 / 127.0;
                 if retrig || h <= n {
@@ -338,6 +345,14 @@ impl Player {
         self.held.retain(|h| h.0 != key);
         self.held.push((key, vel));
         self.assign();
+    }
+
+    /// Per-note expression for `key`: bend (semitones) and pressure (gain); chips have no timbre knob.
+    pub fn expr(&mut self, key: u8, bend: f32, _timbre: f32, press: f32) {
+        for v in self.v.iter_mut().filter(|v| v.key == key as i16 && v.env.stage != 0 && v.env.stage != 4) {
+            v.xb = bend;
+            v.xg = 0.35 + press.clamp(0.0, 1.0) * 1.3;
+        }
     }
 
     pub fn note_off(&mut self, key: u8) {
@@ -417,10 +432,10 @@ impl Player {
             let vib_d = if v.t_on > pt.vib.2 { pt.vib.1 } else { 0.0 } + modw * 0.4;
             let vib = (v.t_on * pt.vib.0.max(5.0) * std::f32::consts::TAU).sin() * vib_d;
             let tri = pt.osc == Osc::NesTri;
-            let f0 = 440.0 * 2f32.powf((v.key as f32 - 69.0 + bend + vib) / 12.0);
+            let f0 = 440.0 * 2f32.powf((v.key as f32 - 69.0 + bend + vib + v.xb) / 12.0);
             let f = quantize(f0, pt.quant, tri);
             let inc = (f / sr) as f64;
-            let vel_gain = if pt.steps == 16 { 0.4 + 0.6 * v.vel } else { 0.3 + 0.7 * v.vel };
+            let vel_gain = if pt.steps == 16 { 0.4 + 0.6 * v.vel } else { 0.3 + 0.7 * v.vel } * if v.xg > 0.0 { v.xg } else { 1.0 };
             let (pl, pr) = if pt.hard_pan { if v.pan == 0 { (1.0, 0.25) } else { (0.25, 1.0) } } else { (1.0, 1.0) };
             for i in 0..n {
                 let mut e = v.env.tick(pt.a, pt.d, pt.s, pt.r, dt);

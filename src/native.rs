@@ -91,6 +91,18 @@ impl Native {
         }
     }
 
+    /// Per-note expression (a finger on the Wave keyboard, or MPE): bend in semitones, timbre and
+    /// pressure 0..1 (0.5 = as played).
+    pub fn expr(&mut self, k: u8, bend: f32, timbre: f32, press: f32) {
+        match self {
+            Native::Sampler(p) => p.expr(k, bend, timbre, press),
+            Native::Chip(p) => p.expr(k, bend, timbre, press),
+            Native::Analog(p) => p.expr(k, bend, timbre, press),
+            Native::Fm(p) => p.expr(k, bend, timbre, press),
+            Native::Drums(_) | Native::Tr(_) | Native::Reed(_) => {}
+        }
+    }
+
     /// Extra gain for a sample instrument (the recorded chanter's knob); others ignore it.
     pub fn set_boost(&mut self, b: f32) {
         if let Native::Sampler(p) = self {

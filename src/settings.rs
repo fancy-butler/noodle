@@ -157,6 +157,14 @@ pub struct Settings {
     pub ear_kind: u8,
     pub ear_level: Vec<u8>,
     pub ear_style: u8,
+    /// Wave keyboard: lowest note, notes across, how pitch follows a slide (0 free, 1 settles on
+    /// notes, 2 scale notes only), and how strongly pressing/sliding up shapes the sound
+    pub wave_base: u8,
+    pub wave_span: u8,
+    pub wave_glide: u8,
+    pub wave_slide: bool,
+    /// an MPE controller (Seaboard…) is plugged in: channels 2–16 are its notes
+    pub mpe_in: bool,
     /// Flex-mod: up to six wires from a moving thing (LFO, mod wheel, breath…) to a control
     pub show_flex: bool,
     pub flex_on: bool,
@@ -542,6 +550,11 @@ impl Default for Settings {
             ear_kind: 0,
             ear_level: vec![1; 5],
             ear_style: 0,
+            wave_base: 48,
+            wave_span: 18,
+            wave_glide: 1,
+            wave_slide: true,
+            mpe_in: false,
             show_flex: false,
             flex_on: true,
             flex: Vec::new(),
@@ -810,6 +823,7 @@ impl Settings {
         p.arp_latch.store(self.arp_latch, Relaxed);
         p.arp_notes.store(self.arp_notes, Relaxed);
         p.midi_out.store(self.midi_out, Relaxed);
+        p.mpe_in.store(self.mpe_in, Relaxed);
         p.acc_vol.set(self.acc_vol);
         for (k, (rows, len)) in self.drum_slots.iter().enumerate() {
             for i in 0..DRUM_ROWS {

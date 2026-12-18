@@ -7,7 +7,8 @@
 use super::*;
 use std::collections::HashMap;
 
-const TABS: [&str; 9] = ["Keys", "Pads", "Arp", "Accordion", "Stylophone", "Record", "Hex", "Tunes", "Ear"];
+const TABS: [&str; 10] = ["Keys", "Pads", "Arp", "Accordion", "Stylo", "Record", "Hex", "Tunes", "Ear", "Wave"];
+// (the Stylophone tab is labelled Stylo: ten tabs share a phone's width)
 const WHITE: [u8; 8] = [0, 2, 4, 5, 7, 9, 11, 12];
 const KEYS12: [&str; 12] = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 
@@ -285,6 +286,7 @@ impl App {
             8 => {
                 egui::ScrollArea::vertical().show(ui, |ui| self.ear_page(ui));
             }
+            9 => self.pocket_wave(ui),
             7 => {
                 // tunes: the library, the loaded tune on a staff with its transport, reading
                 // music off a page (or a photo of one)

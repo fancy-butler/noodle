@@ -304,6 +304,12 @@ impl App {
         } else {
             self.link_listen_ui(ui);
         }
+        ui.add_space(8.0);
+        let mut mpe = self.s.mpe_in;
+        if ui.checkbox(&mut mpe, "An MPE controller is plugged in (ROLI Seaboard, LinnStrument, Noodle's Wave on a phone…)").on_hover_text("Its notes each come on a channel of their own, with their own bend, slide and pressure. MIDI channels 2–16 become its notes (so channel 10 isn't drums). Noodle switches this on by itself when the controller announces MPE.").changed() {
+            self.s.mpe_in = mpe;
+            self.p.mpe_in.store(mpe, Relaxed);
+        }
         if !cfg!(target_os = "android") {
             ui.add_space(12.0);
             ui.heading("MIDI out");

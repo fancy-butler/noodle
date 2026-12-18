@@ -82,6 +82,8 @@ mod link_ui;
 mod hex_ui;
 #[path = "ear_ui.rs"]
 mod ear_ui;
+#[path = "wave_ui.rs"]
+mod wave_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -312,12 +314,15 @@ pub struct App {
     touch_seen: bool,
     /// every finger on the screen now: touch id → where
     touches: std::collections::HashMap<u64, Pos2>,
+    /// each finger's pressure, where the screen reports it (0..1)
+    touch_force: std::collections::HashMap<u64, f32>,
     pocket: pocket_ui::Pocket,
     /// drawing Pocket this frame (screens shared with Full Noodle lay out for a phone)
     pocket_now: bool,
     /// the latency in the header: (ms shown, when it was set)
     lat_shown: (f32, f64),
     ear: ear_ui::Ear,
+    wave: wave_ui::Wave,
     /// what went wrong last time Noodle stopped, if it crashed (shown once, to send in)
     last_crash: Option<String>,
     /// Noodle's own log is showing (Setup → Noodle's log)
@@ -1054,10 +1059,12 @@ impl App {
             touch_keys: Default::default(),
             touch_seen: false,
             touches: Default::default(),
+            touch_force: Default::default(),
             pocket: Default::default(),
             pocket_now: false,
             lat_shown: (0.0, -10.0),
             ear: Default::default(),
+            wave: Default::default(),
             show_log: false,
             last_crash: std::fs::read_to_string(crate::sounds::user_dir().join("last-crash.txt")).ok().filter(|s| !s.trim().is_empty()),
             scale_on: s.scale_on,
@@ -2206,14 +2213,18 @@ impl eframe::App for App {
         // fingers on the screen: kept here for every touch-played surface
         ctx.input(|i| {
             for e in &i.events {
-                if let egui::Event::Touch { id, phase, pos, .. } = e {
+                if let egui::Event::Touch { id, phase, pos, force, .. } = e {
                     self.touch_seen = true;
                     match phase {
                         egui::TouchPhase::Start | egui::TouchPhase::Move => {
                             self.touches.insert(id.0, *pos);
+                            if let Some(f) = force {
+                                self.touch_force.insert(id.0, *f);
+                            }
                         }
                         _ => {
                             self.touches.remove(&id.0);
+                            self.touch_force.remove(&id.0);
                         }
                     }
                 }
@@ -2322,7 +2333,7 @@ impl eframe::App for App {
                     if let Some(l) = std::env::var("NOODLE_PLOOK").ok().and_then(|l| l.parse().ok()) {
                         self.s.pocket_scale_look = l;
                     }
-                    self.s.pocket_tab = if (6..=8).contains(&v) { v } else { v % 10 };
+                    self.s.pocket_tab = if (6..=9).contains(&v) { v } else { v % 10 };
                     if v == 8 {
                         let k: u8 = std::env::var("NOODLE_EARKIND").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
                         self.s.ear_kind = k;
