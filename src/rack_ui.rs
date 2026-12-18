@@ -97,7 +97,10 @@ impl App {
             7 => self.tracker_card(ui),
             8 => self.tape_card(ui),
             10 => self.stylo_card(ui),
-            11 => self.groove_card(ui),
+            11 => {
+                self.groove_card(ui);
+                self.punch_card(ui);
+            }
             12 => self.bass_card(ui),
             13 => self.pads_card(ui),
             14 => self.grain_card(ui),

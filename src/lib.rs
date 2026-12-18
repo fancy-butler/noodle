@@ -50,6 +50,7 @@ mod pipe_art;
 mod pipe_pack;
 mod rec_build;
 mod pipes;
+mod punch;
 mod reed;
 mod sampler;
 mod score;

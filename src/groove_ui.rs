@@ -318,3 +318,48 @@ impl GrooveRec {
         }
     }
 }
+
+impl App {
+    /// Punch-in effects: hold a pad and the whole mix stutters, reverses, stops like a tape…;
+    /// let go and it snaps back (two fingers: the newest wins).
+    pub(super) fn punch_card(&mut self, ui: &mut egui::Ui) {
+        let col = Color32::from_rgb(0xff, 0x4f, 0x8b);
+        self.punch_seen = Some(std::time::Instant::now());
+        card_h(ui, "PUNCH-IN", 900.0, 90.0, |ui| {
+            let k = knob_k().powf(0.8);
+            let n = crate::punch::PUNCHES.len();
+            let gap = 6.0;
+            let w = ((ui.available_width() - gap * (n as f32 - 1.0)) / n as f32).max(58.0);
+            let h = 48.0 * k;
+            let fingers = self.fingers(ui);
+            let mut held: u8 = 0;
+            let cur = self.p.punch.load(Relaxed);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::splat(gap);
+                for (i, (name, tip)) in crate::punch::PUNCHES.iter().enumerate() {
+                    let (r, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click_and_drag());
+                    let down = fingers.iter().any(|f| r.contains(*f));
+                    let id = i as u8 + 1;
+                    if down && (held == 0 || id == cur) {
+                        held = id;
+                    }
+                    let on = down;
+                    let p = ui.painter();
+                    p.rect_filled(r, 8.0, if on { col } else { card_hi() });
+                    p.rect_stroke(r, 8.0, Stroke::new(1.0_f32, col.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+                    let g = p.layout(name.to_string(), FontId::proportional(13.0 * k), if on { Color32::BLACK } else { fg() }, w - 8.0);
+                    let at = r.center() - g.size() / 2.0;
+                    p.galley(at, g, fg());
+                    resp.on_hover_text(format!("{tip} — hold it"));
+                }
+            });
+            ui.label(RichText::new("Hold a pad: the whole mix goes through it; let go and it snaps back. Repeats and the filters follow the tempo.").size(11.0).color(text_dim()));
+            if held != cur {
+                self.p.punch.store(held, Relaxed);
+            }
+            if held != 0 {
+                ui.ctx().request_repaint();
+            }
+        });
+    }
+}

@@ -331,6 +331,8 @@ pub struct App {
     pads_seen: Option<std::time::Instant>,
     /// a controller knob just turned one of the four (which, when), to show its value
     four_touched: Option<(usize, f64)>,
+    /// when the punch-in pads were last drawn: an effect held when they vanish lets go
+    punch_seen: Option<std::time::Instant>,
     /// the latency in the header: (ms shown, when it was set)
     lat_shown: (f32, f64),
     ear: ear_ui::Ear,
@@ -1081,6 +1083,7 @@ impl App {
             pocket_now: false,
             pads_seen: None,
             four_touched: None,
+            punch_seen: None,
             lat_shown: (0.0, -10.0),
             ear: Default::default(),
             wave: Default::default(),
@@ -2693,6 +2696,9 @@ impl eframe::App for App {
                     });
                 });
             }
+        }
+        if self.p.punch.load(Relaxed) != 0 && !self.punch_seen.is_some_and(|t| t.elapsed().as_secs_f32() < 0.25) {
+            self.p.punch.store(0, Relaxed);
         }
         // Learn's own sound, however the page was reached or left
         if self.s.page == 2 && self.learn_stash.is_none() {

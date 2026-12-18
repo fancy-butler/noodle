@@ -148,6 +148,8 @@ pub struct Params {
     /// the pedals beside Grit (drive): Squash (compressor), Fold (wavefolder), Crush (bits and
     /// sample rate), Flanger — each 0 = off
     pub squash: AF32,
+    /// the punch-in effect held right now (crate::punch::PUNCHES index + 1; 0 none)
+    pub punch: AtomicU8,
     pub fold: AF32,
     pub crush: AF32,
     pub flanger: AF32,
@@ -364,6 +366,7 @@ impl Params {
             resonance: AF32::new(0.1),
             drive: AF32::new(0.0),
             squash: AF32::new(0.0),
+            punch: AtomicU8::new(0),
             fold: AF32::new(0.0),
             crush: AF32::new(0.0),
             flanger: AF32::new(0.0),
@@ -807,6 +810,7 @@ pub struct Engine {
     cr_hold: [f32; 2],
     cr_n: f32,
     fl_buf: [Vec<f32>; 2],
+    punch: crate::punch::Punch,
     fl_pos: usize,
     fl_ph: f32,
     cut_s: f32,
@@ -1018,6 +1022,7 @@ impl Engine {
             cr_hold: [0.0; 2],
             cr_n: 0.0,
             fl_buf: [vec![0.0; 4096], vec![0.0; 4096]],
+            punch: crate::punch::Punch::new(sr),
             fl_pos: 0,
             fl_ph: 0.0,
             cut_s: 1.0,
@@ -3668,6 +3673,8 @@ impl Engine {
             // ---- master FX chain ----
             let song_vol = self.p.song_vol.get();
             let drive = self.p.drive.get();
+            let pfx = self.p.punch.load(Relaxed);
+            let beat_len = sr * 60.0 / self.p.bpm.get().clamp(30.0, 300.0);
             let (squash, fold, crush, flanger) = (self.p.squash.get().clamp(0.0, 1.0), self.p.fold.get().clamp(0.0, 1.0), self.p.crush.get().clamp(0.0, 1.0), self.p.flanger.get().clamp(0.0, 1.0));
             // Squash: threshold down to -30 dB, 4:1, fast attack, ~120 ms release, made up again
             let sq_thr = 10f32.powf(-squash * 30.0 / 20.0);
@@ -3835,6 +3842,7 @@ impl Engine {
                         m = [music[0] + d[0], music[1] + d[1]];
                     }
                 }
+                let m = self.punch.process(m, pfx, beat_len);
                 let pre_l = hpf(0, m[0] * master * 1.6);
                 let pre_r = hpf(1, m[1] * master * 1.6);
                 let a = pre_l.abs().max(pre_r.abs());

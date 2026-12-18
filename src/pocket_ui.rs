@@ -291,6 +291,7 @@ impl App {
 
     /// Let go of everything a touch area holds (when its tab closes).
     pub(super) fn pocket_release_all(&mut self) {
+        self.p.punch.store(0, Relaxed);
         let all: Vec<u8> = self.pocket.down.drain().flat_map(|(_, v)| v).collect();
         for k in all {
             self.send_note(k, false);
@@ -483,6 +484,8 @@ impl App {
             }
             5 => {
                 egui::ScrollArea::vertical().show(ui, |ui| {
+                    self.punch_card(ui);
+                    ui.add_space(6.0);
                     self.groove_card(ui);
                     ui.add_space(6.0);
                     self.loop_card(ui);
