@@ -88,6 +88,9 @@ pub struct Painter {
     u_screen_size: glow::UniformLocation,
     u_sampler: glow::UniformLocation,
     is_webgl_1: bool,
+    /// 32-bit indices allowed (GL, GLES 3, or GLES 2 with OES_element_index_uint); else meshes
+    /// are drawn in 16-bit pieces (old Mali-400s; patched for Noodle)
+    index_u32: bool,
     vao: crate::vao::VertexArrayObject,
     srgb_textures: bool,
     supports_srgb_framebuffer: bool,
@@ -152,9 +155,7 @@ impl Painter {
             let version = gl.get_parameter_string(glow::VERSION);
             let renderer = gl.get_parameter_string(glow::RENDERER);
             let vendor = gl.get_parameter_string(glow::VENDOR);
-            log::debug!(
-                "\nopengl version: {version}\nopengl renderer: {renderer}\nopengl vendor: {vendor}"
-            );
+            log::info!("egui_glow: OpenGL {version} · {renderer} · {vendor}");
         }
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -180,6 +181,8 @@ impl Painter {
                 extension.ends_with("ARB_framebuffer_sRGB")
             });
         log::debug!("SRGB framebuffer Support: {supports_srgb_framebuffer}");
+        let index_u32 = (!is_webgl_1 || supported_extensions.iter().any(|e| e.ends_with("OES_element_index_uint"))) && std::env::var_os("EGUI_GLOW_U16").is_none();
+        log::info!("egui_glow: 32-bit indices: {index_u32}");
 
         unsafe {
             let vert = compile_shader(
@@ -259,6 +262,7 @@ impl Painter {
                 u_screen_size,
                 u_sampler,
                 is_webgl_1,
+                index_u32,
                 vao,
                 srgb_textures,
                 supports_srgb_framebuffer,
@@ -466,6 +470,25 @@ impl Painter {
     #[inline(never)] // Easier profiling
     fn paint_mesh(&mut self, mesh: &Mesh) {
         debug_assert!(mesh.is_valid(), "Mesh is not valid");
+        if !self.index_u32 {
+            // no 32-bit indices here: draw it in pieces of at most 65536 vertices
+            if let Some(texture) = self.texture(mesh.texture_id) {
+                for m in mesh.clone().split_to_u16() {
+                    unsafe {
+                        self.gl.bind_buffer(glow::ARRAY_BUFFER, Some(self.vbo));
+                        self.gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytemuck::cast_slice(&m.vertices), glow::STREAM_DRAW);
+                        self.gl.bind_buffer(glow::ELEMENT_ARRAY_BUFFER, Some(self.element_array_buffer));
+                        self.gl.buffer_data_u8_slice(glow::ELEMENT_ARRAY_BUFFER, bytemuck::cast_slice(&m.indices), glow::STREAM_DRAW);
+                        self.gl.bind_texture(glow::TEXTURE_2D, Some(texture));
+                        self.gl.draw_elements(glow::TRIANGLES, m.indices.len() as i32, glow::UNSIGNED_SHORT, 0);
+                    }
+                    check_for_gl_error!(&self.gl, "paint_mesh (16-bit)");
+                }
+            } else {
+                log::warn!("Failed to find texture {:?}", mesh.texture_id);
+            }
+            return;
+        }
         if let Some(texture) = self.texture(mesh.texture_id) {
             unsafe {
                 self.gl.bind_buffer(glow::ARRAY_BUFFER, Some(self.vbo));
