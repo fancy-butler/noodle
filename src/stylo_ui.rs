@@ -21,7 +21,7 @@ pub(super) struct StyloState {
     /// the tab the pen is on
     note: Option<u8>,
     /// the sound you had before the pen first touched
-    prev: Option<(i32, i32)>,
+    pub(super) prev: Option<(i32, i32)>,
 }
 
 impl App {
@@ -83,10 +83,10 @@ impl App {
                 ui.separator();
                 // what the pads play, and the way back to your sound
                 if self.stylo_on() {
-                    ui.label(RichText::new("Pads play: Stylophone").color(text_dim()));
+                    ui.label(RichText::new("Pen plays: Stylophone").color(text_dim()));
                     if let Some(p) = self.stylo.prev {
                         let name = self.preset_name(p);
-                        if ui.button(format!("↩ Back to {name}")).on_hover_text("Put your sound back; the pads then play that").clicked() {
+                        if ui.button(format!("↩ Back to {name}")).on_hover_text("Put your sound back; the pen then plays that").clicked() {
                             self.stylo_off();
                             self.stylo.prev = None;
                             self.set_preset(false, p);
@@ -94,8 +94,8 @@ impl App {
                     }
                 } else {
                     let name = self.preset_name(self.s.main);
-                    ui.label(RichText::new(format!("Pads play: {name}")).color(text_dim()));
-                    if ui.button("🔌 Stylophone voice").on_hover_text("Put the stylophone's own buzz back on the pads").clicked() {
+                    ui.label(RichText::new(format!("Pen plays: {name}")).color(text_dim()));
+                    if ui.button("🔌 Stylophone voice").on_hover_text("Put the stylophone's own buzz back on the pen").clicked() {
                         self.stylo.prev = Some(self.s.main);
                         let to = self.stylo_voice();
                         self.set_preset(false, to);

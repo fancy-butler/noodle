@@ -7,8 +7,133 @@
 use super::*;
 use std::collections::HashMap;
 
-const TABS: [&str; 10] = ["Keys", "Pads", "Arp", "Accordion", "Stylo", "Record", "Hex", "Tunes", "Ear", "Wave"];
-// (the Stylophone tab is labelled Stylo: ten tabs share a phone's width)
+/// The instruments (things your fingers play), by their tab number: (tab, name, what it is)
+pub(super) const SURFACES: [(u8, &str, &str); 8] = [
+    (0, "Keys", "Piano keys, one or two rows"),
+    (1, "Pads", "One finger, one chord"),
+    (2, "Arp", "Keys that arpeggiate what you hold"),
+    (3, "Accordion", "Treble buttons and Stradella basses"),
+    (4, "Stylophone", "The metal strip and stylus"),
+    (6, "Hex", "Same shape in every key (Lumatone)"),
+    (9, "Wave", "Slide, press, wiggle (Seaboard)"),
+    (10, "Harpejji", "Strings in tones, frets in semitones"),
+];
+/// Everything else, on the right of the bar: (tab, name)
+const PLACES: [(u8, &str); 3] = [(5, "Record"), (7, "Tunes"), (8, "Ear")];
+
+fn surface_name(tab: u8) -> &'static str {
+    SURFACES.iter().find(|s| s.0 == tab).map(|s| s.1).unwrap_or("Keys")
+}
+
+/// A little picture of each instrument, for its gallery card and the bar's button.
+pub(super) fn surface_icon(p: &egui::Painter, r: Rect, tab: u8, on: bool) {
+    let ink = if on { Color32::BLACK } else { Color32::from_gray(225) };
+    let dim = if on { Color32::from_black_alpha(140) } else { Color32::from_gray(120) };
+    let accent = if on { Color32::BLACK } else { YOURS };
+    let s = r.width().min(r.height());
+    let c = r.center();
+    let r = Rect::from_center_size(c, Vec2::new(r.width().min(s * 1.6), s));
+    match tab {
+        0 | 2 => {
+            // piano keys (the arp: with a rising run of dots above)
+            let keys = if tab == 2 { Rect::from_min_max(Pos2::new(r.left(), r.center().y), r.max) } else { r };
+            let w = keys.width() / 7.0;
+            for i in 0..7 {
+                let k = Rect::from_min_size(Pos2::new(keys.left() + i as f32 * w, keys.top()), Vec2::new(w - 1.0, keys.height()));
+                p.rect_filled(k, 1.5, ink);
+            }
+            for i in [0, 1, 3, 4, 5] {
+                let k = Rect::from_min_size(Pos2::new(keys.left() + (i as f32 + 0.68) * w, keys.top()), Vec2::new(w * 0.62, keys.height() * 0.6));
+                p.rect_filled(k, 1.0, if on { YOURS } else { Color32::from_gray(30) });
+            }
+            if tab == 2 {
+                for i in 0..5 {
+                    let x = r.left() + w * (0.8 + i as f32 * 1.35);
+                    let y = r.center().y - 4.0 - i as f32 * (r.height() * 0.08);
+                    p.circle_filled(Pos2::new(x, y), (s * 0.06).max(2.0), accent);
+                }
+            }
+        }
+        1 => {
+            let (cols, rows) = (4, 2);
+            let w = r.width() / cols as f32;
+            let h = r.height() / rows as f32;
+            let tints = [YOURS, Color32::from_rgb(0x4f, 0xc8, 0xff), Color32::from_rgb(0x9a, 0xe6, 0x6e), Color32::from_rgb(0xc7, 0x8b, 0xff)];
+            for y in 0..rows {
+                for x in 0..cols {
+                    let k = Rect::from_min_size(Pos2::new(r.left() + x as f32 * w, r.top() + y as f32 * h), Vec2::new(w, h)).shrink(2.0);
+                    p.rect_filled(k, 3.0, if on { ink } else { tints[(x + y) % 4] });
+                }
+            }
+        }
+        3 => {
+            // staggered rows of buttons
+            let d = r.height() / 4.0;
+            for row in 0..4 {
+                let off = if row % 2 == 1 { d * 0.5 } else { 0.0 };
+                let mut x = r.left() + d * 0.5 + off;
+                while x < r.right() - d * 0.4 {
+                    p.circle_filled(Pos2::new(x, r.top() + d * (row as f32 + 0.5)), d * 0.4, if row == 1 { accent } else { ink });
+                    x += d;
+                }
+            }
+        }
+        4 => {
+            // the strip and the stylus
+            let strip = Rect::from_center_size(Pos2::new(c.x, c.y + s * 0.18), Vec2::new(r.width(), s * 0.3));
+            p.rect_filled(strip, 2.0, Color32::from_gray(if on { 40 } else { 170 }));
+            let n = 10;
+            for i in 1..n {
+                let x = strip.left() + strip.width() * i as f32 / n as f32;
+                p.line_segment([Pos2::new(x, strip.top()), Pos2::new(x, strip.bottom())], Stroke::new(1.0_f32, dim));
+            }
+            p.line_segment([Pos2::new(c.x + s * 0.05, strip.center().y), Pos2::new(c.x + s * 0.45, r.top())], Stroke::new((s * 0.07).max(2.0), accent));
+        }
+        6 => {
+            let d = r.height() / 3.2;
+            let mut col = 0;
+            let mut x = r.left() + d * 0.5;
+            while x < r.right() - d * 0.3 {
+                let off = if col % 2 == 1 { d * 0.5 } else { 0.0 };
+                let mut y = r.bottom() - d * 0.5 - off;
+                while y > r.top() + d * 0.3 {
+                    p.circle_filled(Pos2::new(x, y), d * 0.42, if (col + (y as i32 / 7)) % 5 == 0 { accent } else { ink });
+                    y -= d;
+                }
+                x += d * 0.9;
+                col += 1;
+            }
+        }
+        9 => {
+            // a ribbon of keys with a bending line through it
+            p.rect_filled(r.shrink2(Vec2::new(0.0, s * 0.12)), 4.0, if on { Color32::from_black_alpha(60) } else { Color32::from_gray(55) });
+            let pts: Vec<Pos2> = (0..=30).map(|i| {
+                let t = i as f32 / 30.0;
+                Pos2::new(r.left() + t * r.width(), c.y + (t * 12.0).sin() * s * 0.18 * (1.0 - t * 0.5))
+            }).collect();
+            p.add(egui::Shape::line(pts, Stroke::new((s * 0.07).max(2.0), accent)));
+        }
+        10 => {
+            // wood, strings, piano-coloured markers on the diagonal
+            p.rect_filled(r, 3.0, if on { Color32::from_rgb(0xe8, 0xc2, 0x8a) } else { Color32::from_rgb(0xc9, 0x9a, 0x5e) });
+            let ns = 8;
+            let w = r.width() / ns as f32;
+            let nf = 5;
+            let h = r.height() / nf as f32;
+            for i in 0..ns {
+                for f in 0..nf {
+                    let pc = (2 * i + f) % 12;
+                    let black = matches!(pc, 1 | 3 | 6 | 8 | 10);
+                    let t = Rect::from_center_size(Pos2::new(r.left() + (i as f32 + 0.55) * w, r.bottom() - (f as f32 + 0.5) * h), Vec2::new(w * 0.4, h * 0.45));
+                    p.rect_filled(t, 0.0, if black { Color32::from_gray(25) } else { Color32::from_gray(245) });
+                }
+                let x = r.left() + (i as f32 + 0.2) * w;
+                p.line_segment([Pos2::new(x, r.top()), Pos2::new(x, r.bottom())], Stroke::new(1.2_f32, Color32::from_gray(90)));
+            }
+        }
+        _ => {}
+    }
+}
 const WHITE: [u8; 8] = [0, 2, 4, 5, 7, 9, 11, 12];
 const KEYS12: [&str; 12] = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 
@@ -58,6 +183,8 @@ pub(super) struct Pocket {
     pub(super) midi_open: bool,
     /// the Shape screen (the synth in plain words) is open
     pub(super) shape_open: bool,
+    /// the instrument gallery is open
+    pub(super) gallery: bool,
 }
 
 impl App {
@@ -254,19 +381,11 @@ impl App {
             return;
         }
         // ---- the tabs ------------------------------------------------------------------------
-        egui::TopBottomPanel::top("pocket_tabs").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 6, right: 6, top: 0, bottom: 4 })).show(ctx, |ui| {
-            ui.columns(TABS.len(), |cols| {
-                for (i, t) in TABS.iter().enumerate() {
-                    let on = self.s.pocket_tab == i as u8;
-                    let b = egui::Button::new(RichText::new(*t).size(15.0).color(if on { Color32::BLACK } else { fg() }))
-                        .fill(if on { Color32::from_rgb(0xff, 0x8c, 0x2a) } else { card_hi() })
-                        .min_size(Vec2::new(cols[i].available_width(), 36.0));
-                    if cols[i].add(b).clicked() && !on {
-                        self.pocket_tab(i as u8);
-                    }
-                }
-            });
-        });
+        if self.pocket.gallery {
+            self.pocket_gallery(ctx);
+            return;
+        }
+        self.pocket_bar(ctx);
         // the tab's own state, kept right whichever way we got here
         let tab = self.s.pocket_tab;
         // the scale picked here is the arp's mode for Mode chord / Mode run too
@@ -276,6 +395,13 @@ impl App {
             self.p.scale_mask.store(m, Relaxed);
         }
         self.s.pads_on = tab == 1;
+        if tab == 1 && !self.can_chord(self.s.main) {
+            // a one-note-at-a-time sound got onto the pads (a quick slot, Recent…): swap it
+            let to = self.chord_fallback();
+            let was = self.preset_name(self.s.main);
+            self.set_preset(false, to);
+            self.notice(format!("{was} plays one note at a time — the pads need a sound that plays chords"), YOURS, 4.0);
+        }
         // the arpeggiator belongs to the Arp tab: on the other tabs your fingers play plain notes
         let arp_want = tab == 2 && self.s.pocket_arp;
         if self.p.arp_on.load(Relaxed) != arp_want {
@@ -306,6 +432,7 @@ impl App {
                 self.stylo_pocket(ui);
             }
             6 => self.pocket_hex(ui),
+            10 => self.pocket_harpejji(ui),
             8 => {
                 egui::ScrollArea::vertical().show(ui, |ui| self.ear_page(ui));
             }
@@ -426,7 +553,161 @@ impl App {
         ui.label(RichText::new(tip).size(11.5).color(text_dim()));
     }
 
+    /// The bar under the header: the instrument you're playing (tap: all the instruments), the
+    /// ones you played lately, and Record, Tunes and Ear.
+    fn pocket_bar(&mut self, ctx: &egui::Context) {
+        let orange = Color32::from_rgb(0xff, 0x8c, 0x2a);
+        let cur = self.s.pocket_tab;
+        let playing = SURFACES.iter().any(|s| s.0 == cur);
+        // the instrument the big button shows: this one, or the last one played
+        let inst = if playing { cur } else { self.s.pocket_recent.first().copied().filter(|t| SURFACES.iter().any(|s| s.0 == *t)).unwrap_or(0) };
+        egui::TopBottomPanel::top("pocket_tabs").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 6, right: 6, top: 0, bottom: 4 })).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                let h = 38.0;
+                // the instrument: a picture, its name, and a chevron
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(190.0, h), Sense::click());
+                let p = ui.painter();
+                p.rect_filled(r, 6.0, if playing { orange } else { card_hi() });
+                surface_icon(p, Rect::from_min_size(r.min + Vec2::new(8.0, 7.0), Vec2::new(36.0, h - 14.0)), inst, playing);
+                let ink = if playing { Color32::BLACK } else { fg() };
+                p.text(Pos2::new(r.left() + 54.0, r.center().y), Align2::LEFT_CENTER, surface_name(inst), FontId::proportional(16.0), ink);
+                let cx = r.right() - 18.0;
+                let cy = r.center().y;
+                p.add(egui::Shape::convex_polygon(vec![Pos2::new(cx - 6.0, cy - 3.0), Pos2::new(cx + 6.0, cy - 3.0), Pos2::new(cx, cy + 4.0)], ink, Stroke::NONE));
+                if resp.on_hover_text("Choose what to play: keys, pads, accordion, stylophone, hex, wave, harpejji…").clicked() {
+                    if playing {
+                        self.pocket.gallery = true;
+                    } else {
+                        self.pocket_tab(inst);
+                    }
+                }
+                // the instruments played lately, a tap away
+                let recent: Vec<u8> = self.s.pocket_recent.iter().copied().filter(|t| *t != inst && SURFACES.iter().any(|s| s.0 == *t)).take(3).collect();
+                for t in recent {
+                    let (r, resp) = ui.allocate_exact_size(Vec2::new(44.0, h), Sense::click());
+                    let p = ui.painter();
+                    p.rect_filled(r, 6.0, bg());
+                    surface_icon(p, r.shrink2(Vec2::new(7.0, 9.0)), t, false);
+                    if resp.on_hover_text(surface_name(t)).clicked() {
+                        self.pocket_tab(t);
+                    }
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    for (t, name) in PLACES.iter().rev() {
+                        let on = cur == *t;
+                        let b = egui::Button::new(RichText::new(*name).size(15.0).color(if on { Color32::BLACK } else { fg() }))
+                            .fill(if on { orange } else { card_hi() })
+                            .min_size(Vec2::new(92.0, h));
+                        if ui.add(b).clicked() && !on {
+                            self.pocket_tab(*t);
+                        }
+                    }
+                });
+            });
+        });
+    }
+
+    /// All the instruments, as big cards with a picture: tap one to play it.
+    fn pocket_gallery(&mut self, ctx: &egui::Context) {
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::same(10))).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.heading("What do you want to play?");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new(RichText::new("Close").size(15.0)).min_size(Vec2::new(90.0, 36.0))).clicked() {
+                        self.pocket.gallery = false;
+                    }
+                });
+            });
+            ui.add_space(6.0);
+            let area = ui.available_rect_before_wrap();
+            let cols = if area.width() > area.height() * 1.4 { 4 } else { 2 };
+            let rows = SURFACES.len().div_ceil(cols);
+            let gap = 8.0;
+            let cw = (area.width() - gap * (cols - 1) as f32) / cols as f32;
+            let ch = ((area.height() - gap * (rows - 1) as f32) / rows as f32).min(cw * 0.9);
+            let mut pick = None;
+            for (i, (t, name, blurb)) in SURFACES.iter().enumerate() {
+                let r = Rect::from_min_size(Pos2::new(area.left() + (i % cols) as f32 * (cw + gap), area.top() + (i / cols) as f32 * (ch + gap)), Vec2::new(cw, ch));
+                let resp = ui.interact(r, ui.id().with(("surf", i)), Sense::click());
+                let on = self.s.pocket_tab == *t;
+                let p = ui.painter();
+                p.rect_filled(r, 10.0, if resp.hovered() { card_hi() } else { panel() });
+                if on {
+                    p.rect_stroke(r, 10.0, Stroke::new(2.5_f32, YOURS), egui::StrokeKind::Inside);
+                }
+                let text_h = 42.0;
+                let pic = Rect::from_min_max(r.min + Vec2::new(14.0, 12.0), Pos2::new(r.right() - 14.0, r.bottom() - text_h - 6.0));
+                surface_icon(p, pic, *t, false);
+                p.text(Pos2::new(r.left() + 12.0, r.bottom() - text_h + 4.0), Align2::LEFT_TOP, *name, FontId::proportional(16.0), if on { YOURS } else { fg() });
+                let g = p.layout(blurb.to_string(), FontId::proportional(11.5), text_dim(), r.width() - 24.0);
+                p.galley(Pos2::new(r.left() + 12.0, r.bottom() - text_h + 23.0), g, text_dim());
+                if resp.clicked() {
+                    pick = Some(*t);
+                }
+            }
+            if let Some(t) = pick {
+                self.pocket.gallery = false;
+                self.pocket_tab(t);
+            }
+        });
+    }
+
+    /// Can this sound play a chord? Not the stylophone or the mono leads, not a solo wind or a
+    /// solo string, not drums or sound effects.
+    pub(super) fn can_chord(&self, bp: (i32, i32)) -> bool {
+        let (bank, prog) = bp;
+        match bank {
+            sounds::MY_BANK => self.s.my_sounds.get(prog as usize).map(|m| m.base).filter(|b| b.0 != sounds::MY_BANK).map(|b| self.can_chord(b)).unwrap_or(true),
+            b if (sounds::SYNTH_BANK..sounds::FM_BANK).contains(&b) => crate::analog::BANKS.get((b - sounds::SYNTH_BANK) as usize).and_then(|k| k.get(prog as usize)).map(|p| !p.mono).unwrap_or(true),
+            sounds::SAMPLE_BANK => !crate::sampler::name_is_mono(&self.preset_name(bp)),
+            sounds::CHIP_BANK | sounds::FM_BANK => true,
+            128 => false,
+            // General MIDI: solo violin to contrabass, the reeds and pipes, bagpipe, fiddle and
+            // shanai, and the percussion and effects can't
+            _ => !matches!(prog, 40..=43 | 64..=79 | 109..=111 | 112..=127),
+        }
+    }
+
+    /// A chord sound for the pads when they have none: the newest you've played, or a piano.
+    fn chord_fallback(&self) -> (i32, i32) {
+        self.s.recent.iter().copied().find(|bp| self.can_chord(*bp) && self.presets.iter().any(|p| (p.bank, p.prog) == *bp)).unwrap_or((0, 0))
+    }
+
     fn pocket_tab(&mut self, t: u8) {
+        // each instrument keeps its own sound: remember the one you're leaving's, bring back the
+        // new one's (the pads only take a sound that plays chords)
+        let old = self.s.pocket_tab;
+        if old != t {
+            if SURFACES.iter().any(|s| s.0 == old) {
+                let m = self.s.main;
+                self.s.surf_sound.retain(|s| s.0 != old);
+                self.s.surf_sound.push((old, m.0, m.1));
+            }
+            if SURFACES.iter().any(|s| s.0 == t) {
+                let mine = self.s.surf_sound.iter().find(|s| s.0 == t).map(|s| (s.1, s.2));
+                let want = match mine {
+                    Some(bp) if t != 1 || self.can_chord(bp) => Some(bp),
+                    _ if t == 1 && !self.can_chord(self.s.main) => Some(self.chord_fallback()),
+                    _ => None,
+                };
+                if let Some(bp) = want.filter(|bp| *bp != self.s.main) {
+                    self.set_preset(false, bp);
+                }
+                if old == 4 {
+                    // off the stylophone: its "back to your sound" has nothing to go back to
+                    self.stylo.prev = None;
+                }
+            }
+        }
+        // the recent list: the one you're leaving, then the one you're going to (newest first)
+        for k in [self.s.pocket_tab, t] {
+            if SURFACES.iter().any(|s| s.0 == k) {
+                self.s.pocket_recent.retain(|r| *r != k);
+                self.s.pocket_recent.insert(0, k);
+                self.s.pocket_recent.truncate(6);
+            }
+        }
         self.pocket_release_all();
         if self.s.pocket_tab == 3 && self.acc_mode {
             self.exit_accordion();

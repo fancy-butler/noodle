@@ -80,6 +80,8 @@ mod pocket_ui;
 mod link_ui;
 #[path = "hex_ui.rs"]
 mod hex_ui;
+#[path = "harpejji_ui.rs"]
+mod harpejji_ui;
 #[path = "ear_ui.rs"]
 mod ear_ui;
 #[path = "wave_ui.rs"]
@@ -2361,7 +2363,10 @@ impl eframe::App for App {
                     if let Some(l) = std::env::var("NOODLE_PLOOK").ok().and_then(|l| l.parse().ok()) {
                         self.s.pocket_scale_look = l;
                     }
-                    self.s.pocket_tab = if (6..=9).contains(&v) { v } else { v % 10 };
+                    self.s.pocket_tab = if (6..=10).contains(&v) { v } else { v % 10 };
+                    if std::env::var_os("NOODLE_GALLERY").is_some() {
+                        self.pocket.gallery = true;
+                    }
                     if v == 8 {
                         let k: u8 = std::env::var("NOODLE_EARKIND").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
                         self.s.ear_kind = k;

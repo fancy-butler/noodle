@@ -160,6 +160,16 @@ pub struct Settings {
     pub hex_size: u8,
     pub hex_lock: u8,
     pub hex_base: u8,
+    /// Pocket: the instruments played lately (tab numbers, newest first), for quick switching
+    pub pocket_recent: Vec<u8>,
+    /// Pocket: each instrument's own sound (tab, bank, program), so the stylophone's buzz stays
+    /// on the stylophone and the pads keep a sound that plays chords
+    pub surf_sound: Vec<(u8, i32, i32)>,
+    /// Harpejji: strings, lowest note, markers in piano colours (0) or scale colours (1), names
+    pub harp_strings: u8,
+    pub harp_base: u8,
+    pub harp_look: u8,
+    pub harp_names: bool,
     /// ear training: intervals / chords / scales, the level of each, how it's played
     pub ear_kind: u8,
     pub ear_level: Vec<u8>,
@@ -564,6 +574,12 @@ impl Default for Settings {
             hex_size: 1,
             hex_lock: 0,
             hex_base: 41,
+            pocket_recent: Vec::new(),
+            surf_sound: Vec::new(),
+            harp_strings: 16,
+            harp_base: 36,
+            harp_look: 0,
+            harp_names: true,
             ear_kind: 0,
             ear_level: vec![1; 5],
             ear_style: 0,

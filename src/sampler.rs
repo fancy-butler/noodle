@@ -671,12 +671,7 @@ pub fn load(path: &Path) -> Result<Instrument, String> {
     };
     // wind instruments play legato, one note at a time
     let n = inst.name.to_lowercase() + &path.to_string_lossy().to_lowercase();
-    inst.mono = ["flute", "whistle", "recorder", "oboe", "clarinet", "bassoon", "sax", "horn", "trumpet", "trombone", "tuba", "pipe", "chanter", "ocarina", "piccolo", "duduk", "quena", "suling", "shakuhachi", "fife", "cornet", "euphonium", "sopilka", "kaval", "ney", "bansuri"]
-        .iter()
-        .any(|w| n.contains(w))
-        && !n.contains("organ")
-        && !n.contains("ens")
-        && !n.contains("section");
+    inst.mono = name_is_mono(&n);
     order_layers(&mut inst);
     // recordings that came out dull next to the rest (the VSCO clarinet: close-miked, dark,
     // and its loud layer is the only one with any edge): a presence lift
@@ -2052,4 +2047,16 @@ mod oc_probe {
             println!("vel {vel:3}  rms {:6.1} dB  hf/rms {:.3}", 20.0 * rms.log10(), d.sqrt() / rms);
         }
     }
+}
+
+/// Wind instruments play legato, one note at a time: is this name one of them? (an organ, an
+/// ensemble or a section plays chords)
+pub fn name_is_mono(name: &str) -> bool {
+    let n = name.to_lowercase();
+    ["flute", "whistle", "recorder", "oboe", "clarinet", "bassoon", "sax", "horn", "trumpet", "trombone", "tuba", "pipe", "chanter", "ocarina", "piccolo", "duduk", "quena", "suling", "shakuhachi", "fife", "cornet", "euphonium", "sopilka", "kaval", "ney", "bansuri"]
+        .iter()
+        .any(|w| n.contains(w))
+        && !n.contains("organ")
+        && !n.contains("ens")
+        && !n.contains("section")
 }

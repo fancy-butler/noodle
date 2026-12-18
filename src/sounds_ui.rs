@@ -187,6 +187,12 @@ impl App {
                 } else {
                     list.into_iter().filter(|i| in_chip(&self.presets[*i], &self.s.favorites, &self.s.recent)).collect()
                 };
+                // on the pads (phone), only the sounds that can play a chord
+                let pads = !layer && self.s.pocket_tab == 1 && self.pocket_on(ui.ctx());
+                let list: Vec<usize> = if pads { list.into_iter().filter(|i| self.can_chord((self.presets[*i].bank, self.presets[*i].prog))).collect() } else { list };
+                if pads {
+                    ui.label(RichText::new("The pads' own sound — showing sounds that can play chords").size(12.0).color(text_dim()));
+                }
                 let q: Vec<String> = self.sound_search.to_lowercase().split_whitespace().map(|w| w.to_string()).collect();
                 let list: Vec<usize> = if q.is_empty() {
                     list
