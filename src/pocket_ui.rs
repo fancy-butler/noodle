@@ -7,7 +7,7 @@
 use super::*;
 use std::collections::HashMap;
 
-const TABS: [&str; 7] = ["Keys", "Pads", "Arp", "Accordion", "Stylophone", "Record", "Hex"];
+const TABS: [&str; 9] = ["Keys", "Pads", "Arp", "Accordion", "Stylophone", "Record", "Hex", "Tunes", "Ear"];
 const WHITE: [u8; 8] = [0, 2, 4, 5, 7, 9, 11, 12];
 const KEYS12: [&str; 12] = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 
@@ -154,6 +154,7 @@ impl App {
     }
 
     pub(super) fn pocket(&mut self, ctx: &egui::Context) {
+        self.dock = None;
         // ---- the top: sound, note, chord, sustain, MIDI, the way out --------------------------
         egui::TopBottomPanel::top("pocket_top").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin::symmetric(8, 6))).show(ctx, |ui| {
             ui.horizontal(|ui| {
@@ -281,6 +282,30 @@ impl App {
                 self.stylo_pocket(ui);
             }
             6 => self.pocket_hex(ui),
+            8 => {
+                egui::ScrollArea::vertical().show(ui, |ui| self.ear_page(ui));
+            }
+            7 => {
+                // tunes: the library, the loaded tune on a staff with its transport, reading
+                // music off a page (or a photo of one)
+                ui.horizontal_wrapped(|ui| {
+                    let b = |s: &str| egui::Button::new(RichText::new(s).size(15.0)).min_size(Vec2::new(0.0, 36.0));
+                    if crate::platform::HAS_CAMERA && ui.add(b("📸 Scan music")).on_hover_text("Photograph a page of jianpu: Noodle reads it into a tune you can play, arrange and see on a staff").clicked() {
+                        self.s.tunes_lib = true;
+                        self.tunes_prac = false;
+                        self.tune_tab = 1;
+                        crate::pick::camera();
+                    }
+                    if ui.add(b("📄 Read a page (photo, scan, PDF)")).clicked() {
+                        self.s.tunes_lib = true;
+                        self.tunes_prac = false;
+                        self.tune_tab = 1;
+                        crate::pick::request(crate::pick::Kind::JianpuPage, "A page of jianpu", "Page", &["pdf", "png", "jpg", "jpeg", "gif"], false);
+                    }
+                    ui.label(RichText::new("Jianpu (numbered notation) for now; staff notation is coming.").size(12.0).color(text_dim()));
+                });
+                self.tunes_page(ui);
+            }
             5 => {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     self.groove_card(ui);
@@ -301,6 +326,10 @@ impl App {
                 }
             }
         });
+        if tab == 7 {
+            // the library is a window pinned over the tab's area (as on the Tunes page)
+            self.tunes_window(ctx);
+        }
     }
 
     /// The arpeggiator's controls, as rows of big buttons.

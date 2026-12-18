@@ -80,6 +80,8 @@ mod pocket_ui;
 mod link_ui;
 #[path = "hex_ui.rs"]
 mod hex_ui;
+#[path = "ear_ui.rs"]
+mod ear_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -313,6 +315,9 @@ pub struct App {
     pocket: pocket_ui::Pocket,
     /// drawing Pocket this frame (screens shared with Full Noodle lay out for a phone)
     pocket_now: bool,
+    /// the latency in the header: (ms shown, when it was set)
+    lat_shown: (f32, f64),
+    ear: ear_ui::Ear,
     // scale trainer
     scale_on: bool,
     walk: bool,
@@ -1047,6 +1052,8 @@ impl App {
             touches: Default::default(),
             pocket: Default::default(),
             pocket_now: false,
+            lat_shown: (0.0, -10.0),
+            ear: Default::default(),
             scale_on: s.scale_on,
             walk: false,
             walk_seq: vec![],
@@ -2309,7 +2316,12 @@ impl eframe::App for App {
                     if let Some(l) = std::env::var("NOODLE_PLOOK").ok().and_then(|l| l.parse().ok()) {
                         self.s.pocket_scale_look = l;
                     }
-                    self.s.pocket_tab = if v == 6 { 6 } else { v % 10 };
+                    self.s.pocket_tab = if (6..=8).contains(&v) { v } else { v % 10 };
+                    if v == 8 {
+                        self.s.ear_kind = 1;
+                        self.s.ear_level[1] = 3;
+                        self.ear_new();
+                    }
                     self.s.pocket_rows = if v / 10 == 1 { 2 } else { 1 };
                     self.s.pocket_scale = match v / 10 { 2 => 1, 3 => 2, _ => 0 };
                     if self.s.pocket_scale > 0 {

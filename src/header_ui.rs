@@ -472,11 +472,18 @@ impl App {
         }
         ui.interact(mr, ui.id().with("outmeter"), Sense::hover()).on_hover_text("Noodle's output level. Green and yellow are normal. Red = louder than the ceiling, so the limiter is turning it down (cleanly; the outline stays lit for 2 s). Distortion while this is green or yellow is happening after Noodle: the interface or the speakers.");
         let cpu = self.p.cpu.get();
-        ui.label(RichText::new(format!("DSP {:.0}%", cpu * 100.0)).size(11.0).color(if cpu > 0.7 { BAD } else { text_dim() }));
+        // fixed width, so a changing number doesn't shove the bar about
+        ui.add_sized(Vec2::new(52.0, 16.0), egui::Label::new(RichText::new(format!("DSP {:.0}%", cpu * 100.0)).size(11.0).color(if cpu > 0.7 { BAD } else { text_dim() })));
         let ok = self.p.audio_ok.load(Relaxed);
         let frames = self.p.audio_frames.load(Relaxed);
         let sr = self.p.sample_rate.load(Relaxed).max(1);
-        let ms = frames as f32 * 1000.0 / sr as f32;
+        let ms_now = frames as f32 * 1000.0 / sr as f32;
+        // some systems (Android) hand over a different block size every callback: show the
+        // largest of the last few seconds, so the label holds still
+        if ms_now > self.lat_shown.0 + 0.05 || now - self.lat_shown.1 > 3.0 {
+            self.lat_shown = (ms_now, now);
+        }
+        let ms = self.lat_shown.0;
         let label = match (&self.audio_info, ok) {
             (Ok(a), true) => RichText::new(format!("🔊 {a} · {ms:.1} ms ▾")).size(11.0).color(if ms > 12.0 { YOURS } else { text_dim() }),
             (Ok(_), false) => RichText::new("🔇 Audio stalled ▾").size(11.0).color(BAD),

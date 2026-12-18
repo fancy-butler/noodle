@@ -42,7 +42,10 @@ impl App {
             {
                 crate::pick::request(crate::pick::Kind::JianpuPage, "A page of jianpu", "Page", &["pdf", "png", "jpg", "jpeg", "gif"], false);
             }
-            if let Some(f) = crate::pick::take(crate::pick::Kind::JianpuPage).and_then(|v| v.into_iter().next()) {
+            if crate::platform::HAS_CAMERA && ui.add_enabled(!busy, egui::Button::new(RichText::new("📸 Take a photo").size(14.0))).on_hover_text("Photograph the page: straight on, the whole page in the frame, evenly lit").clicked() {
+                crate::pick::camera();
+            }
+            if let Some(f) = crate::pick::take(crate::pick::Kind::JianpuPage).or_else(|| crate::pick::take(crate::pick::Kind::Camera)).and_then(|v| v.into_iter().next()) {
                 self.jp_read_start(f, ui.ctx());
             }
             if busy {

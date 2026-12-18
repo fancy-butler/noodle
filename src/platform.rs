@@ -161,6 +161,19 @@ pub fn open_picker(id: i32, exts: &[String], many: bool) -> bool {
     android::call_picker(id, &mimes, many).is_ok()
 }
 
+/// The phone's camera app, saving its photo where Noodle can read it. false if there's none.
+#[cfg(target_os = "android")]
+pub fn open_camera(id: i32) -> bool {
+    android::call_int("openCamera", id).is_ok()
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn open_camera(_id: i32) -> bool {
+    false
+}
+
+pub const HAS_CAMERA: bool = cfg!(target_os = "android");
+
 /// Open a web page (or a download) in the phone's browser.
 #[cfg(target_os = "android")]
 pub fn open_url(url: &str) {
@@ -186,6 +199,15 @@ mod android {
         let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
         let js = env.new_string(s)?;
         env.call_method(&activity, method, "(Ljava/lang/String;)V", &[JValue::Object(&js)])?;
+        Ok(())
+    }
+
+    pub fn call_int(method: &str, v: i32) -> Result<(), jni::errors::Error> {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
+        let mut env = vm.attach_current_thread()?;
+        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+        env.call_method(&activity, method, "(I)V", &[JValue::Int(v)])?;
         Ok(())
     }
 

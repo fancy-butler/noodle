@@ -393,9 +393,41 @@ public class MainActivity extends NativeActivity {
         });
     }
 
+    // ---- the camera ---------------------------------------------------------------------------
+
+    private File shot;
+    private int shotId = -1;
+
+    /** Called from the native side: take a photo for request `id` (a page of music to read). */
+    public void openCamera(final int id) {
+        main.post(() -> {
+            String name = "page-" + System.currentTimeMillis() + ".jpg";
+            shot = new File(ShotProvider.dir(this), name);
+            shotId = id;
+            Uri uri = Uri.parse("content://" + ShotProvider.AUTHORITY + "/" + name);
+            Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+            i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri);
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(android.content.ClipData.newRawUri("", uri));
+            try {
+                startActivityForResult(i, 5000);
+            } catch (Exception e) {
+                shot = null;
+                nativePicked(id, new String[0]);
+            }
+        });
+    }
+
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == 5000) {
+            File f = shot;
+            shot = null;
+            boolean ok = result == RESULT_OK && f != null && f.length() > 0;
+            nativePicked(shotId, ok ? new String[]{f.getAbsolutePath()} : new String[0]);
+            return;
+        }
         if (request < 4000 || request > 4100) return;
         final int id = request - 4000;
         final List<Uri> uris = new ArrayList<>();

@@ -21,6 +21,8 @@ pub enum Kind {
     Recording,
     /// Paste → read jianpu from a page
     JianpuPage,
+    /// a photo straight from the phone's camera
+    Camera,
 }
 
 impl Kind {
@@ -28,7 +30,7 @@ impl Kind {
         self as i32
     }
     pub fn from_id(i: i32) -> Option<Kind> {
-        [Kind::Tunes, Kind::Recordings, Kind::Recording, Kind::JianpuPage].into_iter().find(|k| k.id() == i)
+        [Kind::Tunes, Kind::Recordings, Kind::Recording, Kind::JianpuPage, Kind::Camera].into_iter().find(|k| k.id() == i)
     }
 }
 
@@ -58,6 +60,17 @@ pub fn busy(kind: Kind) -> bool {
 /// The chosen files, once (None while waiting or if nothing was asked).
 pub fn take(kind: Kind) -> Option<Vec<PathBuf>> {
     DONE.lock().unwrap().as_mut()?.remove(&kind)
+}
+
+/// Take a photo with the phone's camera (Android); the answer comes back as one file.
+pub fn camera() {
+    if busy(Kind::Camera) {
+        return;
+    }
+    PENDING.lock().unwrap().push(Kind::Camera);
+    if !crate::platform::open_camera(Kind::Camera.id()) {
+        deliver(Kind::Camera, Vec::new());
+    }
 }
 
 /// Open a picker. `exts` are file extensions ("pdf", "png"…).

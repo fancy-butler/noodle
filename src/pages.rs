@@ -85,6 +85,7 @@ impl App {
                 (0, "🎮 Game", "Notes fall, you hit them on time"),
                 (10, "📖 Theory", "The basics (notes, rhythm, intervals, keys, the circle of fifths), scales, chords and ornaments"),
                 (11, "♪ Instruments", "Fingering charts for pipes, whistles, flutes and reeds; harmonicas; strings"),
+                (12, "👂 Ear", "Ear training: Noodle plays an interval, a chord or a scale and you say which, from easy to hard"),
                 (7, "🎯 Tuner", "A tuner on your mic: chromatic to a tenth of a cent, string instruments in standard and alternate tunings, and an intonation check for a whole instrument"),
                 (3, "∿ Synth basics", "How a synth makes its sound: oscillators, filter, envelopes, LFO, glide, supersaw, a dance beat — each with a demonstration"),
             ],
@@ -158,6 +159,10 @@ impl App {
             6 => {
                 let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
                 egui::ScrollArea::vertical().id_salt("strings_page").auto_shrink([false, false]).show(&mut c, |ui| self.strings_page(ui));
+            }
+            12 => {
+                let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+                egui::ScrollArea::vertical().id_salt("ear_page").auto_shrink([false, false]).show(&mut c, |ui| self.ear_page(ui));
             }
             9 => {
                 let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
