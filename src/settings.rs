@@ -202,6 +202,12 @@ pub struct Settings {
     pub my_sounds: Vec<MySound>,
     /// Flex-mod: up to six wires from a moving thing (LFO, mod wheel, breath…) to a control
     pub show_flex: bool,
+    /// Tombola: on the Synth view's rack, its shape's sides, spin, gravity and bounce
+    pub show_tombola: bool,
+    pub tomb_sides: u8,
+    pub tomb_spin: f32,
+    pub tomb_grav: f32,
+    pub tomb_bounce: f32,
     pub flex_on: bool,
     pub flex: Vec<FlexWire>,
     #[serde(default = "flex_lfo")]
@@ -615,6 +621,11 @@ impl Default for Settings {
             pedal_amt: [0.35, 0.5, 0.4, 0.5, 0.5, 0.3, 0.35, 0.5],
             my_sounds: Vec::new(),
             show_flex: false,
+            show_tombola: false,
+            tomb_sides: 6,
+            tomb_spin: 0.4,
+            tomb_grav: 1.0,
+            tomb_bounce: 0.85,
             flex_on: true,
             flex: Vec::new(),
             flex_lfo: flex_lfo(),

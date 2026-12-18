@@ -8,7 +8,7 @@ use super::*;
 use std::collections::HashMap;
 
 /// The instruments (things your fingers play), by their tab number: (tab, name, what it is)
-pub(super) const SURFACES: [(u8, &str, &str); 9] = [
+pub(super) const SURFACES: [(u8, &str, &str); 10] = [
     (0, "Keys", "Piano keys, one or two rows"),
     (1, "Pads", "One finger, one chord"),
     (2, "Arp", "Keys that arpeggiate what you hold"),
@@ -18,6 +18,7 @@ pub(super) const SURFACES: [(u8, &str, &str); 9] = [
     (9, "Wave", "Slide, press, wiggle (Seaboard)"),
     (10, "Harpejji", "Strings in tones, frets in semitones"),
     (11, "Omnichord", "Chord buttons and a strumplate"),
+    (12, "Tombola", "Notes bounce in a spinning shape"),
 ];
 /// Everything else, on the right of the bar: (tab, name)
 const PLACES: [(u8, &str); 3] = [(5, "Record"), (7, "Tunes"), (8, "Ear")];
@@ -130,6 +131,20 @@ pub(super) fn surface_icon(p: &egui::Painter, r: Rect, tab: u8, on: bool) {
                 }
                 let x = r.left() + (i as f32 + 0.2) * w;
                 p.line_segment([Pos2::new(x, r.top()), Pos2::new(x, r.bottom())], Stroke::new(1.2_f32, Color32::from_gray(90)));
+            }
+        }
+        12 => {
+            // a spinning hexagon with balls in it
+            let rr = r.height().min(r.width()) * 0.5;
+            let pts: Vec<Pos2> = (0..6).map(|i| {
+                let a = 0.3 + i as f32 * std::f32::consts::TAU / 6.0;
+                c + Vec2::new(a.cos(), a.sin()) * rr
+            }).collect();
+            let mut cl = pts.clone();
+            cl.push(pts[0]);
+            p.add(egui::Shape::line(cl, Stroke::new(2.0_f32, ink)));
+            for (i, (dx, dy)) in [(-0.3f32, 0.35f32), (0.15, 0.4), (0.35, 0.05), (-0.1, -0.15)].iter().enumerate() {
+                p.circle_filled(c + Vec2::new(*dx, *dy) * rr, rr * 0.13, if i == 1 { accent } else { [Color32::from_rgb(0x4f, 0xc8, 0xff), Color32::from_rgb(0x9a, 0xe6, 0x6e), Color32::from_rgb(0xc7, 0x8b, 0xff), YOURS][i] });
             }
         }
         11 => {
@@ -456,6 +471,7 @@ impl App {
             6 => self.pocket_hex(ui),
             10 => self.pocket_harpejji(ui),
             11 => self.pocket_omnichord(ui),
+            12 => self.tombola_view(ui, true),
             8 => {
                 egui::ScrollArea::vertical().show(ui, |ui| self.ear_page(ui));
             }

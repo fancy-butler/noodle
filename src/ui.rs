@@ -86,6 +86,8 @@ mod harpejji_ui;
 mod omnichord_ui;
 #[path = "four_ui.rs"]
 mod four_ui;
+#[path = "tombola_ui.rs"]
+mod tombola_ui;
 #[path = "ear_ui.rs"]
 mod ear_ui;
 #[path = "wave_ui.rs"]
@@ -333,6 +335,7 @@ pub struct App {
     four_touched: Option<(usize, f64)>,
     /// when the punch-in pads were last drawn: an effect held when they vanish lets go
     punch_seen: Option<std::time::Instant>,
+    tomb: tombola_ui::Tombola,
     /// the latency in the header: (ms shown, when it was set)
     lat_shown: (f32, f64),
     ear: ear_ui::Ear,
@@ -1084,6 +1087,7 @@ impl App {
             pads_seen: None,
             four_touched: None,
             punch_seen: None,
+            tomb: Default::default(),
             lat_shown: (0.0, -10.0),
             ear: Default::default(),
             wave: Default::default(),
@@ -1953,6 +1957,7 @@ impl App {
                         self.trk_put_note(key);
                     }
                     if vel > 0 && src == src::LIVE {
+                        self.tombola_note(key);
                         let speed = self.p.song_speed.get() as f64;
                         if let Some(g) = self.game.as_mut() {
                             if self.p.song_playing.load(Relaxed) && !g.finished {
@@ -2397,7 +2402,7 @@ impl eframe::App for App {
                     if let Some(l) = std::env::var("NOODLE_PLOOK").ok().and_then(|l| l.parse().ok()) {
                         self.s.pocket_scale_look = l;
                     }
-                    self.s.pocket_tab = if (6..=11).contains(&v) { v } else { v % 10 };
+                    self.s.pocket_tab = if (6..=12).contains(&v) { v } else { v % 10 };
                     if std::env::var_os("NOODLE_GALLERY").is_some() {
                         self.pocket.gallery = true;
                     }
@@ -2697,6 +2702,7 @@ impl eframe::App for App {
                 });
             }
         }
+        self.tombola_tick();
         if self.p.punch.load(Relaxed) != 0 && !self.punch_seen.is_some_and(|t| t.elapsed().as_secs_f32() < 0.25) {
             self.p.punch.store(0, Relaxed);
         }
