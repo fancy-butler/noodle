@@ -1384,6 +1384,10 @@ impl App {
                 self.s.shape = Default::default();
             }
             self.s.main = bp;
+            // remembered for the Recent chip, newest first
+            self.s.recent.retain(|r| *r != bp);
+            self.s.recent.insert(0, bp);
+            self.s.recent.truncate(16);
         }
         match bp.0 {
             sounds::MY_BANK => self.my_sound_load(layer, bp.1 as usize),
@@ -2336,6 +2340,12 @@ impl eframe::App for App {
                 if let Some(v) = std::env::var("NOODLE_POCKET").ok().and_then(|v| v.parse::<u8>().ok()) {
                     // NOODLE_POCKET=tab (0 Keys … 5 Record); +10: two rows; +20 scale notes, +30 scale chords
                     self.s.pocket = 1;
+                    if std::env::var("NOODLE_BROWSE").is_ok() {
+                        self.browser = Some(false);
+                        self.s.quick[0] = (0, 0);
+                        self.s.quick[1] = (sounds::SYNTH_BANK, 3);
+                        self.s.favorites.push((0, 48));
+                    }
                     if std::env::var("NOODLE_SHAPE").is_ok() {
                         self.pocket.shape_open = true;
                         self.set_preset(false, (sounds::SYNTH_BANK, 3));

@@ -104,6 +104,13 @@ pub struct Settings {
     pub scale_snap: bool,
     pub kb_octave: i32,
     pub favorites: Vec<(i32, i32)>,
+    /// the sounds played lately, newest first
+    pub recent: Vec<(i32, i32)>,
+    /// your quick banks: A, B, C of 8 slots each ((-1, -1) = empty), and which bank shows
+    pub quick: Vec<(i32, i32)>,
+    pub quick_bank: u8,
+    /// the sound browser's filter chip (0 all, 1 favourites, 2 recent, 3 mine, 4.. kinds)
+    pub chip: u8,
     pub kb_size: u8,
     pub kb_lo: u8,
     pub kb_follow: bool,
@@ -524,6 +531,10 @@ impl Default for Settings {
             scale_snap: false,
             kb_octave: 4,
             favorites: vec![],
+            recent: Vec::new(),
+            quick: vec![(-1, -1); 24],
+            quick_bank: 0,
+            chip: 0,
             kb_size: 88,
             kb_lo: 21,
             kb_follow: true,

@@ -5,7 +5,61 @@
 
 use super::*;
 
+/// The browser's chips past All / Favourites / Recent / Mine: (label, the families in it).
+const CHIPS: [(&str, &[usize]); 9] = [
+    ("Keys", &[0, 1, 2]),
+    ("Strings", &[5, 6]),
+    ("Guitar & bass", &[3, 4]),
+    ("Winds", &[7, 8, 9]),
+    ("Synths", &[10, 11, 12, 17, 18, 19, 20, 21, 22, 24]),
+    ("World", &[13, 23]),
+    ("Recorded", &[16]),
+    ("Drums & FX", &[14, 15]),
+    ("8-bit", &[17]),
+];
+
 impl App {
+    /// The quick-bank slots showing (A, B or C): 8 sounds each.
+    fn quick_row(&mut self, ui: &mut egui::Ui, layer: bool, cur: (i32, i32), pick: &mut Option<(i32, i32)>) {
+        if self.s.quick.len() < 24 {
+            self.s.quick.resize(24, (-1, -1));
+        }
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("YOUR BANK").size(11.0).color(text_dim()));
+            for (i, l) in ["A", "B", "C"].iter().enumerate() {
+                if ui.add(egui::Button::new(RichText::new(*l).size(14.0)).selected(self.s.quick_bank == i as u8).min_size(Vec2::new(30.0, 26.0))).clicked() {
+                    self.s.quick_bank = i as u8;
+                }
+            }
+            ui.label(RichText::new("tap an empty slot to put the playing sound there · long-press a slot to clear it").size(10.5).color(text_dim()));
+        });
+        let b = self.s.quick_bank.min(2) as usize;
+        let cols = if ui.available_width() > 600.0 { 4 } else { 2 };
+        let w = ui.available_width() / cols as f32 - 6.0;
+        egui::Grid::new("quick_bank").spacing(Vec2::new(6.0, 6.0)).show(ui, |ui| {
+            for k in 0..8 {
+                let slot = self.s.quick[b * 8 + k];
+                let empty = slot.0 < 0;
+                let name = if empty { "+".to_string() } else { self.preset_name(slot) };
+                let on = !empty && slot == cur;
+                let r = ui.add(egui::Button::new(RichText::new(&name).size(15.0).color(if on { Color32::BLACK } else if empty { text_dim() } else { fg() })).fill(if on { YOURS } else { card_hi() }).min_size(Vec2::new(w, 40.0)).truncate());
+                if r.long_touched() || r.secondary_clicked() {
+                    self.s.quick[b * 8 + k] = (-1, -1);
+                } else if r.clicked() {
+                    if empty {
+                        self.s.quick[b * 8 + k] = cur;
+                    } else {
+                        *pick = Some(slot);
+                    }
+                }
+                if (k + 1) % cols == 0 {
+                    ui.end_row();
+                }
+            }
+        });
+        let _ = layer;
+    }
+
     // ---------- header ----------
     /// Specialty categories get their own look: (gradient from, gradient to, text).
     pub(super) fn family_style(f: usize) -> Option<(Color32, Color32, Color32)> {
@@ -77,18 +131,62 @@ impl App {
         let mut pick = None;
         let search_id = egui::Id::new(if layer { "layer_search" } else { "main_search" });
         let mut open = true;
-        egui::Window::new(if layer { "Layer sound" } else { "Sounds" })
+        let mut win = egui::Window::new(if layer { "Layer sound" } else { "Sounds" })
             .id(egui::Id::new("sound_browser"))
             .open(&mut open)
             .resizable(true)
             .collapsible(false)
             .default_size(Vec2::new(520.0, 640.0))
-            .min_size(Vec2::new(300.0, 240.0))
-            .show(ctx, |ui| {
+            .min_size(Vec2::new(300.0, 240.0));
+        if self.pocket_now {
+            // on a phone: the whole screen
+            win = win.fixed_rect(ctx.content_rect().shrink(6.0)).resizable(false);
+        }
+        win.show(ctx, |ui| {
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 // the keys keep playing while the list is open (to hear each sound); click the box to search
-                let te = egui::TextEdit::singleline(&mut self.sound_search).id(search_id).hint_text("🔍 Click here to search all sounds (the keys play while it's not)").desired_width(f32::INFINITY);
+                let te = egui::TextEdit::singleline(&mut self.sound_search).id(search_id).hint_text("🔍 Search all sounds (the keys play while it's not)").desired_width(f32::INFINITY).font(FontId::proportional(16.0));
                 let resp = ui.add(te);
+                if layer && self.p.mode.load(Relaxed) == 1 && ui.button("✕ No layer: just the one sound").clicked() {
+                    self.p.mode.store(0, Relaxed);
+                    self.browser = None;
+                }
+                if !layer {
+                    // layering: a second sound under every note
+                    let layered = self.p.mode.load(Relaxed) == 1;
+                    let lay = if layered { format!("Layered with {}  ›", self.preset_name(self.s.layer)) } else { "+ Layer with another sound  ›".into() };
+                    if ui.add(egui::Button::new(RichText::new(lay).size(14.0)).min_size(Vec2::new(ui.available_width(), 32.0))).on_hover_text("A second sound plays with every note").clicked() {
+                        self.p.mode.store(1, Relaxed);
+                        self.browser = Some(true);
+                    }
+                }
+                self.quick_row(ui, layer, cur, &mut pick);
+                ui.add_space(4.0);
+                // the chips: what to list
+                ui.horizontal_wrapped(|ui| {
+                    let chips = ["All", "★ Favourites", "Recent", "My sounds"];
+                    for (i, c) in chips.iter().enumerate().map(|(i, c)| (i as u8, *c)).chain(CHIPS.iter().enumerate().map(|(i, c)| (i as u8 + 4, c.0))) {
+                        if ui.add(egui::Button::new(RichText::new(c).size(14.0)).selected(self.s.chip == i).min_size(Vec2::new(0.0, 28.0))).clicked() {
+                            self.s.chip = i;
+                        }
+                    }
+                });
+                let chip = self.s.chip;
+                let in_chip = |p: &sounds::PresetInfo, favs: &Vec<(i32, i32)>, recent: &Vec<(i32, i32)>| -> bool {
+                    match chip {
+                        0 => true,
+                        1 => favs.contains(&(p.bank, p.prog)),
+                        2 => recent.contains(&(p.bank, p.prog)),
+                        3 => p.bank == sounds::MY_BANK,
+                        c => CHIPS.get(c as usize - 4).map(|ch| ch.1.contains(&sounds::family(p))).unwrap_or(true),
+                    }
+                };
+                let list: Vec<usize> = if chip == 2 {
+                    // recent: newest first
+                    self.s.recent.iter().filter_map(|bp| self.presets.iter().position(|p| (p.bank, p.prog) == *bp)).collect()
+                } else {
+                    list.into_iter().filter(|i| in_chip(&self.presets[*i], &self.s.favorites, &self.s.recent)).collect()
+                };
                 let q: Vec<String> = self.sound_search.to_lowercase().split_whitespace().map(|w| w.to_string()).collect();
                 let list: Vec<usize> = if q.is_empty() {
                     list
@@ -136,15 +234,30 @@ impl App {
                             }
                         }
                     }
-                    let fav = if self.s.favorites.contains(&(pr.bank, pr.prog)) { "★ " } else { "" };
-                    let sel = (pr.bank, pr.prog) == cur;
-                    let clicked = match style {
-                        Some(st) => Self::styled_row(ui, &format!("{fav}{}", pr.name), sel, st),
-                        None => {
-                            let label = format!("{fav}{:03}  {}{}", pr.prog + 1, pr.name, if pr.bank > 0 { format!("  (bank {})", pr.bank) } else { String::new() });
-                            ui.selectable_label(sel, label).clicked()
+                    let bp = (pr.bank, pr.prog);
+                    let is_fav = self.s.favorites.contains(&bp);
+                    let sel = bp == cur;
+                    let name = pr.name.clone();
+                    let bank = pr.bank;
+                    let prog = pr.prog;
+                    let mut clicked = false;
+                    ui.horizontal(|ui| {
+                        // ☆ / ★: favourite it
+                        if ui.add(egui::Button::new(RichText::new(if is_fav { "★" } else { "☆" }).size(16.0).color(if is_fav { YOURS } else { text_dim() })).frame(false)).on_hover_text("Favourite").clicked() {
+                            if is_fav {
+                                self.s.favorites.retain(|f| *f != bp);
+                            } else {
+                                self.s.favorites.push(bp);
+                            }
                         }
-                    };
+                        clicked = match style {
+                            Some(st) => Self::styled_row(ui, &name, sel, st),
+                            None => {
+                                let label = if bank == sounds::MY_BANK || bank >= sounds::SAMPLE_BANK { name.clone() } else { format!("{:03}  {}{}", prog + 1, name, if bank > 0 { format!("  (bank {bank})") } else { String::new() }) };
+                                ui.add(egui::Button::new(RichText::new(label).size(15.0)).selected(sel).frame(sel).min_size(Vec2::new(0.0, 28.0))).clicked()
+                            }
+                        };
+                    });
                     if clicked {
                         pick = Some((pr.bank, pr.prog));
                         self.browser = None;
