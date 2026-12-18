@@ -317,6 +317,7 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
         let th = std::thread::current().name().unwrap_or("?").to_string();
         let _ = std::fs::write(sounds::user_dir().join("last-crash.txt"), format!("Noodle {VERSION} · thread {th}\n{info}\n\n{bt}"));
     }));
+    platform::ACTIVITY.store(app.activity_as_ptr(), std::sync::atomic::Ordering::Relaxed);
     let handles = start_engine();
     let options = eframe::NativeOptions { android_app: Some(app), ..Default::default() };
     let res = eframe::run_native("Noodle", options, Box::new(move |cc| Ok(Box::new(ui::App::new(cc, handles)))));

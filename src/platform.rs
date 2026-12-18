@@ -240,8 +240,13 @@ pub fn open_picker(_id: i32, _exts: &[String], _many: bool) -> bool {
     false
 }
 
+/// The running Activity (a JNI global reference android-activity holds), for calls into Java.
+#[cfg(target_os = "android")]
+pub static ACTIVITY: std::sync::atomic::AtomicPtr<std::ffi::c_void> = std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
+
 #[cfg(target_os = "android")]
 mod android {
+    use super::ACTIVITY;
     use jni::objects::{JObject, JValue};
     use jni::JNIEnv;
 
@@ -263,7 +268,12 @@ mod android {
     fn with<T>(what_for: &str, permanent: bool, f: impl FnOnce(&mut JNIEnv, &JObject) -> Result<T, jni::errors::Error>) -> Result<T, jni::errors::Error> {
         let ctx = ndk_context::android_context();
         let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }?;
-        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+        // the Activity (ndk_context's "context" is the Application, which has none of these methods)
+        let ptr = ACTIVITY.load(std::sync::atomic::Ordering::Relaxed);
+        if ptr.is_null() {
+            return Err(jni::errors::Error::NullPtr("no activity yet"));
+        }
+        let activity = unsafe { JObject::from_raw(ptr.cast()) };
         let run = |env: &mut JNIEnv| {
             // something left pending from before would make this call fail: clear it first
             if env.exception_check().unwrap_or(false) {
