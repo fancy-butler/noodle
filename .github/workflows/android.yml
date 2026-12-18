@@ -114,6 +114,17 @@ jobs:
             adb shell am start -n nu.fancybutler.noodle/.MainActivity
             sleep 25
             adb shell screencap -p /sdcard/phone.png && adb pull /sdcard/phone.png noodle-phone.png || true
+            # Pocket → Tunes tab, then 📸 Scan music (the camera), then back to Noodle
+            adb shell input tap 2003 173 ; sleep 8
+            adb shell screencap -p /sdcard/t1.png && adb pull /sdcard/t1.png noodle-tunes.png || true
+            adb shell pidof nu.fancybutler.noodle && echo "TUNES: STILL RUNNING" || echo "TUNES: NOT RUNNING"
+            adb shell input tap 157 289 ; sleep 10
+            adb shell screencap -p /sdcard/t2.png && adb pull /sdcard/t2.png noodle-camera.png || true
+            adb shell pidof nu.fancybutler.noodle && echo "CAMERA: STILL RUNNING" || echo "CAMERA: NOT RUNNING"
+            adb shell input keyevent 4 ; sleep 8
+            adb shell screencap -p /sdcard/t3.png && adb pull /sdcard/t3.png noodle-back.png || true
+            adb shell pidof nu.fancybutler.noodle && echo "BACK: STILL RUNNING" || echo "BACK: NOT RUNNING"
+            adb logcat -d -b crash > crash.txt || true
             adb logcat -d > logcat.txt || true
             grep -iE "noodle|panicked|FATAL|AndroidRuntime" logcat.txt | tail -60 || true
       - uses: actions/upload-artifact@v4
@@ -130,6 +141,6 @@ jobs:
           [ -f noodle-emulator.png ] || exit 0
           git init -q shots && cd shots
           git config user.name "noodle-ci" && git config user.email "noodle-ci@users.noreply.github.com"
-          cp ../noodle-emulator.png . && (cp ../noodle-phone.png . || true) && (grep -iE "noodle|panicked|FATAL|AndroidRuntime" ../logcat.txt | tail -300 > logcat-noodle.txt || true)
+          cp ../noodle-emulator.png . && (cp ../noodle-phone.png ../noodle-tunes.png ../noodle-camera.png ../noodle-back.png . || true) && (grep -iE "noodle|panicked|FATAL|AndroidRuntime|DEBUG|Abort|libc" ../logcat.txt | tail -600 > logcat-noodle.txt || true) && (cp ../crash.txt . || true)
           git checkout -q -b ci-shots && git add . && git commit -qm "emulator screenshot ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots
