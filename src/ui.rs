@@ -82,6 +82,8 @@ mod link_ui;
 mod hex_ui;
 #[path = "harpejji_ui.rs"]
 mod harpejji_ui;
+#[path = "omnichord_ui.rs"]
+mod omnichord_ui;
 #[path = "ear_ui.rs"]
 mod ear_ui;
 #[path = "wave_ui.rs"]
@@ -2372,7 +2374,7 @@ impl eframe::App for App {
                     if let Some(l) = std::env::var("NOODLE_PLOOK").ok().and_then(|l| l.parse().ok()) {
                         self.s.pocket_scale_look = l;
                     }
-                    self.s.pocket_tab = if (6..=10).contains(&v) { v } else { v % 10 };
+                    self.s.pocket_tab = if (6..=11).contains(&v) { v } else { v % 10 };
                     if std::env::var_os("NOODLE_GALLERY").is_some() {
                         self.pocket.gallery = true;
                     }

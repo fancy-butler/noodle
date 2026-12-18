@@ -170,6 +170,13 @@ pub struct Settings {
     pub harp_base: u8,
     pub harp_look: u8,
     pub harp_names: bool,
+    /// Omnichord: the chord on the strumplate (root pitch class, 0 major 1 minor 2 seventh), whether
+    /// a button also sounds its chord, the plate's notes and where it starts
+    pub omni_root: u8,
+    pub omni_kind: u8,
+    pub omni_voice: bool,
+    pub omni_zones: u8,
+    pub omni_base: u8,
     /// ear training: intervals / chords / scales, the level of each, how it's played
     pub ear_kind: u8,
     pub ear_level: Vec<u8>,
@@ -583,6 +590,11 @@ impl Default for Settings {
             harp_base: 36,
             harp_look: 0,
             harp_names: true,
+            omni_root: 0,
+            omni_kind: 0,
+            omni_voice: true,
+            omni_zones: 13,
+            omni_base: 55,
             ear_kind: 0,
             ear_level: vec![1; 5],
             ear_style: 0,

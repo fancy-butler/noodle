@@ -8,7 +8,7 @@ use super::*;
 use std::collections::HashMap;
 
 /// The instruments (things your fingers play), by their tab number: (tab, name, what it is)
-pub(super) const SURFACES: [(u8, &str, &str); 8] = [
+pub(super) const SURFACES: [(u8, &str, &str); 9] = [
     (0, "Keys", "Piano keys, one or two rows"),
     (1, "Pads", "One finger, one chord"),
     (2, "Arp", "Keys that arpeggiate what you hold"),
@@ -17,6 +17,7 @@ pub(super) const SURFACES: [(u8, &str, &str); 8] = [
     (6, "Hex", "Same shape in every key (Lumatone)"),
     (9, "Wave", "Slide, press, wiggle (Seaboard)"),
     (10, "Harpejji", "Strings in tones, frets in semitones"),
+    (11, "Omnichord", "Chord buttons and a strumplate"),
 ];
 /// Everything else, on the right of the bar: (tab, name)
 const PLACES: [(u8, &str); 3] = [(5, "Record"), (7, "Tunes"), (8, "Ear")];
@@ -131,6 +132,26 @@ pub(super) fn surface_icon(p: &egui::Painter, r: Rect, tab: u8, on: bool) {
                 p.line_segment([Pos2::new(x, r.top()), Pos2::new(x, r.bottom())], Stroke::new(1.2_f32, Color32::from_gray(90)));
             }
         }
+        11 => {
+            // chord buttons in rows, and the strumplate down the side
+            let plate = Rect::from_min_max(Pos2::new(r.right() - r.width() * 0.22, r.top()), r.max);
+            let grid = Rect::from_min_max(r.min, Pos2::new(plate.left() - 3.0, r.bottom()));
+            let cols = [Color32::from_rgb(0xf2, 0xc1, 0x4e), Color32::from_rgb(0x6c, 0xb8, 0xf0), Color32::from_rgb(0xe8, 0x7a, 0x5a)];
+            let bw = grid.width() / 5.0;
+            let bh = grid.height() / 3.0;
+            for row in 0..3 {
+                for c in 0..5 {
+                    let b = Rect::from_min_size(Pos2::new(grid.left() + c as f32 * bw, grid.top() + row as f32 * bh), Vec2::new(bw, bh)).shrink(1.5);
+                    p.rect_filled(b, 2.0, if c == 2 && row == 0 { accent } else { ink });
+                    p.rect_filled(Rect::from_min_size(b.min, Vec2::new(b.width(), (b.height() * 0.25).max(1.5))), 1.0, cols[row]);
+                }
+            }
+            p.rect_filled(plate, 3.0, if on { Color32::from_black_alpha(140) } else { Color32::from_gray(60) });
+            for i in 1..6 {
+                let y = plate.top() + plate.height() * i as f32 / 6.0;
+                p.line_segment([Pos2::new(plate.left() + 2.0, y), Pos2::new(plate.right() - 2.0, y)], Stroke::new(1.0_f32, if on { ink } else { Color32::from_gray(120) }));
+            }
+        }
         _ => {}
     }
 }
@@ -176,7 +197,7 @@ pub(super) struct Pocket {
     /// what each touch area is holding down now (so a slide moves the note, a lift ends it)
     down: HashMap<&'static str, Vec<u8>>,
     /// chord areas held (by area)
-    zdown: HashMap<&'static str, Vec<usize>>,
+    pub(super) zdown: HashMap<&'static str, Vec<usize>>,
     sustain: bool,
     acc_was: bool,
     /// the MIDI card (Bluetooth, MIDI out, the computer) is open
@@ -241,7 +262,7 @@ impl App {
     }
 
     /// Like `touch_play`, but each area plays several notes (a chord); returns the areas held.
-    fn touch_chords(&mut self, ui: &egui::Ui, id: &'static str, zones: &[(Rect, Vec<u8>)]) -> Vec<usize> {
+    pub(super) fn touch_chords(&mut self, ui: &egui::Ui, id: &'static str, zones: &[(Rect, Vec<u8>)]) -> Vec<usize> {
         let mut now: Vec<usize> = Vec::new();
         for f in self.fingers(ui) {
             if let Some(i) = zones.iter().position(|(r, _)| r.contains(f)) {
@@ -433,6 +454,7 @@ impl App {
             }
             6 => self.pocket_hex(ui),
             10 => self.pocket_harpejji(ui),
+            11 => self.pocket_omnichord(ui),
             8 => {
                 egui::ScrollArea::vertical().show(ui, |ui| self.ear_page(ui));
             }
@@ -686,6 +708,8 @@ impl App {
             }
             if SURFACES.iter().any(|s| s.0 == t) {
                 let mine = self.s.surf_sound.iter().find(|s| s.0 == t).map(|s| (s.1, s.2));
+                // the omnichord's first time: a bell-ish sound like its strumplate
+                let mine = mine.or_else(|| if t == 11 { self.presets.iter().find(|p| p.name == "Crystal bells").map(|p| (p.bank, p.prog)) } else { None });
                 let want = match mine {
                     Some(bp) if t != 1 || self.can_chord(bp) => Some(bp),
                     _ if t == 1 && !self.can_chord(self.s.main) => Some(self.chord_fallback()),
