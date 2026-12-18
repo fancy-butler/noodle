@@ -106,7 +106,9 @@ impl App {
     /// The sound box: shows the sound; click opens the sound browser (a resizable window).
     pub(super) fn preset_combo(&mut self, ui: &mut egui::Ui, layer: bool, width: f32) {
         let cur = if layer { self.s.layer } else { self.s.main };
-        let name = self.preset_name(cur);
+        // bagpipes with the modelled chanter: that's what your keys play, whatever the sound below
+        let modelled = !layer && self.s.drone_mode == 1 && !self.acc_mode && !self.oc_mode && !self.p.pipe_rec.load(Relaxed);
+        let name = if modelled { format!("{} (modelled)", crate::pipes::PIPES[self.s.pipe_idx.min(crate::pipes::PIPES.len() - 1)].name) } else { self.preset_name(cur) };
         let size = if layer { 14.0 } else { 19.0 };
         // the chosen sound wears its category's colour
         let cur_style = self.presets.iter().find(|p| (p.bank, p.prog) == cur).and_then(|p| Self::family_style(sounds::family(p)));

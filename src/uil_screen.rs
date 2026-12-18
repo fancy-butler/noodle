@@ -25,6 +25,9 @@ impl App {
         self.uil_mode = true;
         // the chanter you had last in Bagpipes (the uilleann set the first time)
         let pipe = self.s.bag_pipe.min(crate::pipes::PIPES.len() - 1);
+        // the pipes' own chanter: a sound that got stuck to them elsewhere (a piano left on as
+        // you came over) goes
+        self.s.pipe_sounds.retain(|x| x.0 != pipe);
         self.select_pipe(pipe);
         self.set_drone_mode(1);
         self.s.fing_tr = 0;
@@ -41,6 +44,7 @@ impl App {
                 let b = egui::Button::new(RichText::new(pp.name).size(13.5).color(if on { Color32::BLACK } else { fg() })).fill(if on { LIVE } else { card_bg() }).corner_radius(6.0);
                 if ui.add(b).clicked() && !on {
                     self.s.bag_pipe = i;
+                    self.s.pipe_sounds.retain(|x| x.0 != i);
                     self.select_pipe(i);
                     self.set_drone_mode(1);
                 }

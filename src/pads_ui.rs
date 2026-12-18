@@ -72,7 +72,10 @@ impl App {
     /// The pads → engine (each frame, with the rest of the groove).
     pub(super) fn pads_push(&self) {
         let p = &self.p;
-        p.pads_on.store(self.s.pads_on, Relaxed);
+        // the pads turn keys into chords only where you can see them: the phone's Pads tab, or
+        // the Chord Pads panel on screen (a hidden panel left on made some keys chords, unseen)
+        let shown = if self.pocket_now { self.s.pocket_tab == 1 } else { self.pads_seen.is_some_and(|t| t.elapsed().as_secs_f32() < 0.5) };
+        p.pads_on.store(self.s.pads_on && shown, Relaxed);
         p.pads_zone.store(self.s.pads_zone, Relaxed);
         let pads = self.pad_chords();
         for i in 0..8 {
@@ -85,6 +88,7 @@ impl App {
 
     pub(super) fn pads_card(&mut self, ui: &mut egui::Ui) {
         let purple = Color32::from_rgb(0xd0, 0x7c, 0xff);
+        self.pads_seen = Some(std::time::Instant::now());
         card_h(ui, "CHORD PADS", 900.0, 200.0, |ui| {
             let k = knob_k().powf(0.8);
             ui.horizontal_wrapped(|ui| {

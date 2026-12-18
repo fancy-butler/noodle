@@ -11,11 +11,91 @@ impl App {
         if self.s.page == pg {
             return;
         }
+        let was = self.s.page;
         self.s.page = pg;
-        let want = if pg == 2 && self.s.learn_tab == 0 { 2 } else { self.s.play_view as usize };
+        if was == 2 {
+            self.learn_leave();
+        }
+        // Learn is played on a plain keyboard (or the game): no accordion, ocarina or bagpipes
+        let want = if pg == 2 { if self.s.learn_tab == 0 { 2 } else { 0 } } else { self.s.play_view as usize };
         let cur = if self.acc_mode { 1 } else if self.game_mode { 2 } else if self.oc_mode { 3 } else if self.uil_mode { 4 } else { 0 };
-        if want != cur && (want == 2 || cur == 2 || pg == 0) {
+        if want != cur && (want == 2 || cur == 2 || pg == 0 || pg == 2) {
             self.set_mode(want);
+        }
+        if pg == 2 {
+            self.learn_enter();
+        }
+    }
+
+    /// Into Learn: keep Play's sound and bagpipes for later, stop the pipes and drones, and put
+    /// on Learn's own sound.
+    pub(super) fn learn_enter(&mut self) {
+        if self.learn_stash.is_none() {
+            self.learn_stash = Some((self.s.main, self.s.drone_mode));
+        }
+        if self.s.drone_mode != 0 {
+            self.set_drone_mode(0);
+            self.p.drone_on.store(false, Relaxed);
+            self.p.pipe_mode.store(false, Relaxed);
+        }
+        self.learn_snd = None;
+        self.learn_sound();
+    }
+
+    /// Out of Learn: remember Learn's piano, and put Play's sound and bagpipes back.
+    pub(super) fn learn_leave(&mut self) {
+        if self.learn_snd == Some(None) {
+            self.s.learn_main = self.s.main;
+        }
+        if self.s.drone_mode == 1 && self.pipe_auto {
+            self.set_drone_mode(0);
+        }
+        self.learn_snd = None;
+        if let Some((main, drone)) = self.learn_stash.take() {
+            if drone != self.s.drone_mode {
+                self.set_drone_mode(drone);
+            }
+            if main != self.s.main {
+                self.set_preset(false, main);
+            }
+        }
+    }
+
+    /// Learn's sound: the instrument whose chart is up (its real sound), else Learn's piano.
+    /// Only when that changes, so a sound you pick yourself stays.
+    pub(super) fn learn_sound(&mut self) {
+        if self.learn_stash.is_none() {
+            return;
+        }
+        let chart = if self.s.learn_tab == 2 {
+            self.s.learn_chart.or_else(|| self.s.kb_inst.as_deref().and_then(|n| crate::fingering::CHARTS.iter().position(|c| c.name == n))).map(|c| (c, if self.s.learn_chart.is_some() { self.s.learn_tr } else { self.s.kb_inst_tr }))
+        } else {
+            None
+        };
+        if self.learn_snd == Some(chart) {
+            return;
+        }
+        if self.learn_snd == Some(None) {
+            self.s.learn_main = self.s.main;
+        }
+        self.learn_snd = Some(chart);
+        match chart {
+            Some((c, t)) => {
+                let keep = self.s.keep_sound;
+                self.s.keep_sound = false;
+                self.apply_chart_sound(c.min(crate::fingering::CHARTS.len() - 1), t);
+                self.s.keep_sound = keep;
+            }
+            None => {
+                if self.s.drone_mode == 1 && self.pipe_auto {
+                    self.set_drone_mode(0);
+                }
+                let want = self.s.learn_main;
+                let want = if self.presets.iter().any(|p| (p.bank, p.prog) == want) { want } else { (0, 0) };
+                if want != self.s.main && self.presets.iter().any(|p| (p.bank, p.prog) == want) {
+                    self.set_preset(false, want);
+                }
+            }
         }
     }
 

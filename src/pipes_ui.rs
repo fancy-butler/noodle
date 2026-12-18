@@ -714,10 +714,12 @@ impl App {
         let pi = self.s.pipe_idx;
         let rec_bp = Self::rec_pack(pi).filter(crate::packs::installed).map(|pk| (sounds::SAMPLE_BANK, sounds::inst_id(&crate::packs::installed_path(&pk))));
         // the chanter sound for this pipe: one you picked from your banks, or its recorded one
-        let mut picked = self.s.pipe_sounds.iter().find(|x| x.0 == pi).map(|x| (x.1, x.2));
+        // Play › Bagpipes is always the pipes on screen (their recording, or modelled): no
+        // other sound sticks to them there
+        let mut picked = if self.uil_mode { None } else { self.s.pipe_sounds.iter().find(|x| x.0 == pi).map(|x| (x.1, x.2)) };
         // you picked another sound while the pipes are up: it becomes the chanter (over the
         // drones), instead of being put back every frame
-        if on {
+        if on && !self.uil_mode {
             if let Some(was) = self.chanter_set {
                 if self.s.main != was && Some(self.s.main) != picked {
                     let m = self.s.main;

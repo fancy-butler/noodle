@@ -354,6 +354,9 @@ pub struct Settings {
     pub scales_piano: bool,
     /// Learn › Fingering charts: the chart you're looking at (your instrument's if none)
     pub learn_chart: Option<usize>,
+    /// Learn's sound when no instrument chart is up (a grand piano unless you pick another)
+    #[serde(default)]
+    pub learn_main: (i32, i32),
     /// Learn: which version of a transposing instrument (B♭ / A clarinet…)
     pub learn_tr: usize,
     /// Learn › Chords and the chord drill: genre, progression, key (None = the genre's usual), speed, times through
@@ -707,6 +710,7 @@ impl Default for Settings {
             scales_group: String::new(),
             scales_piano: false,
             learn_chart: None,
+            learn_main: (0, 0),
             learn_tr: 0,
             chords_genre: 0,
             chords_prog: 0,

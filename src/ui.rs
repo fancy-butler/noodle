@@ -323,6 +323,8 @@ pub struct App {
     pocket: pocket_ui::Pocket,
     /// drawing Pocket this frame (screens shared with Full Noodle lay out for a phone)
     pocket_now: bool,
+    /// when the Chord Pads panel was last on screen: its PADS ON only works while you can see it
+    pads_seen: Option<std::time::Instant>,
     /// the latency in the header: (ms shown, when it was set)
     lat_shown: (f32, f64),
     ear: ear_ui::Ear,
@@ -347,6 +349,10 @@ pub struct App {
     omr: crate::omr::Fetcher,
     /// the bagpipe module was switched on by picking a bagpipe chart (not by you)
     pipe_auto: bool,
+    /// Learn has a sound of its own: Play's sound and bagpipes (drone mode), kept while you're
+    /// there, and the chart (and key) Learn's sound is for (None = the piano; outer None = not set)
+    learn_stash: Option<((i32, i32), u8)>,
+    learn_snd: Option<Option<(usize, usize)>>,
     /// the sound browser window: open for the main sound (false) or the layer (true)
     browser: Option<bool>,
     /// "make an instrument from a recording": the job running, and what it found
@@ -1067,6 +1073,7 @@ impl App {
             touch_force: Default::default(),
             pocket: Default::default(),
             pocket_now: false,
+            pads_seen: None,
             lat_shown: (0.0, -10.0),
             ear: Default::default(),
             wave: Default::default(),
@@ -1084,6 +1091,8 @@ impl App {
             song_base: None,
             omr: Default::default(),
             pipe_auto: false,
+            learn_stash: None,
+            learn_snd: None,
             browser: None,
             rec_job: None,
             rec_report: None,
@@ -2662,6 +2671,12 @@ impl eframe::App for App {
                     });
                 });
             }
+        }
+        // Learn's own sound, however the page was reached or left
+        if self.s.page == 2 && self.learn_stash.is_none() {
+            self.learn_enter();
+        } else if self.s.page != 2 && self.learn_stash.is_some() {
+            self.learn_leave();
         }
         if (page == 0 && !self.oc_mode) || page == 1 || (page == 2 && self.s.learn_tab == 0 && false) {
             self.fingering_pane(ctx);

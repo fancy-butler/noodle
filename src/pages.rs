@@ -73,6 +73,9 @@ impl App {
     }
 
     pub(super) fn learn_page(&mut self, ui: &mut egui::Ui) {
+        if self.s.page != 2 {
+            return; // left Learn this very frame (its game mustn't switch back on)
+        }
         let cur = self.s.learn_tab;
         // five groups, two of them with their own row of pages, so the bar stays short
         const THEORY: [u8; 4] = [9, 4, 5, 1];
@@ -125,10 +128,10 @@ impl App {
             if pick == 0 && !self.game_mode {
                 self.set_mode(2);
             } else if pick != 0 && self.game_mode {
-                let v = self.s.play_view as usize;
-                self.set_mode(v);
+                self.set_mode(0);
             }
         }
+        self.learn_sound();
         let r = ui.available_rect_before_wrap();
         ui.allocate_rect(r, Sense::hover());
         match self.s.learn_tab {
