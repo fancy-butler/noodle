@@ -21,3 +21,7 @@ jni = "0.21"
 opt-level = 3
 lto = "thin"
 strip = true
+
+# egui's OpenGL renderer with its shaders made readable by old Mali-400 drivers (2014 Galaxy Tabs)
+[patch.crates-io]
+egui_glow = { path = "../../vendor/egui_glow" }

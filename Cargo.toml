@@ -1,6 +1,6 @@
 [package]
 name = "noodle"
-version = "0.108.1"
+version = "0.108.2"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Fancy Butler"]
@@ -62,3 +62,7 @@ jni = "0.21"
 ndk-context = "0.1"
 android_logger = "0.14"
 log = "0.4"
+
+# egui's OpenGL renderer with its shaders made readable by old Mali-400 drivers (2014 Galaxy Tabs)
+[patch.crates-io]
+egui_glow = { path = "vendor/egui_glow" }
