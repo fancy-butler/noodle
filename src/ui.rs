@@ -84,6 +84,8 @@ mod hex_ui;
 mod ear_ui;
 #[path = "wave_ui.rs"]
 mod wave_ui;
+#[path = "shape_ui.rs"]
+mod shape_ui;
 #[path = "scenes_ui.rs"]
 pub(crate) mod scenes_ui;
 #[path = "tracker_ui.rs"]
@@ -323,6 +325,7 @@ pub struct App {
     lat_shown: (f32, f64),
     ear: ear_ui::Ear,
     wave: wave_ui::Wave,
+    shape_hist: shape_ui::ShapeHist,
     /// what went wrong last time Noodle stopped, if it crashed (shown once, to send in)
     last_crash: Option<String>,
     /// Noodle's own log is showing (Setup → Noodle's log)
@@ -1065,6 +1068,7 @@ impl App {
             lat_shown: (0.0, -10.0),
             ear: Default::default(),
             wave: Default::default(),
+            shape_hist: Default::default(),
             show_log: false,
             last_crash: std::fs::read_to_string(crate::sounds::user_dir().join("last-crash.txt")).ok().filter(|s| !s.trim().is_empty()),
             scale_on: s.scale_on,
@@ -1375,9 +1379,14 @@ impl App {
         if layer {
             self.s.layer = bp;
         } else {
+            if bp != self.s.main && bp.0 != sounds::MY_BANK {
+                // a new sound starts as it was made (a sound of your own brings its own shape)
+                self.s.shape = Default::default();
+            }
             self.s.main = bp;
         }
         match bp.0 {
+            sounds::MY_BANK => self.my_sound_load(layer, bp.1 as usize),
             sounds::CHIP_BANK => {
                 let pt = crate::chip::PATCHES[(bp.1 as usize).min(crate::chip::PATCHES.len() - 1)];
                 let inst = Some(Arc::new(crate::native::InstDef::Chip(pt)));
@@ -1420,6 +1429,9 @@ impl App {
         self.presets.retain(|p| p.bank < sounds::SAMPLE_BANK);
         let (v, paths) = sounds::native_presets(&self.inst_extra);
         self.presets.extend(v);
+        for (i, m) in self.s.my_sounds.iter().enumerate() {
+            self.presets.push(sounds::PresetInfo { bank: sounds::MY_BANK, prog: i as i32, name: m.name.clone() });
+        }
         self.inst_paths = paths.into_iter().collect();
     }
 
@@ -2324,6 +2336,12 @@ impl eframe::App for App {
                 if let Some(v) = std::env::var("NOODLE_POCKET").ok().and_then(|v| v.parse::<u8>().ok()) {
                     // NOODLE_POCKET=tab (0 Keys … 5 Record); +10: two rows; +20 scale notes, +30 scale chords
                     self.s.pocket = 1;
+                    if std::env::var("NOODLE_SHAPE").is_ok() {
+                        self.pocket.shape_open = true;
+                        self.set_preset(false, (sounds::SYNTH_BANK, 3));
+                        self.s.shape = crate::settings::Shape { bright: 0.4, fat: 0.6, punch: 0.2, long: -0.2, movement: 3, speed: 0.4 };
+                        self.p.flanger.set(0.5);
+                    }
                     if v >= 100 {
                         // +100: the MIDI card open, already looking for Noodle on the network
                         self.pocket.midi_open = true;

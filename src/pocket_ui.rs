@@ -56,6 +56,8 @@ pub(super) struct Pocket {
     acc_was: bool,
     /// the MIDI card (Bluetooth, MIDI out, the computer) is open
     pub(super) midi_open: bool,
+    /// the Shape screen (the synth in plain words) is open
+    pub(super) shape_open: bool,
 }
 
 impl App {
@@ -164,6 +166,11 @@ impl App {
                 if ui.add(egui::Button::new(RichText::new(format!("{name}  ▾")).size(16.0)).min_size(Vec2::new(170.0, 34.0))).on_hover_text("Pick a sound").clicked() {
                     self.browser = Some(false);
                 }
+                let so = self.pocket.shape_open;
+                if ui.add(egui::Button::new(RichText::new("◑ Shape").size(15.0)).selected(so).min_size(Vec2::new(0.0, 34.0))).on_hover_text("The sound in plain words: Character, Movement, Pedals, Save as mine").clicked() {
+                    self.pocket.shape_open = !so;
+                    self.pocket.midi_open = false;
+                }
                 ui.separator();
                 // the last note and the chord you're holding
                 let held: Vec<u8> = (0..128u8).filter(|k| self.held.iter().any(|h| h[*k as usize] > 0)).collect();
@@ -213,6 +220,22 @@ impl App {
                 });
             });
         });
+        if self.pocket.shape_open {
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::same(12))).show(ctx, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.heading("Shape the sound");
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.add(egui::Button::new(RichText::new("Done").size(15.0)).min_size(Vec2::new(90.0, 36.0))).clicked() {
+                                self.pocket.shape_open = false;
+                            }
+                        });
+                    });
+                    self.shape_page(ui);
+                });
+            });
+            return;
+        }
         if self.pocket.midi_open {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::same(12))).show(ctx, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {

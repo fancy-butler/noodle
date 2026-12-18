@@ -137,7 +137,10 @@ impl App {
     /// The synth that's playing, as a rack device you can tweak: shown first in the Synth view.
     pub(super) fn synth_device(&mut self, ui: &mut egui::Ui) {
         match self.s.main.0 {
-            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::LOFI_BANK => self.analog_device(ui),
+            sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::LOFI_BANK | sounds::MY_BANK => {
+                card(ui, "SHAPE", 560.0, |ui| self.shape_page(ui));
+                self.analog_device(ui)
+            }
             sounds::FM_BANK => self.fm_device(ui),
             b => {
                 let name = self.preset_name(self.s.main);
@@ -153,25 +156,18 @@ impl App {
 
     /// The analog synth's patch for the main sound, as it stands (edits kept while it's loaded).
     fn analog_patch(&self) -> Option<Patch> {
-        let (b, p) = self.s.main;
-        if !(sounds::SYNTH_BANK..=sounds::LOFI_BANK).contains(&b) {
-            return None;
-        }
+        let base = self.shape_base()?;
         if let Some((src, pt)) = &self.synth_edit {
             if *src == self.s.main {
                 return Some(*pt);
             }
         }
-        let bank = crate::analog::BANKS.get((b - sounds::SYNTH_BANK) as usize)?;
-        bank.get(p as usize).copied()
+        Some(base)
     }
 
     fn analog_device(&mut self, ui: &mut egui::Ui) {
         let Some(mut pt) = self.analog_patch() else { return };
-        let orig = {
-            let (b, p) = self.s.main;
-            crate::analog::BANKS[(b - sounds::SYNTH_BANK) as usize][p as usize]
-        };
+        let Some(orig) = self.shape_base() else { return };
         let mut ch = false;
         card(ui, "ANALOG SYNTH", 300.0, |ui| {
             ui.horizontal(|ui| {

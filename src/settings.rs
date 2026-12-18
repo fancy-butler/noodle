@@ -165,6 +165,12 @@ pub struct Settings {
     pub wave_slide: bool,
     /// an MPE controller (Seaboard…) is plugged in: channels 2–16 are its notes
     pub mpe_in: bool,
+    /// the playing synth's Character and Movement (Shape), on top of its preset
+    pub shape: Shape,
+    /// how strong each pedal is when it's on (Grit, Crush, Fold, Chorus, Flanger, Echo, Room, Squash)
+    pub pedal_amt: [f32; 8],
+    /// sounds saved as your own: a preset, shaped, with its pedals
+    pub my_sounds: Vec<MySound>,
     /// Flex-mod: up to six wires from a moving thing (LFO, mod wheel, breath…) to a control
     pub show_flex: bool,
     pub flex_on: bool,
@@ -555,6 +561,9 @@ impl Default for Settings {
             wave_glide: 1,
             wave_slide: true,
             mpe_in: false,
+            shape: Shape::default(),
+            pedal_amt: [0.35, 0.5, 0.4, 0.5, 0.5, 0.3, 0.35, 0.5],
+            my_sounds: Vec::new(),
             show_flex: false,
             flex_on: true,
             flex: Vec::new(),
@@ -1014,4 +1023,30 @@ fn one() -> u8 {
 
 fn pocket_base() -> u8 {
     60
+}
+
+/// A synth preset reshaped in plain words: Character (each -1..1, 0 = as made) and Movement.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Shape {
+    pub bright: f32,
+    pub fat: f32,
+    pub punch: f32,
+    pub long: f32,
+    /// 0 as made, 1 still, 2 vibrato, 3 wobble, 4 wah, 5 pulse, 6 sweep
+    pub movement: u8,
+    /// 0..1, slow to fast
+    pub speed: f32,
+}
+
+/// A sound of your own: which preset it starts from, how it's shaped, its pedals (each pedal's
+/// amount, 0 = off), its name and what kind of sound it is.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MySound {
+    pub name: String,
+    pub kind: String,
+    pub base: (i32, i32),
+    pub shape: Shape,
+    pub pedals: [f32; 8],
 }

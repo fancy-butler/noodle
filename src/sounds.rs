@@ -22,8 +22,10 @@ pub const HOUSE_BANK: i32 = 3003;
 pub const BALKAN_BANK: i32 = 3004;
 pub const LOFI_BANK: i32 = 3005;
 pub const FM_BANK: i32 = 4000;
+/// sounds saved as your own (Shape → Save as mine)
+pub const MY_BANK: i32 = 5000;
 
-pub const GM_FAMILIES: [&str; 25] = [
+pub const GM_FAMILIES: [&str; 26] = [
     "Piano",
     "Chromatic perc.",
     "Organ",
@@ -49,6 +51,7 @@ pub const GM_FAMILIES: [&str; 25] = [
     "90s house",
     "Balkan",
     "Lo-fi",
+    "My sounds",
 ];
 
 pub fn family(p: &PresetInfo) -> usize {
@@ -62,6 +65,7 @@ pub fn family(p: &PresetInfo) -> usize {
         BALKAN_BANK => 23,
         LOFI_BANK => 24,
         FM_BANK => 21,
+        MY_BANK => 25,
         _ => (p.prog / 8).clamp(0, 15) as usize,
     }
 }

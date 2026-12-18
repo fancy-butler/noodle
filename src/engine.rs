@@ -139,6 +139,12 @@ pub struct Params {
     pub out_peak: AF32,
     pub resonance: AF32,
     pub drive: AF32,
+    /// the pedals beside Grit (drive): Squash (compressor), Fold (wavefolder), Crush (bits and
+    /// sample rate), Flanger — each 0 = off
+    pub squash: AF32,
+    pub fold: AF32,
+    pub crush: AF32,
+    pub flanger: AF32,
     pub bpm: AF32,
     pub metro_on: AtomicBool,
     pub metro_beats: AtomicU8,
@@ -351,6 +357,10 @@ impl Params {
             out_peak: AF32::new(0.0),
             resonance: AF32::new(0.1),
             drive: AF32::new(0.0),
+            squash: AF32::new(0.0),
+            fold: AF32::new(0.0),
+            crush: AF32::new(0.0),
+            flanger: AF32::new(0.0),
             bpm: AF32::new(110.0),
             metro_on: AtomicBool::new(false),
             metro_beats: AtomicU8::new(4),
@@ -756,6 +766,14 @@ pub struct Engine {
     dr: Vec<f32>,
     dpos: usize,
     svf: [[f32; 2]; 2],
+    /// pedal state: the compressor's level, the crusher's held sample and count, the flanger's
+    /// lines, write point and sweep
+    sq_env: f32,
+    cr_hold: [f32; 2],
+    cr_n: f32,
+    fl_buf: [Vec<f32>; 2],
+    fl_pos: usize,
+    fl_ph: f32,
     cut_s: f32,
     applied: [f32; 4], // reverb, chorus, layer vol, drum vol
     /// the mod-wheel blend last sent to the first sound's volume (−1 = not blending)
@@ -960,6 +978,12 @@ impl Engine {
             dr: vec![0.0; dlen],
             dpos: 0,
             svf: [[0.0; 2]; 2],
+            sq_env: 0.0,
+            cr_hold: [0.0; 2],
+            cr_n: 0.0,
+            fl_buf: [vec![0.0; 4096], vec![0.0; 4096]],
+            fl_pos: 0,
+            fl_ph: 0.0,
             cut_s: 1.0,
             applied: [-1.0; 4],
             blend_applied: -1.0,
@@ -3515,6 +3539,17 @@ impl Engine {
             // ---- master FX chain ----
             let song_vol = self.p.song_vol.get();
             let drive = self.p.drive.get();
+            let (squash, fold, crush, flanger) = (self.p.squash.get().clamp(0.0, 1.0), self.p.fold.get().clamp(0.0, 1.0), self.p.crush.get().clamp(0.0, 1.0), self.p.flanger.get().clamp(0.0, 1.0));
+            // Squash: threshold down to -30 dB, 4:1, fast attack, ~120 ms release, made up again
+            let sq_thr = 10f32.powf(-squash * 30.0 / 20.0);
+            let (sq_att, sq_rel) = (1.0 - (-1.0 / (0.003 * sr)).exp(), 1.0 - (-1.0 / (0.12 * sr)).exp());
+            let sq_make = 1.0 + squash * 1.6;
+            // Crush: down to 4 bits and an 1/24 sample rate
+            let cr_steps = 2f32.powf(16.0 - crush * 12.0);
+            let cr_every = 1.0 + crush * crush * 23.0;
+            // Flanger: 0.6–4 ms swept at 0.22 Hz, fed back
+            let fl_len = self.fl_buf[0].len();
+            let fl_inc = 0.22 / sr;
             let dg = 1.0 + drive * 12.0;
             let dcomp = 1.0 / (1.0 + drive * 2.5);
             let master = self.p.master.get();
@@ -3575,10 +3610,32 @@ impl Engine {
                     x[0] += self.sl[i] * song_vol;
                     x[1] += self.srr[i] * song_vol;
                 }
+                if squash > 0.001 {
+                    let lvl = x[0].abs().max(x[1].abs());
+                    self.sq_env += (lvl - self.sq_env) * if lvl > self.sq_env { sq_att } else { sq_rel };
+                    let gr = if self.sq_env > sq_thr { (sq_thr / self.sq_env).powf(0.75) } else { 1.0 };
+                    x[0] *= gr * sq_make;
+                    x[1] *= gr * sq_make;
+                }
+                if crush > 0.001 {
+                    self.cr_n += 1.0;
+                    if self.cr_n >= cr_every {
+                        self.cr_n -= cr_every;
+                        self.cr_hold = [(x[0] * cr_steps).round() / cr_steps, (x[1] * cr_steps).round() / cr_steps];
+                    }
+                    x = self.cr_hold;
+                }
                 for c in 0..2 {
                     let mut v = x[c];
                     if drive > 0.001 {
                         v = (v * dg).tanh() * dcomp;
+                    }
+                    if fold > 0.001 {
+                        // a wavefolder: past the top the wave folds back down — metallic, buzzy
+                        let g = 1.0 + fold * 5.0;
+                        let y = (v * g * std::f32::consts::FRAC_PI_2).sin() * 0.8;
+                        let m = (fold * 2.0).min(1.0);
+                        v = v * (1.0 - m) + y * m;
                     }
                     if filt_on {
                         let s = &mut self.svf[c];
@@ -3589,7 +3646,22 @@ impl Engine {
                         s[1] = 2.0 * v2 - s[1];
                         v = v2;
                     }
+                    if flanger > 0.001 {
+                        let sw = 0.5 + 0.5 * ((self.fl_ph + c as f32 * 0.25) * std::f32::consts::TAU).sin();
+                        let d = (0.0006 + sw * 0.0034) * sr;
+                        let rp = self.fl_pos as f32 + fl_len as f32 - d;
+                        let i0 = rp as usize;
+                        let fr = rp - i0 as f32;
+                        let b = &self.fl_buf[c];
+                        let y = b[i0 % fl_len] * (1.0 - fr) + b[(i0 + 1) % fl_len] * fr;
+                        self.fl_buf[c][self.fl_pos] = v + y * 0.6 * flanger;
+                        v = v * (1.0 - flanger * 0.35) + y * flanger * 0.7;
+                    }
                     x[c] = v;
+                }
+                if flanger > 0.001 {
+                    self.fl_pos = (self.fl_pos + 1) % fl_len;
+                    self.fl_ph = (self.fl_ph + fl_inc).fract();
                 }
                 let rp = (self.dpos + dlen - dsamp) % dlen;
                 let (rl, rr) = (self.dl[rp], self.dr[rp]);
