@@ -1,6 +1,6 @@
 [package]
 name = "noodle"
-version = "0.115.2"
+version = "0.116.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Fancy Butler"]
@@ -43,6 +43,9 @@ tar = "0.4"
 ruzstd = "0.7"
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "wav", "pcm", "flac", "ogg", "vorbis", "aac", "isomp4"] }
 gilrs = { version = "0.11", default-features = false, features = ["xinput"], optional = true }
+ocrs = "0.14"
+rten = { version = "0.28", default-features = false, features = ["rten_format"] }
+rten-imageproc = "0.28"
 
 [profile.release]
 opt-level = 3

@@ -51,7 +51,7 @@ pub struct Score {
 // ---------------------------------------------------------------- the page
 
 /// How far the page leans (radians): the shear that lines the ink up into the sharpest rows.
-fn skew(ink: &[bool], w: usize, h: usize) -> f32 {
+pub(crate) fn skew(ink: &[bool], w: usize, h: usize) -> f32 {
     // look at a sample of the ink (every 2nd pixel) for speed
     // only ink in horizontal runs of 6 px or more (staff lines, beams): they're what's level
     // when the page is, while note heads and stems smear the score
@@ -865,7 +865,7 @@ pub fn read_file(path: &std::path::Path) -> Option<(String, usize, Vec<Page>)> {
     }
     let s = all?;
     let notes = s.staves.iter().flat_map(|(_, y)| y).filter(|y| matches!(y, Sym::Note { .. })).count();
-    let title = crate::jp_read::page_title(path).unwrap_or_else(|| "Scanned tune".into());
+    let title = crate::jp_read::page_title(path, pages.first()).unwrap_or_else(|| "Scanned tune".into());
     Some((to_abc(&s, &title), notes, pages))
 }
 
@@ -933,10 +933,10 @@ mod tests {
         // (no words on this one's page: the name is in the PDF's own Title field)
         let (abc, _, _) = read_file(&dir.join("IMG_2041.pdf")).unwrap();
         assert!(abc.contains("\nT:Drowsy Maggie\n"), "{abc}");
-        assert_eq!(crate::jp_read::page_title(std::path::Path::new("page-1734567890.png")), None);
-        assert_eq!(crate::jp_read::page_title(std::path::Path::new("IMG_2041.jpg")), None);
-        assert_eq!(crate::jp_read::page_title(std::path::Path::new("PXL_20261219_101500123.jpg")), None);
-        assert_eq!(crate::jp_read::page_title(std::path::Path::new("Kesh_Jig.png")).as_deref(), Some("Kesh Jig"));
+        assert_eq!(crate::jp_read::file_title(std::path::Path::new("page-1734567890.png")), None);
+        assert_eq!(crate::jp_read::file_title(std::path::Path::new("IMG_2041.jpg")), None);
+        assert_eq!(crate::jp_read::file_title(std::path::Path::new("PXL_20261219_101500123.jpg")), None);
+        assert_eq!(crate::jp_read::file_title(std::path::Path::new("Kesh_Jig.png")).as_deref(), Some("Kesh Jig"));
     }
 
     /// The same tunes tilted, photographed (blur, uneven light, grain, JPEG), smaller, and in

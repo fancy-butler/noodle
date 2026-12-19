@@ -25,6 +25,8 @@ pub(super) struct Crop {
     corners: [(f32, f32); 4],
     contrast: f32,
     drag: Option<usize>,
+    /// a name from the photo's own file name, if it had one worth keeping
+    name: Option<String>,
 }
 
 impl App {
@@ -134,7 +136,7 @@ impl App {
         match photo.then(|| crate::scan::load(&f, 2000)) {
             Some(Ok(img)) => {
                 let corners = crate::scan::find_page(&img);
-                self.jpr.crop = Some(Crop { img, tex: None, corners, contrast: 0.4, drag: None });
+                self.jpr.crop = Some(Crop { img, tex: None, corners, contrast: 0.4, drag: None, name: crate::jp_read::file_title(&f) });
                 self.jpr.note = None;
             }
             Some(Err(e)) => self.jpr.note = Some(format!("Couldn't open the photo: {e}")),
@@ -232,11 +234,17 @@ impl App {
         if cancel {
             self.jpr.crop = None;
         } else if let Some(flat) = read {
-            self.jpr.crop = None;
+            let name = self.jpr.crop.take().and_then(|c| c.name);
             let dir = crate::sounds::user_dir().join("scans");
             let _ = std::fs::create_dir_all(&dir);
             let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-            let path = dir.join(format!("page-{stamp}.png"));
+            // (named after the photo when it had a real name, so that can be the tune's name if
+            // none can be read off the page)
+            let safe = name.map(|n| n.chars().filter(|c| !"/\\:*?\"<>|".contains(*c)).collect::<String>()).filter(|n| !n.trim().is_empty());
+            let path = match safe {
+                Some(n) => dir.join(format!("{n}.png")),
+                None => dir.join(format!("page-{stamp}.png")),
+            };
             match flat.save(&path) {
                 Ok(()) => self.jp_read_start(path, &ctx),
                 Err(e) => self.jpr.note = Some(format!("Couldn't save the straightened page: {e}")),

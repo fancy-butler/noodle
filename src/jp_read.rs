@@ -1079,18 +1079,27 @@ pub fn read_file(path: &std::path::Path, net: &Net) -> Result<(Reading, Vec<Page
         notes += r.notes;
     }
     // the tune's name, where there's one to be had
-    if let Some(title) = page_title(path) {
+    if let Some(title) = page_title(path, pages.first()) {
         text.insert(0, format!("title={title}"));
     }
     Ok((Reading { text: text.join("\n"), rows, notes, sure: if notes > 0 { sure / notes as f32 } else { 0.0 } }, pages))
 }
 
-/// A name for a tune read off a page: the title printed on a PDF, else the file's name, unless
-/// that's only a camera's or scanner's number ("page-1734567", "IMG_2041", "scan0003").
-pub fn page_title(path: &std::path::Path) -> Option<String> {
+/// A name for a tune read off a page: the title printed on a PDF, else the title read off the
+/// first page's picture, else the file's name, unless that's only a camera's or scanner's number
+/// ("page-1734567", "IMG_2041", "scan0003").
+pub fn page_title(path: &std::path::Path, first: Option<&Page>) -> Option<String> {
     if let Some(t) = pdf_title(path) {
         return Some(t);
     }
+    if let Some(t) = first.and_then(crate::title_ocr::read_title) {
+        return Some(t);
+    }
+    file_title(path)
+}
+
+/// A name from a file's name, unless that's only a camera's or scanner's number.
+pub fn file_title(path: &std::path::Path) -> Option<String> {
     let stem = path.file_stem()?.to_string_lossy().replace(['_', '-'], " ");
     let stem = stem.trim();
     let words: Vec<&str> = stem.split_whitespace().collect();

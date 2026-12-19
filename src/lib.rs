@@ -17,6 +17,7 @@ mod kern;
 // mod wind; (modelled winds: in progress)
 mod jp_read;
 mod staff_read;
+mod title_ocr;
 mod chord_id;
 mod pick;
 mod scan;
