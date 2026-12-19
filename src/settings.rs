@@ -187,6 +187,10 @@ pub struct Settings {
     pub four_page: u8,
     /// where FM patches are sent (a hardware synth's MIDI port: an FM-1, a DX7)
     pub fm_send_to: String,
+    /// how notes are named on the keys: 0 C D E, 1 Do Re Mi (C is Do), 2 numbers from the scale's
+    /// root (1 2 3, ♭3…), 3 Sa Re Ga (from the root), 4 no names; and octave numbers on every key
+    pub note_names: u8,
+    pub note_oct: bool,
     /// accordion automatic basses: the style (0 off), and one touch keeps it going
     pub acc_auto: u8,
     pub acc_auto_latch: bool,
@@ -622,6 +626,8 @@ impl Default for Settings {
             omni_base: 55,
             four_page: 0,
             fm_send_to: String::new(),
+            note_names: 0,
+            note_oct: false,
             acc_auto: 0,
             acc_auto_latch: false,
             ear_kind: 0,

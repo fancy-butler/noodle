@@ -195,6 +195,51 @@ pub(super) fn pc_names(root: u8, steps: &[u8]) -> [&'static str; 12] {
     }
 }
 
+pub(super) const NAMINGS: [(&str, &str); 5] = [
+    ("C D E", "Letter names"),
+    ("Do Re Mi", "Fixed do: C is always Do"),
+    ("1 2 3", "Numbers from the scale's root (♭3, ♯4… for notes outside it)"),
+    ("Sa Re Ga", "Indian sargam from the root (komal, tivra marked)"),
+    ("Off", "No names on the keys"),
+];
+
+impl App {
+    /// A note's name on a key, as the person likes them named (letters, do-re-mi, numbers from
+    /// the root, sargam), with its octave when asked (or always on C, where `oct_on_c`).
+    pub(super) fn key_name(&self, k: u8, oct_on_c: bool) -> String {
+        let ri = self.s.scale_root.min(ROOTS.len() - 1);
+        let root = ROOTS[ri].1 % 12;
+        let pc = (k % 12) as usize;
+        let iv = (12 + pc - root as usize) % 12;
+        let name: String = match self.s.note_names {
+            1 => ["Do", "Do♯", "Re", "Mi♭", "Mi", "Fa", "Fa♯", "Sol", "La♭", "La", "Si♭", "Si"][pc].into(),
+            2 => ["1", "♭2", "2", "♭3", "3", "4", "♯4", "5", "♭6", "6", "♭7", "7"][iv].into(),
+            3 => ["Sa", "re", "Re", "ga", "Ga", "Ma", "MA", "Pa", "dha", "Dha", "ni", "Ni"][iv].into(),
+            4 => return String::new(),
+            _ => pc_names(root, SCALES[self.s.scale_idx.min(SCALES.len() - 1)].steps)[pc].into(),
+        };
+        if self.s.note_oct || (oct_on_c && pc == 0 && self.s.note_names == 0) {
+            format!("{name}{}", k as i32 / 12 - 1)
+        } else {
+            name
+        }
+    }
+
+    /// The naming picker: a small row of choices, and octave numbers.
+    pub(super) fn naming_row(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("Names").size(13.0).color(text_dim()));
+        let cur = self.s.note_names.min(NAMINGS.len() as u8 - 1);
+        egui::ComboBox::from_id_salt("note_names").selected_text(RichText::new(NAMINGS[cur as usize].0).size(14.0)).width(96.0).show_ui(ui, |ui| {
+            for (i, (n, tip)) in NAMINGS.iter().enumerate() {
+                ui.selectable_value(&mut self.s.note_names, i as u8, *n).on_hover_text(*tip);
+            }
+        });
+        if cur != 4 {
+            ui.checkbox(&mut self.s.note_oct, "Octaves").on_hover_text("An octave number on every key (C4, D4…), not just on C");
+        }
+    }
+}
+
 /// What a scale degree does, by how far it is above the root: home (the root), rest (the 3rd and
 /// 6th: home's relatives), away (the 2nd and 4th, and a ♭2: they lead off), tension (the 5th, the
 /// 7ths and a ♯4: they pull back home). (key fill, button fill)
@@ -783,6 +828,10 @@ impl App {
                 self.s.pocket_scale = v;
             }
         }
+        if self.s.pocket_scale == 0 {
+            ui.separator();
+            self.naming_row(ui);
+        }
         if self.s.pocket_scale > 0 {
             ui.separator();
             for (v, l) in [(0u8, "🎹 Keys"), (1, "◯ Buttons")] {
@@ -828,6 +877,8 @@ impl App {
                 ui.label(RichText::new(l).size(13.0).color(text_dim()));
             }
         }
+        ui.separator();
+        self.naming_row(ui);
     }
 
     /// Only the scale's notes, as big even keys — every key fits the mode, so anything you
@@ -888,7 +939,6 @@ impl App {
         }
         let held = self.touch_chords(ui, "scale", &zones);
         let p = ui.painter_at(rect);
-        let names12 = pc_names(root, &steps);
         const DEG: [&str; 12] = ["1", "♭2", "2", "♭3", "3", "4", "♯4", "5", "♭6", "6", "♭7", "7"];
         for (zi, ((r, notes), (deg, k))) in zones.iter().zip(&info).enumerate() {
             let on = held.contains(&zi);
@@ -920,7 +970,9 @@ impl App {
             let fs = (rh * 0.22).min(r.width() * 0.4 * if big.chars().count() > 2 { 2.4 / big.chars().count() as f32 } else { 1.0 }).clamp(12.0, 34.0);
             p.text(r.center() - Vec2::new(0.0, rh * 0.06), Align2::CENTER_CENTER, big, FontId::proportional(fs), ink);
             let iv = (steps[*deg] as usize) % 12;
-            p.text(Pos2::new(r.center().x, r.bottom() - rh * 0.12), Align2::CENTER_CENTER, format!("{}  ·  {}{}", DEG[iv], names12[(*k % 12) as usize], *k as i32 / 12 - 1), FontId::proportional((rh * 0.09).clamp(10.0, 15.0)), ink.gamma_multiply(0.7));
+            let nm = self.key_name(*k, true);
+            let txt = if self.s.note_names == 2 { nm } else if nm.is_empty() { DEG[iv].to_string() } else { format!("{}  ·  {}", DEG[iv], nm) };
+            p.text(Pos2::new(r.center().x, r.bottom() - rh * 0.12), Align2::CENTER_CENTER, txt, FontId::proportional((rh * 0.09).clamp(10.0, 15.0)), ink.gamma_multiply(0.7));
         }
     }
 
@@ -973,7 +1025,7 @@ impl App {
             if !black {
                 p.rect_stroke(r, 6.0, Stroke::new(1.0_f32, Color32::from_gray(60)), StrokeKind::Inside);
                 if k % 12 == 0 || r.width() > 40.0 {
-                    p.text(r.center_bottom() - Vec2::new(0.0, 14.0), Align2::CENTER_CENTER, if k % 12 == 0 { theory::note_name_oct(k) } else { KEYS12[(k % 12) as usize].to_string() }, FontId::proportional(13.0), ink);
+                    p.text(r.center_bottom() - Vec2::new(0.0, 14.0), Align2::CENTER_CENTER, self.key_name(k, true), FontId::proportional(13.0), ink);
                 }
             }
         }

@@ -223,7 +223,7 @@ impl App {
             }
             p.circle_filled(at, r, if lit { Color32::WHITE } else { col });
             if r > 9.0 {
-                p.text(at, Align2::CENTER_CENTER, theory::note_name_oct(b.note), FontId::proportional((r * 0.75).min(13.0)), Color32::BLACK);
+                p.text(at, Align2::CENTER_CENTER, self.key_name(b.note, true), FontId::proportional((r * 0.75).min(13.0)), Color32::BLACK);
             }
         }
         if self.tomb.balls.is_empty() {

@@ -147,7 +147,7 @@ impl App {
             p.line_segment([Pos2::new(r.left() + 10.0, r.bottom()), Pos2::new(r.right() - 10.0, r.bottom())], Stroke::new(1.0_f32, Color32::from_gray(70)));
             let is_root = k % 12 == root;
             if is_root || zh > 22.0 {
-                let txt = if is_root { theory::note_name_oct(*k) } else { ROOT_NAMES[(*k % 12) as usize].to_string() };
+                let txt = self.key_name(*k, is_root);
                 p.text(Pos2::new(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, txt, FontId::proportional((zh * 0.45).clamp(9.0, 14.0)), if lit { Color32::WHITE } else if is_root { YOURS } else { Color32::from_gray(140) });
             }
         }

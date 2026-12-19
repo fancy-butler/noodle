@@ -121,7 +121,7 @@ impl App {
                 p.rect_filled(tile, 2.0, fill);
                 if self.s.harp_names && (pc == 0 || on) {
                     let ink = if on || !black || self.s.harp_look == 1 { Color32::BLACK } else { Color32::WHITE };
-                    let name = if pc == 0 { theory::note_name_oct(n) } else { super::pocket_ui::pc_names(root_pc, SCALES[self.s.scale_idx.min(SCALES.len() - 1)].steps)[pc as usize].to_string() };
+                    let name = self.key_name(n, true);
                     p.text(tile.center(), Align2::CENTER_CENTER, name, FontId::proportional((fh * 0.3).clamp(9.0, 13.0)), ink);
                 }
             }

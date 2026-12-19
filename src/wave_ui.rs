@@ -198,7 +198,7 @@ impl App {
             // a thin line of the note's colour in the key's scale role
             p.rect_filled(Rect::from_min_size(Pos2::new(lr.left() + 3.0, lr.bottom() - 6.0), Vec2::new(lr.width() - 6.0, 3.0)), 1.5, col.gamma_multiply(if glide == 2 || pc == root_pc { 0.9 } else { 0.45 }));
             if pc == 0 || pc == root_pc || glide == 2 {
-                p.text(Pos2::new(lr.center().x, lr.bottom() - 14.0), Align2::CENTER_BOTTOM, if pc == 0 { theory::note_name_oct(*k) } else { crate::theory::note_name_oct(*k).trim_end_matches(|c: char| c.is_ascii_digit() || c == '-').to_string() }, FontId::proportional((w * 0.3).clamp(10.0, 16.0)), text_dim());
+                p.text(Pos2::new(lr.center().x, lr.bottom() - 14.0), Align2::CENTER_BOTTOM, self.key_name(*k, true), FontId::proportional((w * 0.3).clamp(10.0, 16.0)), text_dim());
             }
         }
         // ---- the fingers, glowing where they are: size is pressure, colour is tone ----

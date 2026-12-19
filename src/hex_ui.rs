@@ -78,7 +78,7 @@ impl App {
         let ri = self.s.scale_root.min(ROOTS.len() - 1);
         let mask = theory::scale_mask(ROOTS[ri].1 % 12, &SCALES[self.s.scale_idx.min(SCALES.len() - 1)]);
         let root_pc = ROOTS[ri].1 % 12;
-        let names = super::pocket_ui::pc_names(root_pc, SCALES[self.s.scale_idx.min(SCALES.len() - 1)].steps);
+        let _names = super::pocket_ui::pc_names(root_pc, SCALES[self.s.scale_idx.min(SCALES.len() - 1)].steps);
         let lock = self.s.hex_lock == 1;
         // h counts half-steps up a column; a cell sits where h ≡ c (mod 2), so the bottom of an
         // odd column is half a step up. note(c, h) = base + c·ur + (h − c)/2 · up
@@ -122,7 +122,7 @@ impl App {
             };
             p.circle_filled(c, rad, fill);
             p.circle_stroke(c, rad, Stroke::new(1.5_f32, edge));
-            let name = if *n % 12 == 0 { theory::note_name_oct(*n) } else { names[(*n % 12) as usize].to_string() };
+            let name = self.key_name(*n, true);
             p.text(c, Align2::CENTER_CENTER, name, FontId::proportional((d * 0.26).clamp(12.0, 22.0)), ink);
         }
     }
