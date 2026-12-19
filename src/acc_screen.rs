@@ -24,6 +24,9 @@ pub struct AccState {
     reeds_tried: bool,
     /// which recording the loaded reeds came from
     reeds_src: u8,
+    /// bellows shake: where the fingers turned last, and which way they're going
+    shake_at: Option<f32>,
+    shake_dir: i8,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -35,7 +38,7 @@ enum Held {
 
 impl AccState {
     pub fn new() -> Self {
-        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: Vec::new(), push: false, more: false, center: 0, reeds: None, reeds_tried: false, reeds_src: 0 }
+        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: Vec::new(), push: false, more: false, center: 0, reeds: None, reeds_tried: false, reeds_src: 0, shake_at: None, shake_dir: 0 }
     }
 }
 
@@ -749,6 +752,7 @@ impl App {
                 self.p.acc_vol.set(v);
             }
             ui.label(RichText::new(format!("Volume {:+.0} dB", 20.0 * v.log10())).size(12.0).color(text_dim()));
+            ui.checkbox(&mut self.s.acc_shake, "Bellows shake").on_hover_text("Hold buttons and shake your finger up and down: a quick bellows reversal at every turn, the accordion's tremolo");
             if !self.pocket_now {
                 ui.separator();
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| self.acc_auto_row(ui, false));
@@ -797,6 +801,33 @@ impl App {
         let mods = ui.input(|i| i.modifiers);
         // every finger on the screen (or the mouse, while pressed)
         let fingers = self.fingers(ui);
+        // bellows shake: fingers holding buttons and moving up and down make a quick bellows
+        // reversal at every turn (a dip in the air, the accordion's tremolo); the bellows end up
+        // going the way they were, so the push/pull notes don't change
+        if self.s.acc_shake {
+            let held = self.acc.as_ref().is_some_and(|a| !a.mouse.is_empty());
+            let a = self.acc.as_mut().unwrap();
+            if held && !fingers.is_empty() {
+                let y = fingers.iter().map(|f| f.y).sum::<f32>() / fingers.len() as f32;
+                let at = *a.shake_at.get_or_insert(y);
+                let moved = y - at;
+                let dir = if moved > 9.0 { 1 } else if moved < -9.0 { -1 } else { 0 };
+                if dir != 0 {
+                    if dir != a.shake_dir && a.shake_dir != 0 {
+                        let _ = self.tx.send(Cmd::Acc(AccMsg::Bellows(!push)));
+                        let _ = self.tx.send(Cmd::Acc(AccMsg::Bellows(push)));
+                    }
+                    a.shake_dir = dir;
+                    a.shake_at = Some(y);
+                } else if (dir == 0) && ((a.shake_dir > 0 && y > at) || (a.shake_dir < 0 && y < at)) {
+                    // still going the same way: follow it, so the turn is measured from the far end
+                    a.shake_at = Some(y);
+                }
+            } else {
+                a.shake_at = None;
+                a.shake_dir = 0;
+            }
+        }
         let (hint_now, hint_next) = self.acc_hints();
         let live: Vec<u8> = (0..128u8).filter(|k| self.held[0][*k as usize] > 0).collect();
         let (bisonoric, strad, nregs, cur_reg) = {

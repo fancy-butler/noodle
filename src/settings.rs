@@ -191,6 +191,8 @@ pub struct Settings {
     /// root (1 2 3, ♭3…), 3 Sa Re Ga (from the root), 4 no names; and octave numbers on every key
     pub note_names: u8,
     pub note_oct: bool,
+    /// accordion: moving a held finger up and down shakes the bellows
+    pub acc_shake: bool,
     /// accordion automatic basses: the style (0 off), and one touch keeps it going
     pub acc_auto: u8,
     pub acc_auto_latch: bool,
@@ -628,6 +630,7 @@ impl Default for Settings {
             fm_send_to: String::new(),
             note_names: 0,
             note_oct: false,
+            acc_shake: true,
             acc_auto: 0,
             acc_auto_latch: false,
             ear_kind: 0,
