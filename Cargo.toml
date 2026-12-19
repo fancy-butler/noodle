@@ -1,6 +1,6 @@
 [package]
 name = "noodle"
-version = "0.116.1"
+version = "0.117.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Fancy Butler"]
@@ -68,4 +68,6 @@ log = "0.4"
 
 # egui's OpenGL renderer with its shaders made readable by old Mali-400 drivers (2014 Galaxy Tabs)
 [patch.crates-io]
+# per-key tuning (microtonal Hex layouts) added to the SoundFont player
+rustysynth = { path = "vendor/rustysynth" }
 egui_glow = { path = "vendor/egui_glow" }

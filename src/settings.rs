@@ -166,6 +166,8 @@ pub struct Settings {
     pub hex_size: u8,
     pub hex_lock: u8,
     pub hex_base: u8,
+    /// Hex's tuning (HEX_TUNINGS): 0 ordinary equal temperament
+    pub hex_tuning: u8,
     /// Pocket: the instruments played lately (tab numbers, newest first), for quick switching
     pub pocket_recent: Vec<u8>,
     /// Pocket: each instrument's own sound (tab, bank, program), so the stylophone's buzz stays
@@ -626,6 +628,7 @@ impl Default for Settings {
             hex_size: 1,
             hex_lock: 0,
             hex_base: 41,
+            hex_tuning: 0,
             pocket_recent: Vec::new(),
             surf_sound: Vec::new(),
             harp_strings: 16,

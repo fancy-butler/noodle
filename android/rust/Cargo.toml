@@ -24,4 +24,6 @@ strip = true
 
 # egui's OpenGL renderer with its shaders made readable by old Mali-400 drivers (2014 Galaxy Tabs)
 [patch.crates-io]
+# per-key tuning (microtonal Hex layouts) added to the SoundFont player
+rustysynth = { path = "../../vendor/rustysynth" }
 egui_glow = { path = "../../vendor/egui_glow" }

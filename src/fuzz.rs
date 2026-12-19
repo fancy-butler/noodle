@@ -674,3 +674,62 @@ mod jam_render {
         w.finalize().unwrap();
     }
 }
+
+#[cfg(test)]
+mod key_tune_probe {
+    use crate::engine::{Cmd, Engine, Params, UiEvt};
+    use std::sync::Arc;
+
+    /// The pitch of a held note (Hz), by autocorrelation over half a second of it.
+    fn pitch_of(key: u8, tune: Option<Box<[f32; 128]>>, native: bool) -> Option<f32> {
+        let sf = ["/usr/share/sounds/sf2/TimGM6mb.sf2", "/usr/share/sounds/sf2/FluidR3_GM.sf2"].into_iter().find(|f| std::path::Path::new(f).exists())?;
+        let p = Arc::new(Params::new());
+        let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
+        let (utx, _urx) = crossbeam_channel::bounded::<UiEvt>(1 << 12);
+        let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
+        let l = crate::sounds::load_soundfont(std::path::Path::new(sf), 48000).unwrap();
+        tx.send(Cmd::Synths(l.synths)).unwrap();
+        if native {
+            tx.send(Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(crate::native::InstDef::Analog(crate::analog::PATCHES[0]))) }).unwrap();
+        } else {
+            // a flute: a plain, steady tone
+            tx.send(Cmd::Program { layer: false, bank: 0, prog: 73, inst: None }).unwrap();
+        }
+        tx.send(Cmd::KeyTune(tune)).unwrap();
+        let (mut a, mut b) = (vec![0.0f32; 480], vec![0.0f32; 480]);
+        for _ in 0..10 {
+            eng.process(&mut a, &mut b);
+        }
+        tx.send(Cmd::Midi([0x90, key, 100])).unwrap();
+        let mut s = Vec::new();
+        for i in 0..80 {
+            a.fill(0.0);
+            b.fill(0.0);
+            eng.process(&mut a, &mut b);
+            if i >= 30 {
+                s.extend_from_slice(&a);
+            }
+        }
+        // the best lag between 2 ms and 20 ms (50-500 Hz), refined between samples
+        let corr = |lag: usize| -> f32 { (0..s.len() - lag).map(|i| s[i] * s[i + lag]).sum::<f32>() / (s.len() - lag) as f32 };
+        let lags: Vec<f32> = (96..=960).map(corr).collect();
+        let best = (1..lags.len() - 1).max_by(|&x, &y| lags[x].total_cmp(&lags[y]))?;
+        let (y0, y1, y2) = (lags[best - 1], lags[best], lags[best + 1]);
+        let shift = 0.5 * (y0 - y2) / (y0 - 2.0 * y1 + y2);
+        Some(48000.0 / (96.0 + best as f32 + shift))
+    }
+
+    #[test]
+    fn tuned_keys_sound_at_their_pitch() {
+        for native in [false, true] {
+            let Some(plain) = pitch_of(57, None, native) else { return };
+            // A3 raised a quarter tone
+            let q: Box<[f32; 128]> = Box::new(std::array::from_fn(|k| if k == 57 { 0.5 } else { 0.0 }));
+            let up = pitch_of(57, Some(q), native).unwrap();
+            let ratio = up / plain;
+            eprintln!("native {native}: A3 {plain:.2} Hz, a quarter tone up {up:.2} Hz");
+            let want = 2f32.powf(0.5 / 12.0);
+            assert!((ratio / want - 1.0).abs() < 0.004, "native {native}: {plain} Hz → {up} Hz, ratio {ratio}, wanted {want}");
+        }
+    }
+}

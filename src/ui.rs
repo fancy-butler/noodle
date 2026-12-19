@@ -335,6 +335,14 @@ pub struct App {
     pocket_now: bool,
     /// when the Chord Pads panel was last on screen: its PADS ON only works while you can see it
     pads_seen: Option<std::time::Instant>,
+    /// when Hex was last on screen, and the tuning last sent for it ((tuning, key root); None =
+    /// plain equal temperament): its tuning only holds while Hex is being played
+    hex_seen: Option<std::time::Instant>,
+    hex_tune_sent: Option<(u8, u8)>,
+    /// Hex's held buttons in an equal-steps tuning: (step, the key lent to it), and when each
+    /// key was last let go (a key just released is still ringing at its old pitch)
+    hex_down: Vec<(i32, u8)>,
+    hex_freed: [Option<std::time::Instant>; 128],
     /// a controller knob just turned one of the four (which, when), to show its value
     four_touched: Option<(usize, f64)>,
     /// when the punch-in pads were last drawn: an effect held when they vanish lets go
@@ -1093,6 +1101,10 @@ impl App {
             pocket: Default::default(),
             pocket_now: false,
             pads_seen: None,
+            hex_seen: None,
+            hex_tune_sent: None,
+            hex_down: Vec::new(),
+            hex_freed: [None; 128],
             four_touched: None,
             punch_seen: None,
             tomb: Default::default(),
@@ -2291,6 +2303,8 @@ impl eframe::App for App {
                 ctx.set_pixels_per_point(want);
             }
         }
+        // Hex's microtonal tuning: on while Hex is on screen, plain again when it isn't
+        self.hex_tune_tick();
         // fingers on the screen: kept here for every touch-played surface
         ctx.input(|i| {
             for e in &i.events {
@@ -2429,6 +2443,10 @@ impl eframe::App for App {
                     self.s.pocket_tab = if (6..=13).contains(&v) { v } else { v % 10 };
                     if std::env::var_os("NOODLE_GALLERY").is_some() {
                         self.pocket.gallery = true;
+                    }
+                    if let Some(h) = std::env::var("NOODLE_HEX").ok().and_then(|h| h.parse().ok()) {
+                        // NOODLE_HEX=tuning (with NOODLE_POCKET=6)
+                        self.s.hex_tuning = h;
                     }
                     if v == 8 {
                         let k: u8 = std::env::var("NOODLE_EARKIND").ok().and_then(|v| v.parse().ok()).unwrap_or(1);

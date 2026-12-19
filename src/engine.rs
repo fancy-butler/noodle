@@ -594,6 +594,12 @@ pub enum Cmd {
     /// an arrangement part: this song channel plays on its own sound (a recorded instrument),
     /// not the song's SoundFont (None = back to the SoundFont)
     SongPart { ch: u8, inst: Option<Arc<crate::native::InstDef>> },
+    /// each key of the keyboard's sound tuned on its own: semitones off its equal-tempered pitch
+    /// (a microtonal Hex layout; None = ordinary equal temperament)
+    KeyTune(Option<Box<[f32; 128]>>),
+    /// one key's tuning (semitones off its equal-tempered pitch): Hex lends a key to each button
+    /// of an equal-steps tuning as it's pressed
+    KeyTuneOne { key: u8, semis: f32 },
 }
 
 pub enum AccMsg {
@@ -998,6 +1004,8 @@ pub struct Engine {
     mpe_ch: [u8; 128],
     mpe_next: u8,
     mpe_told: bool,
+    /// the keyboard sound's key-by-key tuning (Hex's microtonal layouts), if any
+    key_tune: Option<Box<[f32; 128]>>,
     mpe_key: [i16; 16],
     mpe_in: [(f32, f32, f32); 16],
     /// the SoundFont's bend range is widened while a Wave finger bends (it can't bend one note)
@@ -1184,6 +1192,7 @@ impl Engine {
             mpe_ch: [0; 128],
             mpe_next: 1,
             mpe_told: false,
+            key_tune: None,
             mpe_key: [-1; 16],
             mpe_in: [(0.0, 0.5, 0.5); 16],
             sf_wide: false,
@@ -1239,9 +1248,27 @@ impl Engine {
     }
 
     // ---------- raw synth helpers ----------
+    /// The key-by-key tuning to the SoundFont's keyboard channels (Noodle's own sounds get
+    /// theirs note by note, as each starts).
+    fn apply_key_tune(&mut self) {
+        let t = self.key_tune.as_deref().copied().unwrap_or([0.0; 128]);
+        if let Some(s) = self.synths.as_mut() {
+            for ch in [MAIN_CH, LAYER_CH] {
+                s.main.set_key_tuning(ch, &t);
+            }
+        }
+    }
+
     fn msg(&mut self, ch: i32, st: i32, d1: i32, d2: i32) {
         if let Some(n) = self.native.get_mut(ch as usize).and_then(|n| n.as_mut()) {
             n.midi(st, d1, d2);
+            // a tuned key: the note bent to its pitch as it starts
+            if let (Some(t), true, true) = (self.key_tune.as_deref(), st & 0xF0 == 0x90 && d2 > 0, ch == MAIN_CH || ch == LAYER_CH) {
+                let off = t[(d1 & 127) as usize];
+                if off != 0.0 {
+                    n.expr(d1 as u8, off, 0.5, 0.5);
+                }
+            }
             return;
         }
         if let Some(s) = self.synths.as_mut() {
@@ -3476,6 +3503,7 @@ impl Engine {
                     if let Some(old) = self.synths.replace(s) {
                         let _ = self.tx.try_send(UiEvt::Trash(old));
                     }
+                    self.apply_key_tune();
                     self.apply_all_state();
                     let t = self.song_pos;
                     self.song_seek(t);
@@ -3531,6 +3559,14 @@ impl Engine {
                 Cmd::SongSeek(t) => self.song_seek(t),
                 Cmd::Acc(m) => self.acc(m),
                 Cmd::ExprNote { key, vel } => self.expr_note(key, vel),
+                Cmd::KeyTune(t) => {
+                    self.key_tune = t;
+                    self.apply_key_tune();
+                }
+                Cmd::KeyTuneOne { key, semis } => {
+                    self.key_tune.get_or_insert_with(|| Box::new([0.0; 128]))[key as usize & 127] = semis;
+                    self.apply_key_tune();
+                }
                 Cmd::Expr { key, bend, timbre, press } => self.expr(key, bend, timbre, press, true),
                 Cmd::RawNote { key, vel } => {
                     if vel > 0 {
