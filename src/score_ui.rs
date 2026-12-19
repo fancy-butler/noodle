@@ -873,9 +873,11 @@ impl App {
                         painter.text(Pos2::new(r.center().x, r.bottom() - 12.0), Align2::CENTER_CENTER, speller.name(k % 12), FontId::proportional(10.5), Color32::from_rgb(0x1f, 0x7d, 0x3c));
                     }
                 } else if !b && k % 12 == 0 {
-                    painter.text(Pos2::new(r.center().x, r.bottom() - 10.0), Align2::CENTER_CENTER, format!("C{}", k / 12 - 1), FontId::proportional(if big { 13.0 } else { 10.0 }), gray(110));
-                } else if !b && big {
-                    painter.text(Pos2::new(r.center().x, r.bottom() - 10.0), Align2::CENTER_CENTER, theory::NOTE_SHARP[(k % 12) as usize], FontId::proportional(12.0), gray(150));
+                    let t = if self.s.note_names == 0 { format!("C{}", k / 12 - 1) } else { self.key_name(k, true) };
+                    painter.text(Pos2::new(r.center().x, r.bottom() - 10.0), Align2::CENTER_CENTER, t, FontId::proportional(if big { 13.0 } else { 10.0 }), gray(110));
+                } else if !b && (big || self.s.note_names != 0) {
+                    let t = if self.s.note_names == 0 { theory::NOTE_SHARP[(k % 12) as usize].to_string() } else { self.key_name(k, false) };
+                    painter.text(Pos2::new(r.center().x, r.bottom() - 10.0), Align2::CENTER_CENTER, t, FontId::proportional(if big { 12.0 } else { 9.5 }), gray(150));
                 }
                 if Some(k) == walk_target {
                     let pulse = ((now * 5.0).sin() * 0.5 + 0.5) as f32;

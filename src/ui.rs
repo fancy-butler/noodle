@@ -2688,6 +2688,17 @@ impl eframe::App for App {
             ctx.request_repaint();
             return;
         }
+        if page == 0 && self.s.play_view == 6 && !self.acc_mode && !self.oc_mode && !self.uil_mode {
+            // the Touch view: a touch instrument fills the window (no piano or panels under it)
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(10, 6))).show(ctx, |ui| self.desk_touch(ui));
+            self.help(ctx);
+            self.sound_browser(ctx);
+            let now = now_s(&self.t0);
+            self.autosave(now);
+            self.tombola_tick();
+            ctx.request_repaint();
+            return;
+        }
         if page != 3 {
             egui::TopBottomPanel::bottom("kbbar").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 10, right: 10, top: 5, bottom: 0 })).show(ctx, |ui| {
                 self.kb_bar(ui);

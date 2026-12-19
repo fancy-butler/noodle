@@ -1101,7 +1101,40 @@ fn is_black_key(k: u8) -> bool {
     matches!(k % 12, 1 | 3 | 6 | 8 | 10)
 }
 
+/// The touch instruments the desktop's Touch view offers (Pocket's tab numbers).
+const DESK_SURFACES: [u8; 6] = [6, 9, 10, 11, 12, 4];
+
 impl App {
+    /// The desktop's Touch view: Pocket's touch instruments (Hex, Wave, Harpejji, Omnichord,
+    /// Tombola, Stylophone) filling the window, with their pictures to switch between them.
+    pub(super) fn desk_touch(&mut self, ui: &mut egui::Ui) {
+        let cur = if DESK_SURFACES.contains(&self.s.desk_surface) { self.s.desk_surface } else { 6 };
+        ui.horizontal(|ui| {
+            for t in DESK_SURFACES {
+                let on = t == cur;
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(150.0, 40.0), Sense::click());
+                let p = ui.painter();
+                p.rect_filled(r, 6.0, if on { Color32::from_rgb(0xff, 0x8c, 0x2a) } else { card_hi() });
+                surface_icon(p, Rect::from_min_size(r.min + Vec2::new(8.0, 7.0), Vec2::new(36.0, 26.0)), t, on);
+                p.text(Pos2::new(r.left() + 52.0, r.center().y), Align2::LEFT_CENTER, surface_name(t), FontId::proportional(15.0), if on { Color32::BLACK } else { fg() });
+                let tip = SURFACES.iter().find(|s| s.0 == t).map(|s| s.2).unwrap_or("");
+                if resp.on_hover_text(tip).clicked() && !on {
+                    self.pocket_release_all();
+                    self.s.desk_surface = t;
+                }
+            }
+        });
+        ui.add_space(4.0);
+        match cur {
+            9 => self.pocket_wave(ui),
+            10 => self.pocket_harpejji(ui),
+            11 => self.pocket_omnichord(ui),
+            12 => self.tombola_view(ui, true),
+            4 => self.stylo_pocket(ui),
+            _ => self.pocket_hex(ui),
+        }
+    }
+
     /// Phone mode's Synth tab: the four knobs and the synth on top, then the devices you've put
     /// in (chips to add or take them out), one above the other, scrolling.
     pub(super) fn pocket_synth(&mut self, ui: &mut egui::Ui) {

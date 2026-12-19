@@ -196,6 +196,8 @@ pub struct Settings {
     /// the mixer: its EQ (five bands, dB), and whether it's on the Synth view
     pub eq: [f32; 5],
     pub show_mixer: bool,
+    /// the desktop's Touch view: which of the touch instruments (Pocket's tab numbers)
+    pub desk_surface: u8,
     /// accordion automatic basses: the style (0 off), and one touch keeps it going
     pub acc_auto: u8,
     pub acc_auto_latch: bool,
@@ -636,6 +638,7 @@ impl Default for Settings {
             acc_shake: true,
             eq: [0.0; 5],
             show_mixer: false,
+            desk_surface: 6,
             acc_auto: 0,
             acc_auto_latch: false,
             ear_kind: 0,

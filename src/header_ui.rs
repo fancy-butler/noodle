@@ -134,6 +134,7 @@ impl App {
                 (1, "Accordion", "Turn Noodle into a button accordion: Irish, Scottish, French, English diatonics, C-griff, B-griff, bayan, Finnish. Space is the bellows."),
                 (3, "Ocarina", "A big 12-hole ocarina that shows which holes to cover for every note you play, and the next one in a song"),
                 (4, "Bagpipes", "Bagpipes, all in one place: pick a chanter — Highland, smallpipes, uilleann (with its regulators), Border, Northumbrian, gaitas, gaida… — with its drones and live fingering"),
+                (6, "✋ Touch", "The touch instruments, big on the screen: Hex (Lumatone-style), Wave (Seaboard-style), Harpejji, Omnichord, Tombola, Stylophone. Mouse or touchscreen"),
             ] {
                 let on = cur == i;
                 let b = egui::Button::new(RichText::new(n).size(14.0).color(if on { Color32::BLACK } else { fg() })).fill(if on { LIVE } else { Color32::TRANSPARENT }).min_size(Vec2::new(0.0, 26.0));
@@ -1067,6 +1068,8 @@ impl App {
 
     pub(super) fn kb_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
+            self.naming_row(ui);
+            ui.separator();
             ui.label(RichText::new("Keys").color(text_dim()));
             for (size, _) in KB_SIZES {
                 if ui.selectable_label(self.s.kb_size == size, RichText::new(size.to_string()).size(12.5)).clicked() {
