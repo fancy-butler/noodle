@@ -356,6 +356,10 @@ impl App {
         for k in all {
             self.send_note(k, false);
         }
+        // (and Hex's borrowed keys, in an equal-steps tuning)
+        for (_, k) in std::mem::take(&mut self.hex_down) {
+            self.send_note(k, false);
+        }
         // chord areas: everything they could have been holding, off
         if !self.pocket.zdown.is_empty() {
             self.pocket.zdown.clear();
