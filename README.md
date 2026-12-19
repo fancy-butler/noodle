@@ -93,7 +93,7 @@ sudo dnf install fluid-soundfont-gm     # Fedora
 
 Extra sound banks go in `~/.local/share/noodle/soundfonts` (Windows: `%APPDATA%\noodle\soundfonts`, macOS: `~/Library/Application Support/noodle/soundfonts`), and songs go in `…/noodle/songs`. Noodle also looks in your Music, Downloads and MuseScore score folders.
 
-**Android** (8.0 or later): install the `noodle-<version>-android.apk` from the latest release. To get updates as they come out, add `https://github.com/fancy-butler/noodle` to [Obtainium](https://github.com/ImranR98/Obtainium). Android will ask once to allow installs from your browser or from Obtainium. The APK is signed with Noodle's own release key, so every update installs over the last one.
+**Android** (8.0 or later): install the APK for your device's processor from the latest release: `noodle-<version>-android-arm64-v8a.apk` for nearly every phone and tablet from the last several years, `-armeabi-v7a` for older 32-bit ones (a 2014 Galaxy Tab 4, say), `-x86_64` for emulators and Chromebooks. In Obtainium, turn on "Attempt to filter APKs by CPU architecture if possible" for Noodle and it picks the right one itself. To get updates as they come out, add `https://github.com/fancy-butler/noodle` to [Obtainium](https://github.com/ImranR98/Obtainium). Android will ask once to allow installs from your browser or from Obtainium. The APK is signed with Noodle's own release key, so every update installs over the last one.
 
 ## Releases
 

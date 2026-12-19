@@ -57,12 +57,19 @@ jobs:
         run: |
           gradle -p android assembleRelease --no-daemon
           # which key signed it (the certificate's owner)
-          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/apksigner verify --print-certs android/app/build/outputs/apk/release/app-release.apk | grep -i "certificate DN" || true
+          ls -la android/app/build/outputs/apk/release/
+          for a in android/app/build/outputs/apk/release/*.apk; do
+            $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$a" | grep -i "certificate DN" || true
+          done
       - name: Name it
         run: |
           V=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
-          cp android/app/build/outputs/apk/release/app-release.apk noodle-$V-android.apk
-          echo "APK=noodle-$V-android.apk" >> $GITHUB_ENV
+          # one per processor: Obtainium can pick the one that suits the device by its name
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cp android/app/build/outputs/apk/release/app-$abi-release.apk noodle-$V-android-$abi.apk
+          done
+          ls -la noodle-*.apk
+          echo "APK=noodle-$V-android-*.apk" >> $GITHUB_ENV
           echo "VER=$V" >> $GITHUB_ENV
       - uses: actions/upload-artifact@v4
         with:
@@ -77,7 +84,7 @@ jobs:
           [ -z "$TAG" ] && TAG="v$VER"
           # the desktop workflow makes the release; wait for it (up to 30 min)
           for i in $(seq 1 60); do gh release view "$TAG" >/dev/null 2>&1 && break; sleep 30; done
-          gh release upload "$TAG" "$APK" --clobber
+          gh release upload "$TAG" $APK --clobber
 
   # start the APK on an emulator: does it open, draw, and make no crash in the log?
   smoke:
@@ -102,7 +109,7 @@ jobs:
           profile: pixel_tablet
           disable-animations: true
           script: |
-            adb install -r noodle-*-android.apk
+            adb install -r noodle-*-android-x86_64.apk
             adb shell am start -n nu.fancybutler.noodle/.MainActivity
             sleep 40
             adb shell screencap -p /sdcard/noodle.png && adb pull /sdcard/noodle.png noodle-emulator.png || true
