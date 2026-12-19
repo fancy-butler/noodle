@@ -27,6 +27,9 @@ pub struct AccState {
     /// bellows shake: where the fingers turned last, and which way they're going
     shake_at: Option<f32>,
     shake_dir: i8,
+    /// the gallery of boxes is open, and a demo playing (time, engine id, note, on)
+    pub gallery: bool,
+    demo: Vec<(f64, u16, u8, bool)>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -38,7 +41,7 @@ enum Held {
 
 impl AccState {
     pub fn new() -> Self {
-        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: Vec::new(), push: false, more: false, center: 0, reeds: None, reeds_tried: false, reeds_src: 0, shake_at: None, shake_dir: 0 }
+        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: Vec::new(), push: false, more: false, center: 0, reeds: None, reeds_tried: false, reeds_src: 0, shake_at: None, shake_dir: 0, gallery: false, demo: Vec::new() }
     }
 }
 
@@ -200,6 +203,154 @@ impl App {
             self.s.acc_auto_latch = latch;
             let _ = self.tx.send(Cmd::Acc(AccMsg::Auto { style: pick, latch }));
         }
+    }
+
+    /// The demo's notes whose time has come.
+    fn acc_demo_tick(&mut self) {
+        let now = now_s(&self.t0);
+        let Some(a) = self.acc.as_mut() else { return };
+        if a.demo.is_empty() {
+            return;
+        }
+        let due: Vec<(u16, u8, bool)> = a.demo.iter().filter(|d| d.0 <= now).map(|d| (d.1, d.2, d.3)).collect();
+        a.demo.retain(|d| d.0 > now);
+        for (id, note, on) in due {
+            let _ = self.tx.send(Cmd::Acc(AccMsg::Treble { id, note, on }));
+        }
+    }
+
+    /// A box's demo: up its main row on the push, a few back down on the pull, then a chord.
+    fn acc_demo(&mut self, k: usize) {
+        let now = now_s(&self.t0) + 0.15;
+        let Some(a) = self.acc.as_mut() else { return };
+        // stop a demo already playing
+        for d in a.demo.drain(..).filter(|d| !d.3) {
+            let _ = self.tx.send(Cmd::Acc(AccMsg::Treble { id: d.1, note: d.2, on: false }));
+        }
+        let inst = &a.insts[k.min(a.insts.len() - 1)];
+        let row = inst.rows.iter().max_by_key(|r| r.len()).cloned().unwrap_or_default();
+        let mut t = now;
+        let step = 0.19;
+        let mut notes: Vec<u8> = row.iter().skip(2).take(7).map(|b| b.push).collect();
+        notes.extend(row.iter().skip(3).take(4).rev().map(|b| b.pull));
+        let mut id = 9000u16;
+        for n in notes {
+            a.demo.push((t, id, n, true));
+            a.demo.push((t + step * 0.92, id, n, false));
+            t += step;
+            id += 1;
+        }
+        // and a chord to end on
+        if let Some(r0) = row.get(2) {
+            for (j, iv) in [0u8, 4, 7].iter().enumerate() {
+                a.demo.push((t, 9100 + j as u16, r0.push + iv, true));
+                a.demo.push((t + 0.9, 9100 + j as u16, r0.push + iv, false));
+            }
+        }
+    }
+
+    /// Every box as a card: its name and family, a little picture of its buttons in its own
+    /// colours, what it is, ▶ to hear it, and a tap to play it.
+    fn acc_gallery(&mut self, ui: &mut egui::Ui, area: Rect) {
+        let n = self.acc.as_ref().map(|a| a.insts.len()).unwrap_or(0);
+        let cols = ((area.width() / 300.0).floor() as usize).clamp(2, 5);
+        let gap = 8.0;
+        let cw = (area.width() - 12.0 - gap * (cols - 1) as f32) / cols as f32;
+        let ch = 150.0;
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        let mut pick = None;
+        let mut hear = None;
+        let mut close = false;
+        child.horizontal(|ui| {
+            ui.heading("The boxes");
+            ui.label(RichText::new("tap one to play it · ▶ to hear it").color(text_dim()));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.add(egui::Button::new(RichText::new("Close").size(15.0)).min_size(Vec2::new(90.0, 34.0))).clicked() {
+                    close = true;
+                }
+            });
+        });
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(&mut child, |ui| {
+            let rows = n.div_ceil(cols);
+            let (all, _) = ui.allocate_exact_size(Vec2::new(area.width() - 12.0, rows as f32 * (ch + gap)), Sense::hover());
+            let a = self.acc.as_ref().unwrap();
+            for k in 0..n {
+                let inst = &a.insts[k];
+                let r = Rect::from_min_size(Pos2::new(all.left() + (k % cols) as f32 * (cw + gap), all.top() + (k / cols) as f32 * (ch + gap)), Vec2::new(cw, ch));
+                if !ui.is_rect_visible(r) {
+                    continue;
+                }
+                let resp = ui.interact(r, ui.id().with(("accbox", k)), Sense::click());
+                let on = k == self.s.acc_inst;
+                let p = ui.painter();
+                p.rect_filled(r, 10.0, if resp.hovered() { card_hi() } else { panel() });
+                if on {
+                    p.rect_stroke(r, 10.0, Stroke::new(2.5_f32, YOURS), egui::StrokeKind::Inside);
+                }
+                // the picture: the box's body, its rows of buttons, a strip of bellows
+                let pic = Rect::from_min_size(r.min + Vec2::new(10.0, 30.0), Vec2::new(cw - 20.0, 70.0));
+                let l = inst.look;
+                let c = |x: [u8; 3]| Color32::from_rgb(x[0], x[1], x[2]);
+                p.rect_filled(pic, 6.0, c(l.body));
+                let bel = Rect::from_min_size(Pos2::new(pic.left(), pic.bottom() - 10.0), Vec2::new(pic.width(), 10.0));
+                p.rect_filled(bel, 0.0, c(l.bellows));
+                for i in 0..((bel.width() / 7.0) as usize) {
+                    let x = bel.left() + i as f32 * 7.0;
+                    p.line_segment([Pos2::new(x, bel.top()), Pos2::new(x, bel.bottom())], Stroke::new(1.0_f32, Color32::from_black_alpha(80)));
+                }
+                let nr = inst.rows.len().max(1);
+                let rh = (pic.height() - 16.0) / nr as f32;
+                let most = inst.rows.iter().map(|r| r.len()).max().unwrap_or(1).max(1);
+                let d = (pic.width() - 12.0) / most as f32;
+                let rad = (rh.min(d) * 0.4).max(2.0);
+                for (ri, row) in inst.rows.iter().enumerate() {
+                    let off = if ri % 2 == 1 { d * 0.5 } else { 0.0 };
+                    for bi in 0..row.len() {
+                        let cx = pic.left() + 6.0 + off + (bi as f32 + 0.5) * d;
+                        if cx + rad > pic.right() - 2.0 {
+                            break;
+                        }
+                        p.circle_filled(Pos2::new(cx, pic.top() + 4.0 + (ri as f32 + 0.5) * rh), rad, if ri >= nr - inst.dup_rows { c(l.button).gamma_multiply(0.6) } else { c(l.button) });
+                    }
+                }
+                p.text(r.min + Vec2::new(10.0, 8.0), Align2::LEFT_TOP, inst.name, FontId::proportional(15.0), if on { YOURS } else { fg() });
+                let info = format!("{} · {} row{}", inst.family, nr, if nr == 1 { "" } else { "s" });
+                p.text(Pos2::new(r.left() + 10.0, pic.bottom() + 6.0), Align2::LEFT_TOP, info, FontId::proportional(11.5), text_dim());
+                let g = p.layout(inst.blurb.to_string(), FontId::proportional(10.5), text_dim(), cw - 70.0);
+                let rows_shown = g.rows.len();
+                if rows_shown <= 2 {
+                    p.galley(Pos2::new(r.left() + 10.0, pic.bottom() + 22.0), g, text_dim());
+                }
+                // ▶
+                let pr = Rect::from_min_size(Pos2::new(r.right() - 52.0, r.bottom() - 44.0), Vec2::new(42.0, 34.0));
+                let presp = ui.interact(pr, ui.id().with(("accplay", k)), Sense::click());
+                p.rect_filled(pr, 8.0, if presp.hovered() { GOOD } else { GOOD.gamma_multiply(0.75) });
+                let pc = pr.center();
+                p.add(egui::Shape::convex_polygon(vec![pc + Vec2::new(-5.0, -8.0), pc + Vec2::new(9.0, 0.0), pc + Vec2::new(-5.0, 8.0)], Color32::BLACK, Stroke::NONE));
+                if presp.on_hover_text("Hear it (it becomes the box you're playing)").clicked() {
+                    hear = Some(k);
+                } else if resp.clicked() {
+                    pick = Some(k);
+                }
+            }
+        });
+        if let Some(k) = hear.or(pick) {
+            if k != self.s.acc_inst {
+                self.acc_release_all();
+                self.s.acc_inst = k;
+                self.s.acc_reg = 0;
+                self.acc_setup();
+            }
+            if hear.is_some() {
+                self.acc_demo(k);
+            } else {
+                self.acc.as_mut().unwrap().gallery = false;
+            }
+        }
+        if close {
+            self.acc.as_mut().unwrap().gallery = false;
+        }
+        ui.ctx().request_repaint();
     }
 
     fn acc_release_all(&mut self) {
@@ -586,6 +737,9 @@ impl App {
                     }
                 }
             });
+            if ui.add(egui::Button::new(RichText::new("▦").size(17.0)).min_size(Vec2::new(40.0, 36.0))).on_hover_text("All the boxes, with a picture of each and ▶ to hear it").clicked() {
+                self.acc.as_mut().unwrap().gallery = true;
+            }
             ui.separator();
             // the registers, as buttons up here (on the desktop they're the F-key row)
             for (n, name) in regs.iter().enumerate() {
@@ -621,6 +775,9 @@ impl App {
                     }
                 }
             });
+            if ui.button("▦ All boxes").on_hover_text("All the boxes, with a picture of each and ▶ to hear it").clicked() {
+                self.acc.as_mut().unwrap().gallery = true;
+            }
             ui.label(RichText::new(reg).size(15.0).color(YOURS));
             if verified {
                 ui.label(RichText::new("✔").color(GOOD)).on_hover_text(format!("Layout: {source}"));
@@ -768,6 +925,12 @@ impl App {
             self.acc_setup();
         }
 
+        self.acc_demo_tick();
+        if self.acc.as_ref().is_some_and(|a| a.gallery) {
+            let area = Rect::from_min_max(Pos2::new(rect.left(), top2.bottom() + 6.0), rect.max);
+            self.acc_gallery(ui, area);
+            return;
+        }
         // ---- the keyboard, exactly as it sits in front of you ----
         // in Pocket (a phone), the buttons get the room: the drone panel stays in Full Noodle
         let strip = if self.pocket_now {
