@@ -78,6 +78,22 @@ impl App {
         if self.jpr.crop.is_some() {
             self.jp_crop(ui);
         }
+        // the tune's name, once a page is read: what was printed on a PDF, or typed in for a
+        // photo (Noodle can't read words off a photo yet), kept in the text as its T: / title=
+        if !self.jpr.pages.is_empty() && !self.abc_paste.is_empty() {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Name").size(14.0));
+                let mut name = title_of(&self.abc_paste);
+                let unnamed = name.is_empty() || name == "Scanned tune" || name == "Jianpu tune";
+                if unnamed {
+                    name.clear();
+                }
+                let r = ui.add(egui::TextEdit::singleline(&mut name).hint_text("the tune's title, as on the page").desired_width(ui.available_width().min(420.0)).font(egui::TextStyle::Body));
+                if r.changed() {
+                    self.abc_paste = with_title(&self.abc_paste, &name);
+                }
+            });
+        }
         // finished?
         let done = self.jpr.job.as_ref().and_then(|j| j.lock().unwrap().take());
         if let Some(r) = done {
@@ -256,5 +272,53 @@ impl App {
                 });
             }
         });
+    }
+}
+
+/// The title in a tune's text: ABC's T: line, or jianpu's title= line.
+fn title_of(text: &str) -> String {
+    text.lines().find_map(|l| l.trim().strip_prefix("T:").or_else(|| l.trim().strip_prefix("title="))).unwrap_or("").trim().to_string()
+}
+
+/// The tune's text with its title set (an ABC T: line, or a jianpu title= line at the top).
+fn with_title(text: &str, name: &str) -> String {
+    let abc = text.trim_start().starts_with("X:");
+    let mut out: Vec<String> = Vec::new();
+    let mut done = false;
+    for l in text.lines() {
+        let t = l.trim();
+        if !done && (t.starts_with("T:") || t.starts_with("title=")) {
+            done = true;
+            out.push(if abc { format!("T:{name}") } else { format!("title={name}") });
+        } else {
+            out.push(l.to_string());
+        }
+    }
+    if !done {
+        if abc {
+            // after the X: line
+            let at = out.iter().position(|l| l.trim().starts_with("X:")).map(|i| i + 1).unwrap_or(0);
+            out.insert(at, format!("T:{name}"));
+        } else {
+            out.insert(0, format!("title={name}"));
+        }
+    }
+    out.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn titles_set_and_read() {
+        let abc = "X:1\nT:Scanned tune\nM:4/4\nK:D\nABcd|";
+        let a = with_title(abc, "The Silver Spear");
+        assert_eq!(title_of(&a), "The Silver Spear");
+        assert!(a.starts_with("X:1\nT:The Silver Spear\nM:4/4"));
+        let jp = "1=F 2/4\n3 5 | 6 - |";
+        let j = with_title(jp, "Mo Li Hua");
+        assert_eq!(j.lines().next(), Some("title=Mo Li Hua"));
+        assert_eq!(title_of(&with_title(&j, "Jasmine")), "Jasmine");
     }
 }

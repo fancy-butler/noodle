@@ -48,6 +48,111 @@ pub struct Page {
     pub px: Vec<u8>,
 }
 
+/// The title printed on a PDF's first page: its biggest line of real text in the top part of
+/// the page (titles are set big), else the PDF's own Title field, if that looks like a name
+/// rather than a file name or "Untitled". A picture or a scanned PDF has no text to find.
+pub fn pdf_title(path: &std::path::Path) -> Option<String> {
+    use hayro::hayro_interpret::{self as hi, Device};
+    use hayro::kurbo::{Affine, BezPath, Rect};
+    if !path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
+        return None;
+    }
+    let data = std::fs::read(path).ok()?;
+    let pdf = hayro::hayro_syntax::Pdf::new(data).ok()?;
+
+    // every glyph with its size and place on the page (y down from the top)
+    struct Glyphs(Vec<(char, f64, f64, f64, f64)>); // (char, x, y, size, x where it ends)
+    impl<'a> Device<'a> for Glyphs {
+        fn draw_path(&mut self, _: &BezPath, _: hi::DrawProps<'a>, _: &hi::DrawMode) {}
+        fn push_clip_path(&mut self, _: &hi::ClipPath) {}
+        fn push_transparency_group(&mut self, _: f32, _: Option<hi::SoftMask<'a>>, _: hi::BlendMode, _: bool, _: bool) {}
+        fn draw_glyph_run(&mut self, run: &hi::font::GlyphRun<'_, 'a>, props: hi::DrawProps<'a>, _: &hi::DrawMode) {
+            for g in run.glyphs() {
+                let t: Affine = props.transform * g.transform();
+                // (glyphs are drawn in 1/1000ths of an em)
+                let size = t.determinant().abs().sqrt() * 1000.0;
+                let o = t * hayro::kurbo::Point::ZERO;
+                let adv = match &**g {
+                    hi::font::Glyph::Outline(o) => o.advance_width(),
+                    hi::font::Glyph::Type3(t3) => t3.advance_width(),
+                }
+                .unwrap_or(500.0) as f64;
+                let end = (t * hayro::kurbo::Point::new(adv, 0.0)).x;
+                let text: String = match g.as_unicode() {
+                    Some(hi::hayro_cmap::BfString::Char(c)) => c.to_string(),
+                    Some(hi::hayro_cmap::BfString::String(s)) => s,
+                    None => continue,
+                };
+                for c in text.chars() {
+                    self.0.push((c, o.x, o.y, size, end));
+                }
+            }
+        }
+        fn draw_image(&mut self, _: hi::Image<'a, '_>, _: hi::ImageDrawProps<'a>) {}
+        fn pop_clip(&mut self) {}
+        fn pop_transparency_group(&mut self) {}
+    }
+
+    let drawn = (|| {
+        let page = pdf.pages().iter().next()?;
+        let (pw, ph) = page.render_dimensions();
+        let cache = hi::InterpreterCache::new();
+        // the same view as drawing it: y runs down from the top
+        let flip = hi::TransformExt::to_kurbo(&page.initial_transform(true));
+        let mut ctx = hi::Context::new(flip, Rect::new(0.0, 0.0, pw as f64, ph as f64), &cache, page.xref(), hi::InterpreterSettings::default());
+        let mut dev = Glyphs(Vec::new());
+        hi::interpret_page(page, &mut ctx, &mut dev);
+        // music fonts draw notes as private-use characters: only letters and the like count
+        if std::env::var_os("NOODLE_PDF_DEBUG").is_some() {
+            for g in dev.0.iter().take(60) {
+                eprintln!("{:?} x {:.1}..{:.1} y {:.1} size {:.1}  (page {pw}x{ph})", g.0, g.1, g.4, g.2, g.3);
+            }
+        }
+        let gl: Vec<_> = dev.0.into_iter().filter(|g| !('\u{E000}'..='\u{F8FF}').contains(&g.0) && !g.0.is_control()).collect();
+        // lines: glyphs of one size on one baseline
+        let mut lines: Vec<(f64, f64, Vec<(char, f64, f64)>)> = Vec::new(); // (y, size, glyphs by x)
+        for (c, x, y, s, e) in gl {
+            if y > ph as f64 * 0.45 || s < 1.0 {
+                continue;
+            }
+            match lines.iter_mut().find(|l| (l.0 - y).abs() < s * 0.3 && (l.1 - s).abs() < s * 0.15) {
+                Some(l) => l.2.push((c, x, e)),
+                None => lines.push((y, s, vec![(c, x, e)])),
+            }
+        }
+        let mut best: Option<(f64, String)> = None;
+        for (_, size, mut g) in lines {
+            g.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let mut s = String::new();
+            for (i, (c, x, _)) in g.iter().enumerate() {
+                // a gap after the letter before is a space the PDF didn't draw
+                if i > 0 && x - g[i - 1].2 > size * 0.15 && !s.ends_with(' ') && *c != ' ' {
+                    s.push(' ');
+                }
+                s.push(*c);
+            }
+            let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+            if s.chars().filter(|c| c.is_alphabetic()).count() >= 2 && best.as_ref().is_none_or(|b| size > b.0 * 1.05) {
+                best = Some((size, s));
+            }
+        }
+        best.map(|b| b.1)
+    })();
+    drawn.or_else(|| {
+        let raw = pdf.metadata().title.as_ref()?;
+        let s = if raw.starts_with(&[0xFE, 0xFF]) {
+            let u: Vec<u16> = raw[2..].chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+            String::from_utf16_lossy(&u)
+        } else {
+            raw.iter().map(|&b| b as char).collect()
+        };
+        let s = s.trim().to_string();
+        let low = s.to_lowercase();
+        let junk = s.is_empty() || low.starts_with("untitled") || low.contains(".mscz") || low.contains(".doc") || low.contains(".pdf") || low.starts_with("microsoft") || low == "score";
+        (!junk).then_some(s)
+    })
+}
+
 impl Page {
     /// Every page of a file: a PDF's pages drawn at about 200 dpi, or the one picture.
     pub fn open_all(path: &std::path::Path) -> Result<Vec<Page>, String> {
@@ -973,7 +1078,26 @@ pub fn read_file(path: &std::path::Path, net: &Net) -> Result<(Reading, Vec<Page
         sure += r.sure * r.notes as f32;
         notes += r.notes;
     }
+    // the tune's name, where there's one to be had
+    if let Some(title) = page_title(path) {
+        text.insert(0, format!("title={title}"));
+    }
     Ok((Reading { text: text.join("\n"), rows, notes, sure: if notes > 0 { sure / notes as f32 } else { 0.0 } }, pages))
+}
+
+/// A name for a tune read off a page: the title printed on a PDF, else the file's name, unless
+/// that's only a camera's or scanner's number ("page-1734567", "IMG_2041", "scan0003").
+pub fn page_title(path: &std::path::Path) -> Option<String> {
+    if let Some(t) = pdf_title(path) {
+        return Some(t);
+    }
+    let stem = path.file_stem()?.to_string_lossy().replace(['_', '-'], " ");
+    let stem = stem.trim();
+    let words: Vec<&str> = stem.split_whitespace().collect();
+    let numbery = |w: &str| w.chars().filter(|c| c.is_ascii_digit()).count() * 2 >= w.chars().count();
+    let camera = ["page", "img", "image", "photo", "scan", "scanned", "dsc", "pxl", "screenshot", "document", "doc", "cam"];
+    let only_numbers = words.iter().all(|w| numbery(w) || camera.iter().any(|c| w.to_lowercase().trim_end_matches(|ch: char| ch.is_ascii_digit()) == *c));
+    (!stem.is_empty() && !only_numbers).then(|| stem.to_string())
 }
 
 /// Dump classifier training rows from a glyph sheet: label index then features, tab-separated.

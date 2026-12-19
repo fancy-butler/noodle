@@ -172,14 +172,18 @@ pub fn find_staves(ink: &[bool], w: usize, h: usize) -> Vec<Staff> {
             x1 = x1.max(run[y].2);
             y += 1;
         }
-        if y - s <= 8 {
-            // the centre from the line's own rows (a beam lying along it has much shorter runs)
-            let top = (s..y).map(|r| run[r].0).max().unwrap_or(0);
-            let rows: Vec<usize> = (s..y).filter(|&r| run[r].0 * 2 >= top).collect();
-            let c = rows.iter().sum::<usize>() as f32 / rows.len() as f32;
-            // (how much ink the line's best row has, for comparing lines)
-            let cover = (s..y).map(|r| ink[r * w..(r + 1) * w].iter().filter(|&&i| i).count()).max().unwrap_or(0);
-            lines.push((c, x0, x1, cover));
+        // the line's own rows: a beam lying along it has much shorter runs (and can make the
+        // stretch too thick to be a line, if it's counted)
+        let top = (s..y).map(|r| run[r].0).max().unwrap_or(0);
+        let rows: Vec<usize> = (s..y).filter(|&r| run[r].0 * 2 >= top).collect();
+        if let (Some(&a), Some(&b)) = (rows.first(), rows.last()) {
+            if b - a < 8 {
+                let c = rows.iter().sum::<usize>() as f32 / rows.len() as f32;
+                let (x0, x1) = if y - s <= 8 { (x0, x1) } else { (rows.iter().map(|&r| run[r].1).min().unwrap(), rows.iter().map(|&r| run[r].2).max().unwrap()) };
+                // (how much ink the line's best row has, for comparing lines)
+                let cover = rows.iter().map(|&r| ink[r * w..(r + 1) * w].iter().filter(|&&i| i).count()).max().unwrap_or(0);
+                lines.push((c, x0, x1, cover));
+            }
         }
     }
     // staves: five lines in a row, evenly spaced, over the same stretch of page
@@ -861,7 +865,7 @@ pub fn read_file(path: &std::path::Path) -> Option<(String, usize, Vec<Page>)> {
     }
     let s = all?;
     let notes = s.staves.iter().flat_map(|(_, y)| y).filter(|y| matches!(y, Sym::Note { .. })).count();
-    let title = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Scanned".into());
+    let title = crate::jp_read::page_title(path).unwrap_or_else(|| "Scanned tune".into());
     Some((to_abc(&s, &title), notes, pages))
 }
 
@@ -916,6 +920,23 @@ mod tests {
         }
         let unit = count.into_iter().max_by_key(|(k, c)| (*c, -*k)).map(|(k, _)| k as f64 / 1000.0).unwrap_or(1.0).max(1e-6);
         n.iter().map(|x| (x.1, (x.2 / unit * 4.0).round() as i64)).collect()
+    }
+
+    /// A tune's name comes off the page: the title printed on a PDF (not the composer's line
+    /// under it), else the PDF's Title field, never a camera's file number.
+    #[test]
+    fn titles_from_pdfs() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/staff/testdata/pdf");
+        let (abc, notes, _) = read_file(&dir.join("printed-title.pdf")).unwrap();
+        assert!(notes > 40);
+        assert!(abc.contains("\nT:The Silver Spear\n"), "{abc}");
+        // (no words on this one's page: the name is in the PDF's own Title field)
+        let (abc, _, _) = read_file(&dir.join("IMG_2041.pdf")).unwrap();
+        assert!(abc.contains("\nT:Drowsy Maggie\n"), "{abc}");
+        assert_eq!(crate::jp_read::page_title(std::path::Path::new("page-1734567890.png")), None);
+        assert_eq!(crate::jp_read::page_title(std::path::Path::new("IMG_2041.jpg")), None);
+        assert_eq!(crate::jp_read::page_title(std::path::Path::new("PXL_20261219_101500123.jpg")), None);
+        assert_eq!(crate::jp_read::page_title(std::path::Path::new("Kesh_Jig.png")).as_deref(), Some("Kesh Jig"));
     }
 
     /// The same tunes tilted, photographed (blur, uneven light, grain, JPEG), smaller, and in
