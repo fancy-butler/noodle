@@ -243,6 +243,22 @@ public class MainActivity extends NativeActivity {
         return false;
     }
 
+    // ---- the battery (shown in phone mode's header) -------------------------------------------
+
+    /** Called from the native side: the battery's charge in percent, plus 1000 while charging;
+     *  -1 if there's no battery to speak of. */
+    public int battery() {
+        try {
+            android.os.BatteryManager bm = (android.os.BatteryManager) getSystemService(BATTERY_SERVICE);
+            if (bm == null) return -1;
+            int pct = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            if (pct < 0 || pct > 100) return -1;
+            return pct + (bm.isCharging() ? 1000 : 0);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
     // ---- Bluetooth MIDI ---------------------------------------------------------------------
 
     private static final ParcelUuid MIDI_SERVICE_UUID = new ParcelUuid(UUID.fromString("03B80E5A-EDE8-4B33-A751-6CE34EC4C700"));

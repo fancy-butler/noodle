@@ -476,7 +476,28 @@ impl App {
         });
     }
 
+    /// The battery, where there is one: a little cell and its charge (red when low, a bolt while
+    /// charging). Laid out right to left, as the headers' corners are.
+    pub(super) fn battery_badge(&mut self, ui: &mut egui::Ui) {
+        let Some((pct, charging)) = crate::platform::battery() else { return };
+        let col = if charging { GOOD } else if pct <= 15 { BAD } else if pct <= 30 { Color32::from_rgb(0xf2, 0xc1, 0x4e) } else { fg() };
+        ui.label(RichText::new(format!("{pct}%")).size(13.0).color(col));
+        let (r, resp) = ui.allocate_exact_size(Vec2::new(26.0, 14.0), Sense::hover());
+        let p = ui.painter();
+        let body = Rect::from_min_size(r.min, Vec2::new(23.0, 14.0));
+        p.rect_stroke(body, 3.0, Stroke::new(1.5_f32, col), egui::StrokeKind::Inside);
+        p.rect_filled(Rect::from_min_size(Pos2::new(body.right(), body.center().y - 3.0), Vec2::new(2.5, 6.0)), 1.0, col);
+        let fill = Rect::from_min_size(body.min + Vec2::new(2.5, 2.5), Vec2::new((body.width() - 5.0) * pct as f32 / 100.0, body.height() - 5.0));
+        p.rect_filled(fill, 1.5, col);
+        if charging {
+            let c = body.center();
+            p.add(egui::Shape::convex_polygon(vec![c + Vec2::new(1.5, -6.0), c + Vec2::new(-4.0, 1.0), c + Vec2::new(0.0, 1.0), c + Vec2::new(-1.5, 6.0), c + Vec2::new(4.0, -1.0), c + Vec2::new(0.0, -1.0)], Color32::BLACK, Stroke::NONE));
+        }
+        resp.on_hover_text(if charging { format!("Battery {pct}%, charging") } else { format!("Battery {pct}%") });
+    }
+
     pub(super) fn header_status(&mut self, ui: &mut egui::Ui) {
+        self.battery_badge(ui);
         ui.menu_button("▦ Panels", |ui| {
             ui.checkbox(&mut self.s.show_groove, "Groove (play all · tempo)");
             ui.checkbox(&mut self.s.show_bass, "Bass sequencer");

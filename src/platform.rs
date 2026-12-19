@@ -186,6 +186,46 @@ pub fn mic_allowed() -> bool {
     true
 }
 
+/// The battery: its charge (percent) and whether it's charging; None where there's no battery.
+/// Asked at most every 30 s.
+pub fn battery() -> Option<(u8, bool)> {
+    use std::sync::Mutex;
+    static CACHE: Mutex<Option<(std::time::Instant, Option<(u8, bool)>)>> = Mutex::new(None);
+    let mut c = CACHE.lock().unwrap();
+    if let Some((t, v)) = *c {
+        if t.elapsed().as_secs() < 30 {
+            return v;
+        }
+    }
+    let v = battery_now();
+    *c = Some((std::time::Instant::now(), v));
+    v
+}
+
+#[cfg(target_os = "android")]
+fn battery_now() -> Option<(u8, bool)> {
+    let v = android::call_ret_int("battery").ok()?;
+    if v < 0 {
+        return None;
+    }
+    Some(((v % 1000).clamp(0, 100) as u8, v >= 1000))
+}
+
+#[cfg(not(target_os = "android"))]
+fn battery_now() -> Option<(u8, bool)> {
+    // Linux (laptops, Linux phones): the kernel's battery files
+    let dir = std::fs::read_dir("/sys/class/power_supply").ok()?;
+    for e in dir.flatten() {
+        let p = e.path();
+        if std::fs::read_to_string(p.join("type")).map(|t| t.trim() == "Battery").unwrap_or(false) {
+            let pct: u8 = std::fs::read_to_string(p.join("capacity")).ok()?.trim().parse().ok()?;
+            let st = std::fs::read_to_string(p.join("status")).unwrap_or_default();
+            return Some((pct.min(100), matches!(st.trim(), "Charging" | "Full")));
+        }
+    }
+    None
+}
+
 /// Hand text to another app (Android's share sheet). false where there's no such thing.
 #[cfg(target_os = "android")]
 pub fn share_text(text: &str) -> bool {
@@ -308,6 +348,10 @@ mod android {
 
     pub fn call_bool(method: &str) -> Result<bool, jni::errors::Error> {
         with(method, false, |env, a| env.call_method(a, method, "()Z", &[])?.z())
+    }
+
+    pub fn call_ret_int(method: &str) -> Result<i32, jni::errors::Error> {
+        with(method, false, |env, a| env.call_method(a, method, "()I", &[])?.i())
     }
 
     pub fn call_int(method: &str, v: i32) -> Result<(), jni::errors::Error> {

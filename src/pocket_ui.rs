@@ -395,6 +395,7 @@ impl App {
                     ui.label(RichText::new(c).size(17.0).strong().color(Color32::from_rgb(0xd0, 0x7c, 0xff)));
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    self.battery_badge(ui);
                     if ui.add(egui::Button::new(RichText::new("⛶ Full Noodle").size(13.0)).min_size(Vec2::new(0.0, 34.0))).on_hover_text("The whole app (Setup → Pocket brings this back)").clicked() {
                         self.pocket_release_all();
                         if self.acc_mode {
