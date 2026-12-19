@@ -493,6 +493,7 @@ impl App {
             ui.checkbox(&mut self.s.show_flex, "Flex-mod (wire LFOs, wheel, breath… to any knob)");
             ui.checkbox(&mut self.s.show_tombola, "Tombola (notes bounce in a spinning shape)");
             ui.checkbox(&mut self.s.show_deck, "4-track tape (record, varispeed, reverse, lift and drop)");
+            ui.checkbox(&mut self.s.show_mixer, "Mixer (a fader for each part, and EQ)");
             ui.checkbox(&mut self.s.show_live, "Live (sounds lined up for a set, footswitch steps)");
             if ui.checkbox(&mut self.s.show_drone, "Drone · bagpipes · shruti · harmonium").changed() && !self.s.show_drone {
                 // nothing keeps sounding from a hidden panel

@@ -193,6 +193,9 @@ pub struct Settings {
     pub note_oct: bool,
     /// accordion: moving a held finger up and down shakes the bellows
     pub acc_shake: bool,
+    /// the mixer: its EQ (five bands, dB), and whether it's on the Synth view
+    pub eq: [f32; 5],
+    pub show_mixer: bool,
     /// accordion automatic basses: the style (0 off), and one touch keeps it going
     pub acc_auto: u8,
     pub acc_auto_latch: bool,
@@ -631,6 +634,8 @@ impl Default for Settings {
             note_names: 0,
             note_oct: false,
             acc_shake: true,
+            eq: [0.0; 5],
+            show_mixer: false,
             acc_auto: 0,
             acc_auto_latch: false,
             ear_kind: 0,
@@ -903,6 +908,9 @@ impl Settings {
         p.blend.store(self.blend, Relaxed);
         p.transpose.store(self.transpose, Relaxed);
         p.master.set(self.master);
+        for (i, g) in self.eq.iter().enumerate() {
+            p.eq[i].set(*g);
+        }
         p.reverb.set(self.reverb);
         p.chorus.set(self.chorus);
         p.delay_mix.set(self.delay_mix);
@@ -990,6 +998,7 @@ impl Settings {
         self.blend = p.blend.load(Relaxed);
         self.transpose = p.transpose.load(Relaxed);
         self.master = p.master.get();
+        self.eq = std::array::from_fn(|i| p.eq[i].get());
         self.reverb = p.reverb.get();
         self.chorus = p.chorus.get();
         self.delay_mix = p.delay_mix.get();

@@ -90,6 +90,8 @@ mod four_ui;
 mod tombola_ui;
 #[path = "deck_ui.rs"]
 mod deck_ui;
+#[path = "mixer_ui.rs"]
+mod mixer_ui;
 #[path = "ear_ui.rs"]
 mod ear_ui;
 #[path = "wave_ui.rs"]

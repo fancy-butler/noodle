@@ -150,6 +150,8 @@ pub struct Params {
     pub squash: AF32,
     /// the punch-in effect held right now (crate::punch::PUNCHES index + 1; 0 none)
     pub punch: AtomicU8,
+    /// the mixer's EQ on the whole mix, five bands in dB (±12)
+    pub eq: [AF32; 5],
     /// the 4-track tape: playing, recording (onto the armed track), speed, levels, loop, and
     /// where the head is and how long the tape is (samples; for the UI)
     pub deck_play: AtomicBool,
@@ -385,6 +387,7 @@ impl Params {
             drive: AF32::new(0.0),
             squash: AF32::new(0.0),
             punch: AtomicU8::new(0),
+            eq: std::array::from_fn(|_| AF32::new(0.0)),
             deck_play: AtomicBool::new(false),
             deck_rec: AtomicBool::new(false),
             deck_arm: AtomicU8::new(0),
@@ -850,6 +853,7 @@ pub struct Engine {
     cr_n: f32,
     fl_buf: [Vec<f32>; 2],
     punch: crate::punch::Punch,
+    eq: crate::eq::Eq,
     /// ratchets: the repeat hits to come (beat, row, velocity, pitch), and the dice for the odds
     drum_q: Vec<(f64, usize, i32, u32)>,
     dice: u64,
@@ -1066,6 +1070,7 @@ impl Engine {
             cr_n: 0.0,
             fl_buf: [vec![0.0; 4096], vec![0.0; 4096]],
             punch: crate::punch::Punch::new(sr),
+            eq: crate::eq::Eq::new(sr),
             drum_q: Vec::with_capacity(64),
             dice: 0x9e37_79b9_7f4a_7c15,
             deck: crate::deck::Deck::new(sr),
@@ -3773,6 +3778,7 @@ impl Engine {
             let song_vol = self.p.song_vol.get();
             let drive = self.p.drive.get();
             let pfx = self.p.punch.load(Relaxed);
+            self.eq.set(std::array::from_fn(|i| self.p.eq[i].get().clamp(-12.0, 12.0)));
             let dio = crate::deck::DeckIo {
                 play: self.p.deck_play.load(Relaxed),
                 rec: self.p.deck_rec.load(Relaxed),
@@ -3955,6 +3961,7 @@ impl Engine {
                 }
                 let m = [m[0] + dk, m[1] + dk];
                 let m = self.punch.process(m, pfx, beat_len);
+                let m = self.eq.process(m);
                 let pre_l = hpf(0, m[0] * master * 1.6);
                 let pre_r = hpf(1, m[1] * master * 1.6);
                 let a = pre_l.abs().max(pre_r.abs());

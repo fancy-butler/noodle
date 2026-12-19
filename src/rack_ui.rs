@@ -63,6 +63,7 @@ impl App {
         s.porta = d.porta;
         s.fx_synth = None;
         s.fx_trad = None;
+        s.eq = [0.0; 5];
         self.s.push_to(&self.p);
         let p = &self.p;
         for a in [&p.squash, &p.fold, &p.crush, &p.flanger] {
@@ -108,6 +109,7 @@ impl App {
             16 => self.live_card(ui),
             17 => self.flex_card(ui),
             19 => self.deck_card(ui),
+            20 => self.mixer_card(ui),
             18 => {
                 card_h(ui, "TOMBOLA", 900.0, 300.0, |ui| self.tombola_view(ui, false));
             }
@@ -220,6 +222,7 @@ impl App {
                 (self.s.show_flex, 17),
                 (self.s.show_tombola, 18),
                 (self.s.show_deck, 19),
+                (self.s.show_mixer, 20),
                 (self.s.show_tape, 8),
                 (self.s.show_xy, 6),
                 (self.s.show_stylo, 10),
