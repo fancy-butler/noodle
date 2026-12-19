@@ -16,6 +16,7 @@ mod jianpu;
 mod kern;
 // mod wind; (modelled winds: in progress)
 mod jp_read;
+mod staff_read;
 mod chord_id;
 mod pick;
 mod scan;
@@ -119,9 +120,14 @@ pub fn desktop_main() {
         return;
     }
     if let Some(i) = args.iter().position(|a| a == "--jp-read") {
-        // --jp-read page.png: read jianpu off a page, print it
+        // --jp-read page.png: read music (staff, else jianpu) off a page, print it
         let net = jp_read::Net::load();
         for p in &args[i + 1..] {
+            if let Some((abc, notes, _)) = staff_read::read_file(std::path::Path::new(p)).filter(|r| r.1 >= 4) {
+                println!("{abc}");
+                eprintln!("{p}: staff notation, {notes} notes");
+                continue;
+            }
             match jp_read::read_file(std::path::Path::new(p), &net) {
                 Ok((r, _)) => {
                     println!("{}", r.text);

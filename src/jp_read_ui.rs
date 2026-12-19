@@ -1,5 +1,5 @@
-// Noodle — "Read jianpu from a page": pick a photo, scan or PDF, Noodle reads the numbers off
-// it, and the result lands in the paste box beside a picture of the page, to check and fix
+// Noodle — "Read music from a page": pick a photo, scan or PDF, Noodle reads the staff notation
+// (or the jianpu numbers) off it, and the result lands in the paste box beside a picture of the page, to check and fix
 // before you play it.
 // Copyright (C) 2026 Fancy Butler. GPL-3.0-or-later.
 
@@ -34,8 +34,14 @@ impl App {
         let s2 = slot.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let net = crate::jp_read::Net::load();
-            let r = crate::jp_read::read_file(&f, &net).map(|(r, pages)| (r.text, r.notes, r.sure, pages));
+            // staff notation first (a page without staves reads nothing there quickly), then jianpu
+            let r = match crate::staff_read::read_file(&f) {
+                Some((abc, notes, pages)) if notes >= 4 => Ok((abc, notes, 1.0, pages)),
+                _ => {
+                    let net = crate::jp_read::Net::load();
+                    crate::jp_read::read_file(&f, &net).map(|(r, pages)| (r.text, r.notes, r.sure, pages))
+                }
+            };
             *s2.lock().unwrap() = Some(r);
             ctx.request_repaint();
         });
@@ -48,11 +54,11 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             let busy = self.jpr.job.is_some();
             if ui
-                .add_enabled(!busy, egui::Button::new(RichText::new("📷 Read jianpu from a photo, scan or PDF…").size(14.0)))
-                .on_hover_text("Noodle reads the numbers, dots, underlines and dashes off the page and types them here for you to check. Clean printed pages read best; photos should be straight-on and evenly lit.")
+                .add_enabled(!busy, egui::Button::new(RichText::new("📷 Read sheet music from a photo, scan or PDF…").size(14.0)))
+                .on_hover_text("Staff notation (treble or bass clef, one tune line) or jianpu: Noodle reads the notes off the page and types them here for you to check. Clean printed pages read best; photos should be straight-on and evenly lit.")
                 .clicked()
             {
-                crate::pick::request(crate::pick::Kind::JianpuPage, "A page of jianpu", "Page", &["pdf", "png", "jpg", "jpeg", "gif"], false);
+                crate::pick::request(crate::pick::Kind::JianpuPage, "A page of music", "Page", &["pdf", "png", "jpg", "jpeg", "gif"], false);
             }
             if crate::platform::HAS_CAMERA && ui.add_enabled(!busy, egui::Button::new(RichText::new("📸 Take a photo").size(14.0))).on_hover_text("Photograph the page: straight on, the whole page in the frame, evenly lit").clicked() {
                 crate::pick::camera();
@@ -79,11 +85,13 @@ impl App {
             match r {
                 Ok((text, notes, sure, pages)) => {
                     if notes == 0 {
-                        self.jpr.note = Some("No jianpu found on that page — is it numbered notation, and the right way up?".into());
+                        self.jpr.note = Some("No music found on that page — staff notation or jianpu, the right way up?".into());
                     } else {
+                        let staff = text.starts_with("X:");
                         self.abc_paste = text;
                         self.jpr.note = Some(format!(
-                            "Read {notes} notes{}. Check it against the page, fix anything wrong in the box, then ▶ Load.",
+                            "Read {notes} notes{}{}. Check it against the page, fix anything wrong in the box, then ▶ Load.",
+                            if staff { " off the staff" } else { "" },
                             if sure < 0.9 { " (some were hard to make out)" } else { "" }
                         ));
                     }

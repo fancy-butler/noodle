@@ -157,6 +157,12 @@ pub fn binarize(p: &Page) -> Vec<bool> {
 /// when it's at least 8 times longer than it is thick; where a digit's stroke crosses it, the
 /// ink stays with the digit. Returns (the page without lines, the line pixels).
 pub fn lift_lines(ink: &[bool], w: usize, h: usize, min_len: usize) -> (Vec<bool>, Vec<bool>) {
+    lift_lines_thin(ink, w, h, min_len, usize::MAX)
+}
+
+/// The same, lifting only lines no thicker than `max_t` (staff lines, not the beams that join
+/// notes, which are long too but thick).
+pub fn lift_lines_thin(ink: &[bool], w: usize, h: usize, min_len: usize, max_t: usize) -> (Vec<bool>, Vec<bool>) {
     // thickness: the vertical run of ink through each pixel
     let mut v = vec![0u16; w * h];
     for x in 0..w {
@@ -195,7 +201,7 @@ pub fn lift_lines(ink: &[bool], w: usize, h: usize, min_len: usize) -> (Vec<bool
             let mut th: Vec<u16> = v[y * w + s..y * w + x].to_vec();
             th.sort();
             let t = th[th.len() / 2].max(1) as usize;
-            if len >= 8 * t {
+            if len >= 8 * t && t <= max_t {
                 for xx in s..x {
                     // thin here = part of the line; thick = a stroke crossing it (keep for the glyph)
                     if (v[y * w + xx] as usize) <= t * 3 / 2 + 1 {
