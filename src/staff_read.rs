@@ -802,12 +802,23 @@ pub fn to_abc(s: &Score, title: &str) -> String {
         meter
     };
     let key = MAJOR_BY_SHARPS[(s.key.clamp(-7, 7) + 7) as usize];
+    // short notes within one beat are written together, so they come out beamed
+    let beat = if meter.ends_with("/8") { 6 } else { 4 };
     let mut body = String::new();
     for (_, syms) in &s.staves {
         let mut line = String::new();
+        let mut at = 0u32; // 16ths into the bar
         for y in syms {
             match y {
                 Sym::Note { dn, acc, len16, .. } => {
+                    // (joined to the note before when both are short and in the same beat)
+                    if *len16 < 4 && at % beat != 0 && line.ends_with(' ') && line.trim_end().chars().last().is_some_and(|c| c != '|') && !line.ends_with("  ") {
+                        let prev_short = line.trim_end().rsplit(' ').next().is_some_and(|n| n.contains('/') || !n.chars().last().is_some_and(|c| c.is_ascii_digit()));
+                        if prev_short {
+                            line.pop();
+                        }
+                    }
+                    at += len16;
                     match acc {
                         Some(Acc::Sharp) => line.push('^'),
                         Some(Acc::Flat) => line.push('_'),
@@ -822,8 +833,12 @@ pub fn to_abc(s: &Score, title: &str) -> String {
                     line.push('z');
                     line.push_str(&abc_len(*len16));
                     line.push(' ');
+                    at += len16;
                 }
-                Sym::Bar { .. } => line.push_str("| "),
+                Sym::Bar { .. } => {
+                    line.push_str("| ");
+                    at = 0;
+                }
             }
         }
         body.push_str(line.trim_end());
