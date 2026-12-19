@@ -793,8 +793,11 @@ impl App {
         // in Pocket (a short, wide phone) the height sets the button size and the columns spread
         // to the screen's edges: round buttons stay round, just further apart
         let ux = if self.pocket_now { (area.width() / width_u).max(u) } else { u };
+        // and on a taller screen (a tablet) the width sets the size and the rows spread down into
+        // the room that's left, instead of leaving it empty above and below
+        let uy = if self.pocket_now { (area.height() / height_u).clamp(u, u * 1.45) } else { u };
         let ox = area.center().x - (x_min + width_u / 2.0) * ux;
-        let oy = area.top() + (area.height() - height_u * u) / 2.0;
+        let oy = area.top() + (area.height() - height_u * uy) / 2.0;
         let p = ui.painter_at(rect);
         let push = self.acc.as_ref().unwrap().push;
         let dir_col = if push { PUSH_COL } else { PULL_COL };
@@ -842,7 +845,8 @@ impl App {
             // a button keeps its size; wider keys (the bellows bar, the edge keys) stretch with the spread
             let ww = w * u + (w - 1.0).max(0.0) * (ux - u) - u * 0.08;
             let cx = ox + (x + w / 2.0) * ux;
-            Rect::from_min_size(Pos2::new(cx - ww / 2.0, oy + ry * u), Vec2::new(ww, h * u - u * 0.08))
+            // a button keeps its size in a taller row, centred in it
+            Rect::from_min_size(Pos2::new(cx - ww / 2.0, oy + ry * uy + (h * uy - h * u) / 2.0), Vec2::new(ww, h * u - u * 0.08))
         };
         let round = self.s.acc_round;
         // finish: the box's own colours, or one of the wood finishes (after Italian cherry boxes)
@@ -946,10 +950,10 @@ impl App {
             // the cases: treble board behind the treble rows, bass board behind the Z row
             let nrows = self.acc_inst().rows.len();
             let (top_y, left_x) = if nrows >= 3 { (0.86, 0.9) } else { (1.86, 1.4) };
-            let treble = Rect::from_min_max(Pos2::new(ox + left_x * ux, oy + (top_y - shift - yoff) * u), Pos2::new(ox + 13.6 * ux, oy + (3.96 - shift - yoff) * u));
+            let treble = Rect::from_min_max(Pos2::new(ox + left_x * ux, oy + (top_y - shift - yoff) * uy), Pos2::new(ox + 13.6 * ux, oy + (3.96 - shift - yoff) * uy));
             p.rect_filled(treble, u * 0.25, rgb(look.body));
             p.rect_stroke(treble, u * 0.25, Stroke::new(3.0_f32, rgb(look.accent)), egui::StrokeKind::Inside);
-            let bass = Rect::from_min_max(Pos2::new(ox + 2.08 * ux, oy + (3.92 - shift - yoff) * u), Pos2::new(ox + 12.28 * ux, oy + (4.96 - shift - yoff) * u));
+            let bass = Rect::from_min_max(Pos2::new(ox + 2.08 * ux, oy + (3.92 - shift - yoff) * uy), Pos2::new(ox + 12.28 * ux, oy + (4.96 - shift - yoff) * uy));
             p.rect_filled(bass, u * 0.25, rgb(look.body2).linear_multiply(0.85));
             p.rect_stroke(bass, u * 0.25, Stroke::new(3.0_f32, rgb(look.accent)), egui::StrokeKind::Inside);
             if finish > 0 {
