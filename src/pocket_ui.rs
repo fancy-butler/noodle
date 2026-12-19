@@ -21,7 +21,7 @@ pub(super) const SURFACES: [(u8, &str, &str); 10] = [
     (12, "Tombola", "Notes bounce in a spinning shape"),
 ];
 /// Everything else, on the right of the bar: (tab, name)
-const PLACES: [(u8, &str); 3] = [(5, "Record"), (7, "Tunes"), (8, "Ear")];
+const PLACES: [(u8, &str); 4] = [(13, "Synth"), (5, "Record"), (7, "Tunes"), (8, "Ear")];
 
 fn surface_name(tab: u8) -> &'static str {
     SURFACES.iter().find(|s| s.0 == tab).map(|s| s.1).unwrap_or("Keys")
@@ -517,6 +517,7 @@ impl App {
             10 => self.pocket_harpejji(ui),
             11 => self.pocket_omnichord(ui),
             12 => self.tombola_view(ui, true),
+            13 => self.pocket_synth(ui),
             8 => {
                 egui::ScrollArea::vertical().show(ui, |ui| self.ear_page(ui));
             }
@@ -1097,4 +1098,81 @@ impl App {
 
 fn is_black_key(k: u8) -> bool {
     matches!(k % 12, 1 | 3 | 6 | 8 | 10)
+}
+
+impl App {
+    /// Phone mode's Synth tab: the four knobs and the synth on top, then the devices you've put
+    /// in (chips to add or take them out), one above the other, scrolling.
+    pub(super) fn pocket_synth(&mut self, ui: &mut egui::Ui) {
+        // which devices are in (the same switches as the desktop's Panels menu)
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("Add:").size(13.0).color(text_dim()));
+            let chips: [(&str, u8, &str); 12] = [
+                ("Drums", 3, "A drum machine, with odds, repeats and pitch per step"),
+                ("Bass", 12, "A bass line that follows your chords"),
+                ("Arp", 4, "Arpeggiator"),
+                ("Looper", 2, "Records what you play, round and round"),
+                ("Grains", 14, "Granular clouds from your sound"),
+                ("Orb", 15, "A spinning modulator"),
+                ("Flex", 17, "Wire LFOs, the wheel, breath… to any knob"),
+                ("Tombola", 18, "Notes bounce in a spinning shape"),
+                ("Lo-fi tape", 8, "Wow, flutter and hiss"),
+                ("XY pad", 6, "Two effects on one finger"),
+                ("Tracker", 7, "Steps down the screen, like a tracker"),
+                ("Groove", 11, "Tempo, transport and the punch-in pads"),
+            ];
+            for (name, id, tip) in chips {
+                let flag = match id {
+                    3 => &mut self.s.show_drums,
+                    12 => &mut self.s.show_bass,
+                    4 => &mut self.s.show_arp,
+                    2 => &mut self.s.show_loop,
+                    14 => &mut self.s.show_grain,
+                    15 => &mut self.s.show_orb,
+                    17 => &mut self.s.show_flex,
+                    18 => &mut self.s.show_tombola,
+                    8 => &mut self.s.show_tape,
+                    6 => &mut self.s.show_xy,
+                    7 => &mut self.s.show_tracker,
+                    _ => &mut self.s.show_groove,
+                };
+                let on = *flag;
+                if ui.add(egui::Button::new(RichText::new(name).size(13.0)).selected(on).min_size(Vec2::new(0.0, 30.0))).on_hover_text(tip).clicked() {
+                    *flag = !on;
+                }
+            }
+        });
+        let ids: Vec<u8> = [
+            (self.s.show_groove, 11u8),
+            (self.s.show_drums, 3),
+            (self.s.show_bass, 12),
+            (self.s.show_arp, 4),
+            (self.s.show_loop, 2),
+            (true, 0),
+            (self.s.show_grain, 14),
+            (self.s.show_orb, 15),
+            (self.s.show_flex, 17),
+            (self.s.show_tombola, 18),
+            (self.s.show_tape, 8),
+            (self.s.show_xy, 6),
+            (self.s.show_tracker, 7),
+        ]
+        .iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, id)| *id)
+        .collect();
+        egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+            RACK.with(|r| r.set(true));
+            KNOB_SCALE.with(|c| c.set(1.0));
+            CARD_FILL.with(|c| c.set((ui.available_width() - 22.0).max(0.0)));
+            ui.spacing_mut().item_spacing.y = 6.0;
+            self.four_strip(ui);
+            self.rack_device(ui, 9);
+            for id in ids {
+                self.rack_device(ui, id);
+            }
+            CARD_FILL.with(|c| c.set(0.0));
+            RACK.with(|r| r.set(false));
+        });
+    }
 }

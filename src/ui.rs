@@ -1554,7 +1554,7 @@ impl App {
             c if c >= 3 => (false, Some((c - 3) as usize).filter(|i| *i < crate::controllers::PRESETS.len())),
             _ => (ml3, if ml3 { None } else { detected }),
         };
-        let four = self.s.play_view == 5 && self.s.page == 0;
+        let four = if self.pocket_now { self.s.pocket_tab == 13 } else { self.s.play_view == 5 && self.s.page == 0 };
         let key = format!("{want_ml3}{preset:?}{:?}{four}", self.s.learned);
         if key != self.ctl_key {
             self.ctl_key = key;
@@ -2424,7 +2424,7 @@ impl eframe::App for App {
                     if let Some(l) = std::env::var("NOODLE_PLOOK").ok().and_then(|l| l.parse().ok()) {
                         self.s.pocket_scale_look = l;
                     }
-                    self.s.pocket_tab = if (6..=12).contains(&v) { v } else { v % 10 };
+                    self.s.pocket_tab = if (6..=13).contains(&v) { v } else { v % 10 };
                     if std::env::var_os("NOODLE_GALLERY").is_some() {
                         self.pocket.gallery = true;
                     }
