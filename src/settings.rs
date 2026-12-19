@@ -198,6 +198,12 @@ pub struct Settings {
     pub show_mixer: bool,
     /// the desktop's Touch view: which of the touch instruments (Pocket's tab numbers)
     pub desk_surface: u8,
+    /// the accordion's layout, yours: button size, spacing, and where it sits (fractions of the
+    /// screen)
+    pub acc_zoom: f32,
+    pub acc_spread: f32,
+    pub acc_dx: f32,
+    pub acc_dy: f32,
     /// accordion automatic basses: the style (0 off), and one touch keeps it going
     pub acc_auto: u8,
     pub acc_auto_latch: bool,
@@ -639,6 +645,10 @@ impl Default for Settings {
             eq: [0.0; 5],
             show_mixer: false,
             desk_surface: 6,
+            acc_zoom: 1.0,
+            acc_spread: 1.0,
+            acc_dx: 0.0,
+            acc_dy: 0.0,
             acc_auto: 0,
             acc_auto_latch: false,
             ear_kind: 0,

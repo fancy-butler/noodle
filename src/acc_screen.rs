@@ -30,6 +30,9 @@ pub struct AccState {
     /// the gallery of boxes is open, and a demo playing (time, engine id, note, on)
     pub gallery: bool,
     demo: Vec<(f64, u16, u8, bool)>,
+    /// laying out the buttons: pinch to size, drag to move (nothing plays meanwhile)
+    pub edit: bool,
+    edit_last: Option<Pos2>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -41,7 +44,7 @@ enum Held {
 
 impl AccState {
     pub fn new() -> Self {
-        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: Vec::new(), push: false, more: false, center: 0, reeds: None, reeds_tried: false, reeds_src: 0, shake_at: None, shake_dir: 0, gallery: false, demo: Vec::new() }
+        AccState { insts: acc::instruments(), down: HashMap::new(), mouse: Vec::new(), push: false, more: false, center: 0, reeds: None, reeds_tried: false, reeds_src: 0, shake_at: None, shake_dir: 0, gallery: false, demo: Vec::new(), edit: false, edit_last: None }
     }
 }
 
@@ -740,6 +743,10 @@ impl App {
             if ui.add(egui::Button::new(RichText::new("▦").size(17.0)).min_size(Vec2::new(40.0, 36.0))).on_hover_text("All the boxes, with a picture of each and ▶ to hear it").clicked() {
                 self.acc.as_mut().unwrap().gallery = true;
             }
+            let ed = self.acc.as_ref().unwrap().edit;
+            if ui.add(egui::Button::new(RichText::new("✥").size(17.0)).selected(ed).min_size(Vec2::new(40.0, 36.0))).on_hover_text("Lay out the buttons: pinch to size, drag to move, spacing").clicked() {
+                self.acc.as_mut().unwrap().edit = !ed;
+            }
             ui.separator();
             // the registers, as buttons up here (on the desktop they're the F-key row)
             for (n, name) in regs.iter().enumerate() {
@@ -777,6 +784,10 @@ impl App {
             });
             if ui.button("▦ All boxes").on_hover_text("All the boxes, with a picture of each and ▶ to hear it").clicked() {
                 self.acc.as_mut().unwrap().gallery = true;
+            }
+            let ed = self.acc.as_ref().unwrap().edit;
+            if ui.selectable_label(ed, "✥ Layout").on_hover_text("Lay out the buttons: size, spacing, where they sit (drag them; pinch on a touchscreen)").clicked() {
+                self.acc.as_mut().unwrap().edit = !ed;
             }
             ui.label(RichText::new(reg).size(15.0).color(YOURS));
             if verified {
@@ -959,14 +970,69 @@ impl App {
         // and on a taller screen (a tablet) the width sets the size and the rows spread down into
         // the room that's left, instead of leaving it empty above and below
         let uy = if self.pocket_now { (area.height() / height_u).clamp(u, u * 1.45) } else { u };
-        let ox = area.center().x - (x_min + width_u / 2.0) * ux;
-        let oy = area.top() + (area.height() - height_u * uy) / 2.0;
+        // your layout: spacing spreads the rows and columns about the middle, size grows the
+        // buttons, and the whole thing sits where you dragged it
+        let sp = self.s.acc_spread.clamp(0.7, 1.6);
+        let (ux, uy) = (ux * sp, uy * sp);
+        let ox = area.center().x - (x_min + width_u / 2.0) * ux + self.s.acc_dx * area.width();
+        let oy = area.top() + (area.height() - height_u * uy) / 2.0 + self.s.acc_dy * area.height();
+        let bz = self.s.acc_zoom.clamp(0.6, 1.6);
         let p = ui.painter_at(rect);
         let push = self.acc.as_ref().unwrap().push;
         let dir_col = if push { PUSH_COL } else { PULL_COL };
         let mods = ui.input(|i| i.modifiers);
         // every finger on the screen (or the mouse, while pressed)
-        let fingers = self.fingers(ui);
+        let mut fingers = self.fingers(ui);
+        let mut bar_rect = Rect::NOTHING;
+        if self.acc.as_ref().is_some_and(|a| a.edit) {
+            // the layout bar, floating at the bottom
+            bar_rect = egui::Area::new(egui::Id::new("acc_layout")).order(egui::Order::Foreground).fixed_pos(Pos2::new(area.center().x - 330.0, area.bottom() - 56.0)).show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("✥ Pinch to size · drag to move").strong());
+                        ui.separator();
+                        ui.label("Size");
+                        ui.add_sized(Vec2::new(110.0, 20.0), egui::Slider::new(&mut self.s.acc_zoom, 0.6..=1.6).show_value(false));
+                        ui.label("Spacing");
+                        ui.add_sized(Vec2::new(110.0, 20.0), egui::Slider::new(&mut self.s.acc_spread, 0.7..=1.6).show_value(false));
+                        if ui.button("Reset").clicked() {
+                            self.s.acc_zoom = 1.0;
+                            self.s.acc_spread = 1.0;
+                            self.s.acc_dx = 0.0;
+                            self.s.acc_dy = 0.0;
+                        }
+                        if ui.add(egui::Button::new(RichText::new("Done").strong()).fill(YOURS)).clicked() {
+                            self.acc.as_mut().unwrap().edit = false;
+                        }
+                    });
+                });
+            }).response.rect;
+        }
+        // laying out: pinch sizes the buttons, a drag moves them, a scroll changes the spacing;
+        // nothing plays
+        if self.acc.as_ref().is_some_and(|a| a.edit) {
+            let (zoom, scroll) = ui.input(|i| (i.zoom_delta(), i.smooth_scroll_delta.y));
+            if (zoom - 1.0).abs() > 0.001 {
+                self.s.acc_zoom = (self.s.acc_zoom * zoom).clamp(0.6, 1.6);
+            }
+            let a = self.acc.as_mut().unwrap();
+            if fingers.len() == 1 && area.contains(fingers[0]) && !bar_rect.contains(fingers[0]) {
+                // a drag: from where this finger was last frame (not from where the pointer was
+                // before it pressed)
+                if let Some(last) = a.edit_last {
+                    let d = fingers[0] - last;
+                    self.s.acc_dx = (self.s.acc_dx + d.x / area.width()).clamp(-0.4, 0.4);
+                    self.s.acc_dy = (self.s.acc_dy + d.y / area.height()).clamp(-0.4, 0.4);
+                }
+                a.edit_last = Some(fingers[0]);
+            } else {
+                a.edit_last = None;
+            }
+            if scroll.abs() > 0.0 && ui.rect_contains_pointer(area) {
+                self.s.acc_spread = (self.s.acc_spread * (1.0 + scroll * 0.002)).clamp(0.7, 1.6);
+            }
+            fingers.clear();
+        }
         // bellows shake: fingers holding buttons and moving up and down make a quick bellows
         // reversal at every turn (a dip in the air, the accordion's tremolo); the bellows end up
         // going the way they were, so the push/pull notes don't change
@@ -1006,10 +1072,11 @@ impl App {
         let key_rect = |x: f32, row_y: f32, w: f32, h: f32| {
             let ry = if row_y >= 0.9 { row_y - shift } else { row_y } - yoff;
             // a button keeps its size; wider keys (the bellows bar, the edge keys) stretch with the spread
-            let ww = w * u + (w - 1.0).max(0.0) * (ux - u) - u * 0.08;
+            let ub = u * bz;
+            let ww = w * ub + (w - 1.0).max(0.0) * (ux - ub) - ub * 0.08;
             let cx = ox + (x + w / 2.0) * ux;
             // a button keeps its size in a taller row, centred in it
-            Rect::from_min_size(Pos2::new(cx - ww / 2.0, oy + ry * uy + (h * uy - h * u) / 2.0), Vec2::new(ww, h * u - u * 0.08))
+            Rect::from_min_size(Pos2::new(cx - ww / 2.0, oy + ry * uy + (h * uy - h * ub) / 2.0), Vec2::new(ww, h * ub - ub * 0.08))
         };
         let round = self.s.acc_round;
         // finish: the box's own colours, or one of the wood finishes (after Italian cherry boxes)
