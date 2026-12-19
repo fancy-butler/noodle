@@ -1,0 +1,600 @@
+12-19 13:38:32.205   687   687 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=GoogleCellBroadcastServiceModule.apk --oat-fd=9 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.cellbroadcast@priv-app@GoogleCellBroadcastServiceModule@331710020@GoogleCellBroadcastServiceModule.apk@classes.dex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/apex/com.android.cellbroadcast/priv-app/GoogleCellBroadcastServiceModule@331710020 --class-loader-context=PCL[]{} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:32.205   687   687 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/apex/com.android.cellbroadcast/priv-app/GoogleCellBroadcastServiceModule@331710020 --class-loader-context=PCL[]{} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:32.330   691   691 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=PrebuiltBugle.apk --oat-fd=9 --oat-location=/data/dalvik-cache/x86_64/product@priv-app@PrebuiltBugle@PrebuiltBugle.apk@classes.dex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/product/priv-app/PrebuiltBugle --class-loader-context=PCL[]{PCL[/system/framework/org.apache.http.legacy.jar]#PCL[/system_ext/framework/androidx.window.extensions.jar]#PCL[/system_ext/framework/androidx.window.sidecar.jar]} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xhidden-api-policy:enabled --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:32.330   691   691 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/product/priv-app/PrebuiltBugle --class-loader-context=PCL[]{PCL[/system/framework/org.apache.http.legacy.jar]#PCL[/system_ext/framework/androidx.window.extensions.jar]#PCL[/system_ext/framework/androidx.window.sidecar.jar]} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:35.455   697   697 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=MediaProviderGoogle.apk --oat-fd=9 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.mediaprovider@priv-app@MediaProviderGoogle@331711020@MediaProviderGoogle.apk@classes.dex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/apex/com.android.mediaprovider/priv-app/MediaProviderGoogle@331711020 --class-loader-context=PCL[]{} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:35.456   697   697 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/apex/com.android.mediaprovider/priv-app/MediaProviderGoogle@331711020 --class-loader-context=PCL[]{} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:35.726   701   701 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=OsuLoginGoogle.apk --oat-fd=9 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.wifi@app@OsuLoginGoogle@331710030@OsuLoginGoogle.apk@classes.dex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/apex/com.android.wifi/app/OsuLoginGoogle@331710030 --class-loader-context=PCL[]{} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xhidden-api-policy:enabled --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:35.727   701   701 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/apex/com.android.wifi/app/OsuLoginGoogle@331710030 --class-loader-context=PCL[]{} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:35.874   705   705 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=AdServicesApkGoogle.apk --oat-fd=9 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.adservices@priv-app@AdServicesApkGoogle@331710270@AdServicesApkGoogle.apk@classes.dex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/apex/com.android.adservices/priv-app/AdServicesApkGoogle@331710270 --class-loader-context=PCL[]{} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:35.874   705   705 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/apex/com.android.adservices/priv-app/AdServicesApkGoogle@331710270 --class-loader-context=PCL[]{} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:36.258   709   709 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=SdkSandboxGoogle.apk --oat-fd=9 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.adservices@app@SdkSandboxGoogle@331710270@SdkSandboxGoogle.apk@classes.dex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/apex/com.android.adservices/app/SdkSandboxGoogle@331710270 --class-loader-context=PCL[]{} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xhidden-api-policy:enabled --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:36.258   709   709 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/apex/com.android.adservices/app/SdkSandboxGoogle@331710270 --class-loader-context=PCL[]{} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:36.472   715   715 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=BluetoothGoogle.apk --oat-fd=9 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.btservices@app@BluetoothGoogle@331911000@BluetoothGoogle.apk@classes.dex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/apex/com.android.btservices/app/BluetoothGoogle@331911000 --class-loader-context=PCL[]{} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:36.473   715   715 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/apex/com.android.btservices/app/BluetoothGoogle@331911000 --class-loader-context=PCL[]{} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:37.089   719   719 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=WebViewGoogle.apk --oat-fd=9 --oat-location=/data/app/~~zf-jERoYqxyfSnsu7Cc_cQ==/com.google.android.webview-Tt3HfeTgPEUSrrX2M4mTvA==/oat/x86_64/WebViewGoogle.odex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/data/app/~~zf-jERoYqxyfSnsu7Cc_cQ==/com.google.android.webview-Tt3HfeTgPEUSrrX2M4mTvA== --class-loader-context=PCL[]{PCL[/data/app/~~CNoRxVn8EJS48pZfUrUv-g==/com.google.android.trichromelibrary_541412337-E3JWXyu-KKgemO-bXcctcQ==/TrichromeLibrary.apk]} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xhidden-api-policy:enabled --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:37.089   719   719 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/data/app/~~zf-jERoYqxyfSnsu7Cc_cQ==/com.google.android.webview-Tt3HfeTgPEUSrrX2M4mTvA== --class-loader-context=PCL[]{PCL[/data/app/~~CNoRxVn8EJS48pZfUrUv-g==/com.google.android.trichromelibrary_541412337-E3JWXyu-KKgemO-bXcctcQ==/TrichromeLibrary.apk]} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:37.606   723   723 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=Chrome.apk --oat-fd=9 --oat-location=/data/app/~~2w58gb2bNZInwWP_QZ2m_g==/com.android.chrome-Hrj1IAzeSWwVmEFDHhOqaQ==/oat/x86_64/Chrome.odex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/data/app/~~2w58gb2bNZInwWP_QZ2m_g==/com.android.chrome-Hrj1IAzeSWwVmEFDHhOqaQ== --class-loader-context=PCL[]{PCL[/data/app/~~CNoRxVn8EJS48pZfUrUv-g==/com.google.android.trichromelibrary_541412337-E3JWXyu-KKgemO-bXcctcQ==/TrichromeLibrary.apk]} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xhidden-api-policy:enabled --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:37.606   723   723 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/data/app/~~2w58gb2bNZInwWP_QZ2m_g==/com.android.chrome-Hrj1IAzeSWwVmEFDHhOqaQ== --class-loader-context=PCL[]{PCL[/data/app/~~CNoRxVn8EJS48pZfUrUv-g==/com.google.android.trichromelibrary_541412337-E3JWXyu-KKgemO-bXcctcQ==/TrichromeLibrary.apk]} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:38.835   729   729 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=HalfSheetUXGoogle.apk --oat-fd=9 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.tethering@app@HalfSheetUXGoogle@331711040@HalfSheetUXGoogle.apk@classes.dex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/apex/com.android.tethering/app/HalfSheetUXGoogle@331711040 --class-loader-context=PCL[]{} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:38.836   729   729 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/apex/com.android.tethering/app/HalfSheetUXGoogle@331711040 --class-loader-context=PCL[]{} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:39.423   733   733 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=WifiDialogGoogle.apk --oat-fd=9 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.wifi@app@WifiDialogGoogle@331710030@WifiDialogGoogle.apk@classes.dex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/apex/com.android.wifi/app/WifiDialogGoogle@331710030 --class-loader-context=PCL[]{} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:39.423   733   733 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/apex/com.android.wifi/app/WifiDialogGoogle@331710030 --class-loader-context=PCL[]{} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:39.638   737   737 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=OnDevicePersonalizationGoogle.apk --oat-fd=9 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.ondevicepersonalization@app@OnDevicePersonalizationGoogle@330442040@OnDevicePersonalizationGoogle.apk@classes.dex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/apex/com.android.ondevicepersonalization/app/OnDevicePersonalizationGoogle@330442040 --class-loader-context=PCL[]{} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:10000 --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:39.638   737   737 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/apex/com.android.ondevicepersonalization/app/OnDevicePersonalizationGoogle@330442040 --class-loader-context=PCL[]{} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:39.821   741   741 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=GoogleCellBroadcastApp.apk --oat-fd=9 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.cellbroadcast@priv-app@GoogleCellBroadcastApp@331710020@GoogleCellBroadcastApp.apk@classes.dex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/apex/com.android.cellbroadcast/priv-app/GoogleCellBroadcastApp@331710020 --class-loader-context=PCL[]{} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:33 --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:38:39.821   741   741 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/apex/com.android.cellbroadcast/priv-app/GoogleCellBroadcastApp@331710020 --class-loader-context=PCL[]{} --compact-dex-level=none --compiler-filter=verify --compilation-reason=first-boot --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:38:40.096   483   483 I ContentCaptureHelper: Setting logging level to DEBUG
+12-19 13:38:40.369   483   483 D AutofillManagerService: setLogLevelFromSettings(): level=2, debug=true, verbose=false
+12-19 13:38:40.431   483   483 E AppIdleHistory: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:38:40.431   483   483 E AppIdleHistory: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:38:40.431   483   483 E AppIdleHistory: 	at libcore.io.Linux.open(Native Method)
+12-19 13:38:40.431   483   483 E AppIdleHistory: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:38:40.431   483   483 E AppIdleHistory: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:38:40.431   483   483 E AppIdleHistory: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:38:40.462   483   751 E SupplicantStaIfaceHalAidlImpl: Can't call setDebugParams, ISupplicant is null
+12-19 13:38:40.479   483   751 W FileUtils: android.system.ErrnoException: chmod failed: ENOENT (No such file or directory)
+12-19 13:38:40.479   483   751 W FileUtils: 	at libcore.io.Linux.chmod(Native Method)
+12-19 13:38:40.479   483   751 W FileUtils: 	at libcore.io.ForwardingOs.chmod(ForwardingOs.java:165)
+12-19 13:38:40.479   483   751 W FileUtils: 	at libcore.io.BlockGuardOs.chmod(BlockGuardOs.java:83)
+12-19 13:38:40.533   483   483 W DefaultPermGrantPolicy: Permission not found: android.permission.DEBUG_VIRTUAL_MACHINE
+12-19 13:38:40.648   483   483 W FileUtils: Failed to chmod(/data/system/game_mode_intervention.list): android.system.ErrnoException: chmod failed: ENOENT (No such file or directory)
+12-19 13:38:40.784   315   359 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_avcdec.so
+12-19 13:38:40.787   315   359 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_hevcdec.so
+12-19 13:38:40.789   315   359 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_vp8dec.so
+12-19 13:38:40.790   315   359 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_vp9dec.so
+12-19 13:38:40.883   315   359 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_avcdec.so
+12-19 13:38:40.888   315   359 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_hevcdec.so
+12-19 13:38:40.890   315   359 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_vp8dec.so
+12-19 13:38:40.891   315   359 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_vp9dec.so
+12-19 13:38:41.619   954   954 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:38:42.678  1112  1112 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:38:42.678  1112  1112 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:38:43.071   821   821 V SystemUIBootTiming: StartServices com.android.systemui.flags.FeatureFlagsDebugStartable took to complete: 3ms
+12-19 13:38:43.185  1017  1017 I bt      : bt_common::init_flags: Flags loaded: always_send_services_if_gatt_disc_done=trueasynchronously_start_l2cap_coc=truebtaa_hci=truebta_dm_clear_conn_id_on_client_close=truebtm_dm_flush_discovery_queue_on_search_cancel=falseclear_hidd_interrupt_cid_on_disconnect=truedelay_hidh_cleanup_until_hidh_ready_start=truefinite_att_timeout=truegatt_robust_caching_client=truegatt_robust_caching_server=falsegd_core=falsegd_l2cap=falsegd_link_policy=falsegd_rust=falsegd_security=falsehci_adapter=0irk_rotation=falseleaudio_targeted_announcement_reconnection_mode=falselogging_debug_enabled_for_all=falsepass_phy_update_callback=truequeue_l2cap_coc_while_encrypting=truesdp_serialization=truesdp_skip_rnr_if_known=truetrigger_advertising_callbacks_on_first_resume_after_pause=truelogging_debug_explicit_tag_settings={}
+12-19 13:38:43.314  1112  1112 I ModuleSetMgr: Download of container feature multipackage_debug is disabled.
+12-19 13:38:43.314  1112  1112 I ModuleSetMgr: Download of container feature permissions_debug is disabled.
+12-19 13:38:43.314  1112  1112 I ModuleSetMgr: Download of container feature semanticlocation_debug is disabled.
+12-19 13:38:43.406   821   821 D FsiDebug: FsiChromeRepo start listening for FSI notifications
+12-19 13:38:43.408   821   821 D FsiDebug: FsiChromeView init
+12-19 13:38:43.414   821   821 D FsiDebug: FsiChromeView onFinishInflate
+12-19 13:38:43.414   821   821 D FsiDebug: FsiChromeViewBinder start 
+12-19 13:38:43.414   821   821 D FsiDebug: FsiChromeViewBinder start launch 
+12-19 13:38:43.414   821   821 D FsiDebug: FsiChromeViewBinder updateForViewModel viewModel is null, removing from window manager
+12-19 13:38:43.414   821   821 D FsiDebug: FsiChromeViewModelFactory start
+12-19 13:38:43.670  1112  1112 I GmsDebugLogger: [46] 
+12-19 13:38:43.748  1346  1346 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:38:43.748  1346  1346 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:38:43.870   821   821 D DebugModeFilterProvider: Registered notif-filter command
+12-19 13:38:43.977  1017  1237 D AdapterProperties: BT_PROPERTY_LOCAL_LE_FEATURES: update from BT controller mNumOfAdvertisementInstancesSupported = 16 mRpaOffloadSupported = false mNumOfOffloadedIrkSupported = 16 mNumOfOffloadedScanFilterSupported = 16 mOffloadedScanResultStorageBytes= 0 mIsActivityAndEnergyReporting = false mVersSupported = 262 mTotNumOfTrackableAdv = 16 mIsExtendedScanSupported = false mIsDebugLogSupported = false mIsLe2MPhySupported = true mIsLeCodedPhySupported = true mIsLeExtendedAdvertisingSupported = true mIsLePeriodicAdvertisingSupported = true mLeMaximumAdvertisingDataLength = 512 mDynamicAudioBufferSizeSupportedCodecsGroup1 = 0 mDynamicAudioBufferSizeSupportedCodecsGroup2 = 0 mIsLePeriodicAdvertisingSyncTransferSenderSupported = true mIsLeConnectedIsochronousStreamCentralSupported = false mIsLeIsochronousBroadcasterSupported = true mIsLePeriodicAdvertisingSyncTransferRecipientSupported = true
+12-19 13:38:43.996  1046  1046 D TelephonyDebugService: TelephonyDebugService()
+12-19 13:38:44.001  1046  1046 D CarrierConfigLoader: Build fingerprint changed. old: null new: google/sdk_gphone64_x86_64/emu64x:13/TE1A.240213.009/12342917:userdebug/dev-keys
+12-19 13:38:47.264  1046  1046 E TelephonyProvider: internal sim-specific settings backup data file does not exist. Aborting restore
+12-19 13:38:49.617     0     0 I init    : processing action (persist.dbg.keep_debugfs_mounted= && ro.product.debugfs_restrictions.enabled=true && sys.boot_completed=1) from (/system/etc/init/init-debug.rc:15)
+12-19 13:38:49.731     0     0 E selinux : SELinux: Could not get canonical path for /sys/kernel/debug/tracing/instances/wifi restorecon: No such file or directory.
+12-19 13:38:51.895   483   751 W FileUtils: android.system.ErrnoException: chmod failed: ENOENT (No such file or directory)
+12-19 13:38:51.895   483   751 W FileUtils: 	at libcore.io.Linux.chmod(Native Method)
+12-19 13:38:51.895   483   751 W FileUtils: 	at libcore.io.ForwardingOs.chmod(ForwardingOs.java:165)
+12-19 13:38:51.895   483   751 W FileUtils: 	at libcore.io.BlockGuardOs.chmod(BlockGuardOs.java:83)
+12-19 13:38:51.899   483   751 W FileUtils: android.system.ErrnoException: chmod failed: ENOENT (No such file or directory)
+12-19 13:38:51.899   483   751 W FileUtils: 	at libcore.io.Linux.chmod(Native Method)
+12-19 13:38:51.899   483   751 W FileUtils: 	at libcore.io.ForwardingOs.chmod(ForwardingOs.java:165)
+12-19 13:38:51.899   483   751 W FileUtils: 	at libcore.io.BlockGuardOs.chmod(BlockGuardOs.java:83)
+12-19 13:38:53.375  1691  1691 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config_aiai_mpm_sysimg_pixel6_sdk33 debugBuild: false
+12-19 13:38:53.379  1691  1691 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config_aiai_mpm_sysimg_pixel6_sdk33 debugBuild: false
+12-19 13:38:53.503  1737  1737 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:38:53.510  1737  1737 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:38:58.541  1556  1969 W DataFileManager: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:38:58.541  1556  1969 W DataFileManager: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:38:58.541  1556  1969 W DataFileManager: 	at libcore.io.Linux.open(Native Method)
+12-19 13:38:58.541  1556  1969 W DataFileManager: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:38:58.541  1556  1969 W DataFileManager: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:38:58.541  1556  1969 W DataFileManager: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:38:58.541  1556  1969 W DataFileManager: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:38:58.609   315   359 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_hevcdec.so
+12-19 13:38:58.861  1691  1691 I AiAi    : AiAi onCreate: process=com.google.android.as, isDebug=false
+12-19 13:38:59.719  1922  1922 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:38:59.720  1922  1922 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:39:00.094  1955  1955 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:39:00.095  1955  1955 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:39:00.120  1694  2017 E MediaProvider: Xattr:user.extdbnextrowid0 not found on external storage: android.system.ErrnoException: getxattr failed: ENODATA (No data available)
+12-19 13:39:00.120  1694  2017 E MediaProvider: Xattr:user.extdbnextrowid0 not found on external storage: android.system.ErrnoException: getxattr failed: ENODATA (No data available)
+12-19 13:39:00.153  1958  1958 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:39:00.154  1958  1958 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:39:00.385   483   751 W LastMileLogger: Failed to open free_buffer pseudo-file: /sys/kernel/debug/tracing/instances/wifi/free_buffer: open failed: ENOENT (No such file or directory)
+12-19 13:39:00.560   439   439 W wificond: Scan is not started. Ignore abort request
+12-19 13:39:03.009  1955  2390 D StrictMode: 	at libcore.io.BlockGuardOs.access(BlockGuardOs.java:74)
+12-19 13:39:03.009  1955  2390 D StrictMode: 	at libcore.io.ForwardingOs.access(ForwardingOs.java:128)
+12-19 13:39:03.009  1955  2390 D StrictMode: 	at libcore.io.BlockGuardOs.access(BlockGuardOs.java:74)
+12-19 13:39:03.009  1955  2390 D StrictMode: 	at libcore.io.ForwardingOs.access(ForwardingOs.java:128)
+12-19 13:39:03.010  1955  2390 D StrictMode: 	at libcore.io.BlockGuardOs.access(BlockGuardOs.java:74)
+12-19 13:39:03.010  1955  2390 D StrictMode: 	at libcore.io.ForwardingOs.access(ForwardingOs.java:128)
+12-19 13:39:03.010  1955  2390 D StrictMode: 	at libcore.io.BlockGuardOs.access(BlockGuardOs.java:74)
+12-19 13:39:03.010  1955  2390 D StrictMode: 	at libcore.io.ForwardingOs.access(ForwardingOs.java:128)
+12-19 13:39:03.368  1691  1691 D AugmentedAutofillService: handleOnConnected(): debug=true, verbose=false
+12-19 13:39:04.255  1737  2510 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:39:04.255  1737  2510 W SnapshotHandler: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:39:04.255  1737  2510 W SnapshotHandler: 	at libcore.io.Linux.open(Native Method)
+12-19 13:39:04.255  1737  2510 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:39:04.255  1737  2510 W SnapshotHandler: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:39:04.255  1737  2510 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:39:04.255  1737  2510 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:39:04.448  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.449  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.449  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.450  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.451  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.451  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.452  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.452  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.452  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.452  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.455  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.460  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.461  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.461  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.461  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.461  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.467  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.467  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.467  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.468  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.492  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.492  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.492  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.492  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.518  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.519  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.519  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.520  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.520  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.520  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.520  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.531  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.532  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.806  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.966  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.966  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:04.966  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:05.006  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:05.006  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:05.087  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:05.324  2551  2551 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:39:05.325  2551  2551 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:39:06.133  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:06.350  1955  2390 D StrictMode: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:269)
+12-19 13:39:06.350  1955  2390 D StrictMode: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:39:06.350  1955  2390 D StrictMode: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:39:06.350  1955  2390 D StrictMode: 	at libcore.io.BlockGuardOs.fstat(BlockGuardOs.java:194)
+12-19 13:39:06.350  1955  2390 D StrictMode: 	at libcore.io.ForwardingOs.fstat(ForwardingOs.java:261)
+12-19 13:39:06.350  1955  2390 D StrictMode: 	at libcore.io.IoBridge.open(IoBridge.java:563)
+12-19 13:39:06.350  1955  2390 D StrictMode: 	at libcore.io.BlockGuardOs.read(BlockGuardOs.java:324)
+12-19 13:39:06.350  1955  2390 D StrictMode: 	at libcore.io.ForwardingOs.read(ForwardingOs.java:613)
+12-19 13:39:06.350  1955  2390 D StrictMode: 	at libcore.io.IoBridge.read(IoBridge.java:604)
+12-19 13:39:06.759   483   591 W ziparchive: Unable to open '/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/base.dm': No such file or directory
+12-19 13:39:06.765   483   591 I PackageDexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/base.apk pkg=nu.fancybutler.noodle isa=x86_64 dexoptFlags=boot_complete,profile_guided,public,enable_hidden_api_checks targetFilter=speed-profile oatDir=/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/oat classLoaderContext=PCL[]{}
+12-19 13:39:06.766   422   422 V installd: DexInv: --- BEGIN '/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/base.apk' ---
+12-19 13:39:06.766   422   422 V installd: Running /apex/com.android.art/bin/dex2oat64 in=base.apk out=/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/oat/x86_64/base.odex
+12-19 13:39:06.925  2815  2815 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=8 --zip-location=base.apk --oat-fd=9 --oat-location=/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/oat/x86_64/base.odex --input-vdex-fd=-1 --output-vdex-fd=10 --swap-fd=11 --classpath-dir=/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w== --class-loader-context=PCL[]{} --compact-dex-level=none --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=speed-profile --compilation-reason=install --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:34 --runtime-arg -Xhidden-api-policy:enabled --runtime-arg -Xms64m --runtime-arg -Xmx512m
+12-19 13:39:06.925  2815  2815 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --input-vdex-fd=-1 --output-vdex-fd=10 --classpath-dir=/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w== --class-loader-context=PCL[]{} --compact-dex-level=none --compiler-filter=speed-profile --compilation-reason=install --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info
+12-19 13:39:07.506   422   422 V installd: DexInv: --- END '/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/base.apk' (success) ---
+12-19 13:39:07.540   483   591 V BackupManagerService: [UserID:0] restoreAtInstall pkg=nu.fancybutler.noodle token=1 restoreSet=0
+12-19 13:39:07.572  1080  1178 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{nu.fancybutler.noodle/nu.fancybutler.noodle.StartActivity}
+12-19 13:39:07.640   483   797 I SdkSandboxManager: No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10174, mPackageName='nu.fancybutler.noodle'}
+12-19 13:39:07.646  1017  1017 D MediaPlayerList: Name of package changed: nu.fancybutler.noodle
+12-19 13:39:07.666   483  1673 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=nu.fancybutler.noodle/.MainActivity} from uid 2000
+12-19 13:39:08.025   834  2831 E BackupHelper: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:39:08.025   834  2831 E BackupHelper: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:39:08.025   834  2831 E BackupHelper: 	at libcore.io.Linux.open(Native Method)
+12-19 13:39:08.025   834  2831 E BackupHelper: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:39:08.025   834  2831 E BackupHelper: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:39:08.025   834  2831 E BackupHelper: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:39:08.025   834  2831 E BackupHelper: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:39:08.235   483  1865 D CoreBackPreview: Window{2ae8dd4 u0 Splash Screen nu.fancybutler.noodle}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@d1a1ec3, mPriority=0}
+12-19 13:39:08.282   821   866 D nativeloader: Configuring classloader-namespace for other apk . target_sdk_version=34, uses_libraries=, library_path=/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/lib/x86_64:/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+12-19 13:39:08.331  1017  1017 D MediaPlayerList: Name of package changed: nu.fancybutler.noodle
+12-19 13:39:08.347   483  1718 W BackupTransportManager: Package nu.fancybutler.noodle enabled setting: 0
+12-19 13:39:09.494  1737  2168 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:39:09.494  1737  2168 W SnapshotHandler: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:39:09.494  1737  2168 W SnapshotHandler: 	at libcore.io.Linux.open(Native Method)
+12-19 13:39:09.494  1737  2168 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:39:09.494  1737  2168 W SnapshotHandler: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:39:09.494  1737  2168 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:39:09.494  1737  2168 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:39:09.658  1958  2979 I FA      : To enable debug logging run: adb shell setprop log.tag.FA VERBOSE
+12-19 13:39:09.659  1958  2979 I FA      : To enable faster debug mode event logging run:
+12-19 13:39:09.659  1958  2979 I FA      :   adb shell setprop debug.firebase.analytics.app com.google.android.youtube
+12-19 13:39:09.691  1046  1046 D CarrierSvcBindHelper: onPackageAdded: nu.fancybutler.noodle
+12-19 13:39:09.778  2957  2957 D NetworkSecurityConfig: Using Network Security Config from resource 0_resource_name_obfuscated debugBuild: false
+12-19 13:39:09.778  2957  2957 D NetworkSecurityConfig: Using Network Security Config from resource 0_resource_name_obfuscated debugBuild: false
+12-19 13:39:09.921   483   569 I ActivityManager: Start proc 3055:nu.fancybutler.noodle/u0a174 for next-top-activity {nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity}
+12-19 13:39:09.925  3055  3055 I cybutler.noodle: Using CollectorTypeCC GC.
+12-19 13:39:09.926  3055  3055 W cybutler.noodle: Unexpected CPU variant for x86: x86_64.
+12-19 13:39:09.926  3055  3055 W cybutler.noodle: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-19 13:39:10.141  1691  2365 I AiAiAdaptiveAudio: AdaptiveAudio config updated, new config=AdaptiveAudioConfig{shouldEnableAdaptiveAudio=false, shouldBypassQprCheck=false, shouldLimitCalibration=true, shouldShowDebugNotification=false, userSettingDefaultValue=false, crashOnError=true, shouldShowPromoNotification=false, useSilenceDetectorStateBugFix=false}
+12-19 13:39:10.147  1046  1046 D CarrierSvcBindHelper: onPackageModified: nu.fancybutler.noodle
+12-19 13:39:10.151  3055  3055 D nativeloader: Configuring classloader-namespace for other apk /data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/base.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/lib/x86_64:/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/nu.fancybutler.noodle
+12-19 13:39:10.154  3055  3055 V GraphicsEnvironment: ANGLE Developer option for 'nu.fancybutler.noodle' set to: 'default'
+12-19 13:39:10.154  3055  3055 V GraphicsEnvironment: ANGLE GameManagerService for nu.fancybutler.noodle: false
+12-19 13:39:10.304  3055  3103 I RustStdoutStderr: noodle: audio host = AAudio
+12-19 13:39:10.314  3055  3103 I RustStdoutStderr: noodle: trying audio device default: 44100 Hz, 2 ch, F32
+12-19 13:39:10.316  3055  3104 D cybutler.noodle: PlayerBase::PlayerBase()
+12-19 13:39:10.652   483   751 W LastMileLogger: Failed to stop event tracing: /sys/kernel/debug/tracing/instances/wifi/tracing_on: open failed: ENOENT (No such file or directory)
+12-19 13:39:10.811  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:10.819  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:10.820  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:10.884  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:10.884  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:11.193  1046  1046 D ImsResolver: maybeAddedImsService, packageName: nu.fancybutler.noodle
+12-19 13:39:11.226  1046  1046 D ImsResolver: maybeAddedImsService, packageName: nu.fancybutler.noodle
+12-19 13:39:11.229  3055  3103 I RustStdoutStderr: noodle: audio running on default (system buffer, 55 callbacks in 0.6 s)
+12-19 13:39:11.239   483  1946 D CoreBackPreview: Window{1ddf508 u0 nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@e8039dd, mPriority=0}
+12-19 13:39:11.345   483   557 I ActivityTaskManager: Displayed nu.fancybutler.noodle/.MainActivity: +3s623ms
+12-19 13:39:11.402  1556  1556 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=nu.fancybutler.noodle fieldId=-1 fieldName=null extras=null}, false)
+12-19 13:39:11.426   483   909 D CoreBackPreview: Window{2ae8dd4 u0 Splash Screen nu.fancybutler.noodle EXITING}: Setting back callback null
+12-19 13:39:11.427   483  1939 W InputManager-JNI: Input channel object '2ae8dd4 Splash Screen nu.fancybutler.noodle (client)' was disposed without first being removed with the input manager!
+12-19 13:39:11.515  3055  3104 I noodle  : egui_glow::painter: egui_glow: OpenGL OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1) · Android Emulator OpenGL ES Translator (Google SwiftShader) · Google (Google Inc.)
+12-19 13:39:11.516  3055  3104 I noodle  : egui_glow::painter: egui_glow: 32-bit indices: true
+12-19 13:39:11.743  3055  3104 W noodle  : epaint::text::fonts: Failed to find replacement characters '◻' or '?'. Will use empty glyph.
+12-19 13:39:11.751  1922  2528 I FA      : To enable debug logging run: adb shell setprop log.tag.FA VERBOSE
+12-19 13:39:11.751  1922  2528 I FA      : To enable faster debug mode event logging run:
+12-19 13:39:11.751  1922  2528 I FA      :   adb shell setprop debug.firebase.analytics.app com.google.android.apps.youtube.music
+12-19 13:39:17.352  3340  3340 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:39:17.353  3340  3340 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:39:21.662  1346  3434 I ModuleSetMgr: Download of container feature multipackage_debug is disabled.
+12-19 13:39:21.662  1346  3434 I ModuleSetMgr: Download of container feature permissions_debug is disabled.
+12-19 13:39:21.662  1346  3434 I ModuleSetMgr: Download of container feature semanticlocation_debug is disabled.
+12-19 13:39:22.633  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:22.633  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:32.146  1691  1691 D AugmentedAutofillService: handleOnConnected(): debug=true, verbose=false
+12-19 13:39:32.305  1691  1691 D AugmentedAutofillService: handleOnConnected(): debug=true, verbose=false
+12-19 13:39:33.538  1346  3694 I BlockstoreStorage: Clearing Blockstore Data for package nu.fancybutler.noodle [CONTEXT service_id=258 ]
+12-19 13:39:33.715  1112  3528 I FontLog : Package nu.fancybutler.noodle has no metadata [CONTEXT service_id=132 ]
+12-19 13:39:35.116  3340  3353 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:39:35.127  3340  3353 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:39:35.693  1792  1792 D StrictMode: 	at libcore.io.BlockGuardOs.access(BlockGuardOs.java:74)
+12-19 13:39:35.693  1792  1792 D StrictMode: 	at libcore.io.ForwardingOs.access(ForwardingOs.java:128)
+12-19 13:39:35.694  1792  1792 D StrictMode: 	at libcore.io.BlockGuardOs.access(BlockGuardOs.java:74)
+12-19 13:39:35.694  1792  1792 D StrictMode: 	at libcore.io.ForwardingOs.access(ForwardingOs.java:128)
+12-19 13:39:35.694  1792  1792 D StrictMode: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:269)
+12-19 13:39:35.694  1792  1792 D StrictMode: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:39:35.694  1792  1792 D StrictMode: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:39:35.695  1792  1792 D StrictMode: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:272)
+12-19 13:39:35.695  1792  1792 D StrictMode: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:39:35.695  1792  1792 D StrictMode: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:39:35.695  1792  1792 D StrictMode: 	at libcore.io.BlockGuardOs.fstat(BlockGuardOs.java:194)
+12-19 13:39:35.695  1792  1792 D StrictMode: 	at libcore.io.ForwardingOs.fstat(ForwardingOs.java:261)
+12-19 13:39:35.695  1792  1792 D StrictMode: 	at libcore.io.IoBridge.open(IoBridge.java:563)
+12-19 13:39:35.704  1792  1792 D StrictMode: 	at libcore.io.BlockGuardOs.write(BlockGuardOs.java:447)
+12-19 13:39:35.704  1792  1792 D StrictMode: 	at libcore.io.ForwardingOs.write(ForwardingOs.java:943)
+12-19 13:39:35.704  1792  1792 D StrictMode: 	at libcore.io.IoBridge.write(IoBridge.java:646)
+12-19 13:39:35.705  1792  1792 D StrictMode: 	at libcore.io.BlockGuardOs.chmod(BlockGuardOs.java:81)
+12-19 13:39:35.705  1792  1792 D StrictMode: 	at libcore.io.ForwardingOs.chmod(ForwardingOs.java:165)
+12-19 13:39:35.705  1792  1792 D StrictMode: 	at libcore.io.BlockGuardOs.stat(BlockGuardOs.java:419)
+12-19 13:39:35.705  1792  1792 D StrictMode: 	at libcore.io.ForwardingOs.stat(ForwardingOs.java:846)
+12-19 13:39:35.705  1792  1792 D StrictMode: 	at libcore.io.BlockGuardOs.remove(BlockGuardOs.java:365)
+12-19 13:39:35.705  1792  1792 D StrictMode: 	at libcore.io.ForwardingOs.remove(ForwardingOs.java:673)
+12-19 13:39:35.884  1346  3816 W libc    : Access denied finding property "ro.hardware.chipname"
+12-19 13:39:37.407  1346  3466 I ModuleSetMgr: Download of container feature multipackage_debug is disabled.
+12-19 13:39:37.407  1346  3466 I ModuleSetMgr: Download of container feature permissions_debug is disabled.
+12-19 13:39:37.407  1346  3466 I ModuleSetMgr: Download of container feature semanticlocation_debug is disabled.
+12-19 13:39:39.359  3922  3922 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:39:39.359  3922  3922 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:39:43.218  3055  3062 I cybutler.noodle: Background concurrent copying GC freed 5989(403KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 1937KB/3875KB, paused 33us,9us total 155.534ms
+12-19 13:39:47.196  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:47.199  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:47.363  3340  3371 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:39:47.363  3340  3371 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:39:53.102  3340  4086 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:39:53.102  3340  4086 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:39:53.970  1346  3466 I ModuleSetMgr: Download of container feature multipackage_debug is disabled.
+12-19 13:39:53.970  1346  3466 I ModuleSetMgr: Download of container feature permissions_debug is disabled.
+12-19 13:39:53.970  1346  3466 I ModuleSetMgr: Download of container feature semanticlocation_debug is disabled.
+12-19 13:39:56.584   483  1116 I ActivityManager: Force stopping nu.fancybutler.noodle appid=10174 user=0: from pid 4454
+12-19 13:39:56.585   483  1116 I ActivityManager: Killing 3055:nu.fancybutler.noodle/u0a174 (adj 0): stop nu.fancybutler.noodle due to from pid 4454
+12-19 13:39:56.601   483  1116 W ActivityTaskManager: Force removing ActivityRecord{9a1aeba u0 nu.fancybutler.noodle/.MainActivity} t9 f}}: app died, no saved state
+12-19 13:39:56.613   483  1116 W InputManager-JNI: Input channel object '1ddf508 nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity (client)' was disposed without first being removed with the input manager!
+12-19 13:39:56.791   483  1680 V ActivityManager: Got obituary of 3055:nu.fancybutler.noodle
+12-19 13:39:56.801  1046  1046 D CarrierSvcBindHelper: onHandleForceStop: [nu.fancybutler.noodle]
+12-19 13:39:57.546  3340  3353 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:39:57.551  3340  3353 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:39:58.348  1556  1556 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=nu.fancybutler.noodle fieldId=-1 fieldName=null extras=null}, true)
+12-19 13:39:58.891  1556  1556 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=nu.fancybutler.noodle fieldId=-1 fieldName=null extras=null}, true)
+12-19 13:39:59.900  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:59.900  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:59.900  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:59.900  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:39:59.901  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:40:02.473  1955  1955 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:40:02.473  1955  1955 W SnapshotHandler: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:40:02.473  1955  1955 W SnapshotHandler: 	at libcore.io.Linux.open(Native Method)
+12-19 13:40:02.473  1955  1955 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:40:02.473  1955  1955 W SnapshotHandler: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:40:02.473  1955  1955 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:40:02.473  1955  1955 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:40:03.177   483  1948 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=nu.fancybutler.noodle/.MainActivity} from uid 2000
+12-19 13:40:03.241   483  1941 D CoreBackPreview: Window{be95311 u0 Splash Screen nu.fancybutler.noodle}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@5496277, mPriority=0}
+12-19 13:40:03.573  1080  1080 I ContentCaptureHelper: Setting logging level to DEBUG
+12-19 13:40:04.049   483   569 I ActivityManager: Start proc 4583:nu.fancybutler.noodle/u0a174 for next-top-activity {nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity}
+12-19 13:40:04.057  4583  4583 I cybutler.noodle: Using CollectorTypeCC GC.
+12-19 13:40:04.058  4583  4583 W cybutler.noodle: Unexpected CPU variant for x86: x86_64.
+12-19 13:40:04.058  4583  4583 W cybutler.noodle: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-19 13:40:04.093  4583  4583 D nativeloader: Configuring classloader-namespace for other apk /data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/base.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/lib/x86_64:/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/nu.fancybutler.noodle
+12-19 13:40:04.104  4583  4583 V GraphicsEnvironment: ANGLE Developer option for 'nu.fancybutler.noodle' set to: 'default'
+12-19 13:40:04.104  4583  4583 V GraphicsEnvironment: ANGLE GameManagerService for nu.fancybutler.noodle: false
+12-19 13:40:04.435  4583  4601 I RustStdoutStderr: noodle: audio host = AAudio
+12-19 13:40:04.456  4583  4601 I RustStdoutStderr: noodle: trying audio device default: 44100 Hz, 2 ch, F32
+12-19 13:40:04.457  4583  4602 D cybutler.noodle: PlayerBase::PlayerBase()
+12-19 13:40:04.759  1346  2745 I ModuleSetMgr: Download of container feature multipackage_debug is disabled.
+12-19 13:40:04.759  1346  2745 I ModuleSetMgr: Download of container feature permissions_debug is disabled.
+12-19 13:40:04.759  1346  2745 I ModuleSetMgr: Download of container feature semanticlocation_debug is disabled.
+12-19 13:40:04.924  2073  2210 D StrictMode: 	at libcore.io.BlockGuardOs.stat(BlockGuardOs.java:419)
+12-19 13:40:04.924  2073  2210 D StrictMode: 	at libcore.io.ForwardingOs.stat(ForwardingOs.java:846)
+12-19 13:40:05.223   483  2249 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:40:05.223   483  2249 E RecoverySnapshotStorage: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:40:05.223   483  2249 E RecoverySnapshotStorage: 	at libcore.io.Linux.open(Native Method)
+12-19 13:40:05.223   483  2249 E RecoverySnapshotStorage: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:40:05.223   483  2249 E RecoverySnapshotStorage: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:40:05.223   483  2249 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:40:05.365  4583  4601 I RustStdoutStderr: noodle: audio running on default (system buffer, 53 callbacks in 0.6 s)
+12-19 13:40:05.423   483  1672 D CoreBackPreview: Window{61bdc85 u0 nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@e1b8b0b, mPriority=0}
+12-19 13:40:05.424  4583  4602 I noodle  : noodle: noodle: window closed, ending
+12-19 13:40:05.465   483  1676 I ActivityManager: Process nu.fancybutler.noodle (pid 4583) has died: fg  TOP 
+12-19 13:40:05.476   483   561 W WindowManager: Failed to deliver inset state change to w=Window{61bdc85 u0 nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity}
+12-19 13:40:05.483   483  1673 I WindowManager: WIN DEATH: Window{61bdc85 u0 nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity}
+12-19 13:40:05.487   483  1673 W InputManager-JNI: Input channel object '61bdc85 nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity (client)' was disposed without first being removed with the input manager!
+12-19 13:40:05.508  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:40:05.519   483  1676 W ActivityTaskManager: Force removing ActivityRecord{7c24faa u0 nu.fancybutler.noodle/.MainActivity} t10}: app died, no saved state
+12-19 13:40:05.522   483  1676 W InputManager-JNI: Input channel object 'be95311 Splash Screen nu.fancybutler.noodle (client)' was disposed without first being removed with the input manager!
+12-19 13:40:05.629  1346  4097 I ModuleSetMgr: Download of container feature multipackage_debug is disabled.
+12-19 13:40:05.629  1346  4097 I ModuleSetMgr: Download of container feature permissions_debug is disabled.
+12-19 13:40:05.629  1346  4097 I ModuleSetMgr: Download of container feature semanticlocation_debug is disabled.
+12-19 13:40:05.876  3340  4085 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:40:05.892  3340  4085 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:40:06.865  1080  1178 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{nu.fancybutler.noodle/nu.fancybutler.noodle.StartActivity}
+12-19 13:40:07.237   483  1944 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:40:07.237   483  1944 E RecoverySnapshotStorage: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:40:07.237   483  1944 E RecoverySnapshotStorage: 	at libcore.io.Linux.open(Native Method)
+12-19 13:40:07.237   483  1944 E RecoverySnapshotStorage: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:40:07.237   483  1944 E RecoverySnapshotStorage: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:40:07.237   483  1944 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:40:08.972  1346  2745 I GmsDebugLogger: [53] +vision.ocr:-1
+12-19 13:40:09.853  1346  4634 I GmsDebugLogger: [101] +mlkit.ocr.common:1
+12-19 13:40:12.119  3340  4086 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:40:12.119  3340  4086 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:40:13.378  1922  2382 W YouTubeMusic: Unknown task tag mdx_background_scanner; aborting...
+12-19 13:40:13.780  3340  4085 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:40:13.781  3340  4085 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:40:13.849  2155  4802 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:13.868  2155  4802 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:13.874  1506  1529 I GnpSdk  : [GrowthKitBootCompletedListener] GrowthKit disabled by flag. Aborting GrowthKitBootCompletedBroadcastReceiver
+12-19 13:40:14.155  4864  4864 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:14.155  4864  4864 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:15.506  1955  1955 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:40:15.506  1955  1955 W SnapshotHandler: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:40:15.506  1955  1955 W SnapshotHandler: 	at libcore.io.Linux.open(Native Method)
+12-19 13:40:15.506  1955  1955 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:40:15.506  1955  1955 W SnapshotHandler: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:40:15.506  1955  1955 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:40:15.506  1955  1955 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:40:15.565  1955  2660 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:40:15.565  1955  2660 W SnapshotHandler: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:40:15.565  1955  2660 W SnapshotHandler: 	at libcore.io.Linux.open(Native Method)
+12-19 13:40:15.565  1955  2660 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:40:15.565  1955  2660 W SnapshotHandler: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:40:15.565  1955  2660 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:40:15.565  1955  2660 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:40:16.676  1346  4964 I ModuleSetMgr: Download of container feature multipackage_debug is disabled.
+12-19 13:40:16.676  1346  4964 I ModuleSetMgr: Download of container feature permissions_debug is disabled.
+12-19 13:40:16.676  1346  4964 I ModuleSetMgr: Download of container feature semanticlocation_debug is disabled.
+12-19 13:40:16.846   483  1870 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:40:16.846   483  1870 E RecoverySnapshotStorage: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:40:16.846   483  1870 E RecoverySnapshotStorage: 	at libcore.io.Linux.open(Native Method)
+12-19 13:40:16.846   483  1870 E RecoverySnapshotStorage: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:40:16.846   483  1870 E RecoverySnapshotStorage: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:40:16.846   483  1870 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:40:16.905  3340  4085 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:40:16.905  3340  4085 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:40:17.333  1346  4096 I ModuleSetMgr: Download of container feature multipackage_debug is disabled.
+12-19 13:40:17.333  1346  4096 I ModuleSetMgr: Download of container feature permissions_debug is disabled.
+12-19 13:40:17.333  1346  4096 I ModuleSetMgr: Download of container feature semanticlocation_debug is disabled.
+12-19 13:40:17.726   483   751 W FileUtils: android.system.ErrnoException: chmod failed: ENOENT (No such file or directory)
+12-19 13:40:17.726   483   751 W FileUtils: 	at libcore.io.Linux.chmod(Native Method)
+12-19 13:40:17.726   483   751 W FileUtils: 	at libcore.io.ForwardingOs.chmod(ForwardingOs.java:165)
+12-19 13:40:17.726   483   751 W FileUtils: 	at libcore.io.BlockGuardOs.chmod(BlockGuardOs.java:83)
+12-19 13:40:17.831  1120  1145 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-19 13:40:17.903  1120  1145 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-19 13:40:17.919  1120  1145 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-19 13:40:17.947  1120  1145 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-19 13:40:18.070  1120  1145 V SettingsSearchProvider: com.android.settings.development.WirelessDebuggingFragment$2@ab39140 tried to add an empty non-indexable key
+12-19 13:40:18.075  1120  1145 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-19 13:40:18.909  1120  1145 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-19 13:40:18.966  1120  1145 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-19 13:40:19.227  3340  4085 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:40:19.247  3340  4085 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:40:19.431  5208  5208 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:19.431  5208  5208 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:20.670  3340  4085 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:40:20.671  3340  4085 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:40:20.742  5106  5139 W IndexDataConverter: Skipping index for null-key item IndexData.Builder {title: Wireless debugging,package: com.android.settings}
+12-19 13:40:23.176  1346  4698 E Icing   : Aborting indexing of corpus internal.3p:Alarm_cross_device
+12-19 13:40:23.207  1346  4698 E Icing   : Aborting indexing of corpus internal.3p:Stopwatch_cross_device
+12-19 13:40:25.648   483  1943 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:40:25.648   483  1943 E RecoverySnapshotStorage: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:40:25.648   483  1943 E RecoverySnapshotStorage: 	at libcore.io.Linux.open(Native Method)
+12-19 13:40:25.648   483  1943 E RecoverySnapshotStorage: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:40:25.648   483  1943 E RecoverySnapshotStorage: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:40:25.648   483  1943 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:40:26.428  1346  5348 I GmsDebugLogger: [53] +maps_core:-1
+12-19 13:40:26.821  1346  5349 W libc    : Access denied finding property "ro.hardware.chipname"
+12-19 13:40:27.578  3340  3353 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:40:27.578  3340  3353 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:40:27.804  1346  3434 I PeopleInitIntentOp: Not initializing debuggability [CONTEXT service_id=5 ]
+12-19 13:40:27.896  1346  5349 I GmsDebugLogger: [53] +mlkit.barcode.ui:0
+12-19 13:40:29.676  3340  4086 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:40:29.683  3340  4086 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:40:31.953  5038  5038 I HibernationPolicy: ed_rro_vendor__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.deskclock=Sat Dec 19 13:40:07 UTC 2026, com.android.internal.systemui.navbar.twobutton=Thu Jan 01 00:00:00 UTC 1970, com.google.android.as=Sat Dec 19 13:40:03 UTC 2026, com.google.android.gm=Sat Dec 19 13:40:14 UTC 2026, com.android.internal.systemui.navbar.gestural_extra_wide_back=Thu Jan 01 00:00:00 UTC 1970, com.google.android.permissioncontroller=Sat Dec 19 13:40:17 UTC 2026, com.android.systemui.emulation.pixel_3=Thu Jan 01 00:00:00 UTC 1970, com.android.systemui.emulation.pixel_4=Thu Jan 01 00:00:00 UTC 1970, com.android.systemui.emulation.pixel_5=Thu Jan 01 00:00:00 UTC 1970, com.android.systemui.emulation.pixel_6=Thu Jan 01 00:00:00 UTC 1970, com.android.systemui.emulation.pixel_7=Thu Jan 01 00:00:00 UTC 1970, nu.fancybutler.noodle=Sat Dec 19 13:40:05 UTC 2026, com.google.android.setupwizard=Sat Dec 19 13:39:01 UTC 2026, com.android.emulator.radio.config=Thu Jan 01 00:00:00 UTC 1970, com.google.android.bluetooth=Sat Dec 19 13:38:42 UTC 2026, com.android.providers.settings=Thu Jan 01 00:00:00 UTC 1970, com.android.sharedstoragebackup=Thu Jan 01 00:00:00 UTC 1970, com.android.nfc.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.android.printspooler=Sat Dec 19 13:38:53 UTC 2026, com.android.emergency.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.connectivity.resources.goldfish.overlay=Thu Jan 01 00:00:00 UTC 1970, com.android.dreams.basic=Thu Jan 01 00:00:00 UTC 1970, com.google.android.networkstack.tethering.emulator=Thu Jan 01 00:00:00 UTC 1970, com.android.providers.settings.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.as.oss=Sat Dec 19 13:39:10 UTC 2026, com.android.se=Sat Dec 19 13:38:42 UTC 2026, com.android.inputdevices=Thu Jan 01 00:00:00 UTC 1970, com.android.traceur.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.apps.wellbeing=Sat Dec 19 13:40:19 UTC 2026, com.google.android.dialer=Sat Dec 19 13:39:50 UTC 2026, com.android.bips=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.emulation.pixel_3=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.emulation.pixel_4=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.emulation.pixel_5=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.emulation.pixel_6=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.emulation.pixel_7=Thu Jan 01 00:00:00 UTC 1970, com.google.android.captiveportallogin=Thu Jan 01 00:00:00 UTC 1970, com.android.musicfx=Thu Jan 01 00:00:00 UTC 1970, com.google.android.apps.docs=Sat Dec 19 13:39:39 UTC 2026, com.google.android.modulemetadata=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.display.cutout.emulation.emu01=Thu Jan 01 00:00:00 UTC 1970, com.google.android.markup=Thu Jan 01 00:00:00 UTC 1970, com.android.providers.settings.auto_generated_rro_vendor__=Thu Jan 01 00:00:00 UTC 1970, com.android.cellbroadcastreceiver=Sat Dec 19 13:38:44 UTC 2026, com.google.android.webview=Sat Dec 19 13:39:23 UTC 2026, com.google.android.networkstack=Sat Dec 19 13:38:42 UTC 2026, com.google.android.contacts=Sat Dec 19 13:39:02 UTC 2026, com.android.server.telecom=Sat Dec 19 13:38:40 UTC 2026, com.android.keychain=Sat Dec 19 13:39:13 UTC 2026, com.android.server.telecom.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.overlay.googleconfig=Thu Jan 01 00:00:00 UTC 1970, com.android.chrome=Sat Dec 19 13:39:09 UTC 2026, com.android.bips.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.packageinstaller=Thu Jan 01 00:00:00 UTC 1970, com.google.android.apps.customization.pixel=Thu Jan 01 00:00:00 UTC 1970, com.google.android.gms=Sat Dec 19 13:40:26 UTC 2026, com.google.android.gsf=Sat Dec 19 13:39:39 UTC 2026, com.google.android.ims=Sat Dec 19 13:39:35 UTC 2026, com.google.android.tag=Thu Jan 01 00:00:00 UTC 1970, com.google.android.tts=Thu Jan 01 00:00:00 UTC 1970, com.google.android.overlay.permissioncontroller=Thu Jan 01 00:00:00 UTC 1970, com.android
+12-19 13:40:32.189  1346  3696 I GmsDebugLogger: [79] SYNC_TIMEOUT, java.util.concurrent.TimeoutException: Timed out waiting for Task
+12-19 13:40:32.201  1346  3696 I GmsDebugLogger: [52] 
+12-19 13:40:32.213  1346  3696 I GmsDebugLogger: [83] 1 []
+12-19 13:40:32.333  1120  1132 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-19 13:40:32.353  1120  1132 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-19 13:40:32.372  1120  1132 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-19 13:40:33.687  4502  4502 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:33.789  5486  5486 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:44.866  1346  3819 W libc    : Access denied finding property "ro.hardware.chipname"
+12-19 13:40:45.803  1346  3819 I PeopleInitIntentOp: Not initializing debuggability [CONTEXT service_id=5 ]
+12-19 13:40:46.023  3340  5657 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:40:46.024  3340  5657 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:40:48.440  5644  5644 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:48.788  5769  5769 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:48.789  5769  5769 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:49.617  2155  5885 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:49.627  2155  5885 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:50.292  2155  5898 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:50.294  2155  5898 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:40:51.263  1691  1691 D AugmentedAutofillService: handleOnConnected(): debug=true, verbose=false
+12-19 13:40:51.373  5903  5903 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:53.421  5939  5939 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:54.361  1346  4619 I GmsDebugLogger: [78] 
+12-19 13:40:54.480  1346  4619 I GmsDebugLogger: [73] 1801
+12-19 13:40:54.481  1346  4619 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-19 13:40:54.791  1346  4619 I GmsDebugLogger: [46] container:2318189190800
+12-19 13:40:54.797  1346  4619 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-19 13:40:54.829  1346  4619 I GmsDebugLogger: [73] 1801
+12-19 13:40:54.835  1346  4619 I GmsDebugLogger: [30] [MapsCoreDynamite.integ:264320701100800]
+12-19 13:40:54.844  1346  4619 I GmsDebugLogger: [83] 1 [maps_core]
+12-19 13:40:54.890  1346  4619 I GmsDebugLogger: [73] 1801
+12-19 13:40:54.892  1346  4619 I GmsDebugLogger: [30] [VisionBarcode.optional:231818100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitBarcodeUi.optional:231818100000]
+12-19 13:40:54.897  1346  4619 I GmsDebugLogger: [83] 1 [mlkit.barcode.ui]
+12-19 13:40:54.926  1346  4619 I GmsDebugLogger: [73] 1801
+12-19 13:40:54.930  1346  4619 I GmsDebugLogger: [30] [MapsCoreDynamite.integ:264320701100800]
+12-19 13:40:54.934  1346  4619 I GmsDebugLogger: [83] 1 [maps_core]
+12-19 13:40:54.958  1346  4619 I GmsDebugLogger: [73] 1801
+12-19 13:40:54.960  1346  4619 I GmsDebugLogger: [30] [VisionBarcode.optional:231818100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitBarcodeUi.optional:231818100000]
+12-19 13:40:54.961  1346  4619 I GmsDebugLogger: [83] 1 [mlkit.barcode.ui]
+12-19 13:40:55.095  5979  5979 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:56.188  6031  6031 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:57.117  6051  6051 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:57.815  6068  6068 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:58.243  6092  6092 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:58.638  6109  6109 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:58.961  6127  6127 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:59.203  6145  6145 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:59.317  6163  6163 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:59.424  6180  6180 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:59.527  6197  6197 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:59.673  6214  6214 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:59.780  1112  4322 W PhenotypeConfigurationU: Update for unknown DeviceConfig package com.google.android.gms.chimera_debug [CONTEXT service_id=204 ]
+12-19 13:40:59.780  1112  4322 W PhenotypeConfigurationU: bwix: No package exists for config package: com.google.android.gms.chimera_debug
+12-19 13:40:59.796  6231  6231 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:40:59.938  6249  6249 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:00.079  6266  6266 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:00.264  6284  6284 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:00.378  6314  6314 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:00.489  6331  6331 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:00.617  6348  6348 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:00.669   483  1417 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=nu.fancybutler.noodle/.MainActivity} from uid 2000
+12-19 13:41:00.694   483   569 I ActivityManager: Start proc 6385:nu.fancybutler.noodle/u0a174 for next-top-activity {nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity}
+12-19 13:41:00.702  6385  6385 I cybutler.noodle: Using CollectorTypeCC GC.
+12-19 13:41:00.703  6385  6385 W cybutler.noodle: Unexpected CPU variant for x86: x86_64.
+12-19 13:41:00.703  6385  6385 W cybutler.noodle: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-19 13:41:00.773  6385  6385 D nativeloader: Configuring classloader-namespace for other apk /data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/base.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/lib/x86_64:/data/app/~~zOoHvt7Zx_uLJEG3Z_V23g==/nu.fancybutler.noodle-OPz1iDl8o4D1VOlz8_im1w==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/nu.fancybutler.noodle
+12-19 13:41:00.785   483  1948 D CoreBackPreview: Window{4da63a6 u0 Splash Screen nu.fancybutler.noodle}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@c6cd194, mPriority=0}
+12-19 13:41:00.787  6385  6385 V GraphicsEnvironment: ANGLE Developer option for 'nu.fancybutler.noodle' set to: 'default'
+12-19 13:41:00.787  6385  6385 V GraphicsEnvironment: ANGLE GameManagerService for nu.fancybutler.noodle: false
+12-19 13:41:00.850  6367  6367 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:01.392  6385  6404 I RustStdoutStderr: noodle: audio host = AAudio
+12-19 13:41:01.567  6385  6404 I RustStdoutStderr: noodle: trying audio device default: 44100 Hz, 2 ch, F32
+12-19 13:41:01.568  6385  6405 D cybutler.noodle: PlayerBase::PlayerBase()
+12-19 13:41:01.719  6410  6410 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:01.881  6442  6442 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:02.135  6461  6461 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:02.209  6478  6478 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:02.278  6495  6495 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-19 13:41:02.548  1346  4619 I GmsDebugLogger: [73] 1801
+12-19 13:41:02.550  1346  4619 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-19 13:41:02.555  1346  4619 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-19 13:41:02.610  6385  6404 I RustStdoutStderr: noodle: audio running on default (system buffer, 55 callbacks in 0.6 s)
+12-19 13:41:02.618   483  1948 D CoreBackPreview: Window{19ec492 u0 nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@89e8a60, mPriority=0}
+12-19 13:41:02.742   483   557 I ActivityTaskManager: Displayed nu.fancybutler.noodle/.MainActivity: +2s72ms
+12-19 13:41:02.899  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:02.899  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:02.899  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:02.900  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:02.900  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:02.909  1556  1556 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=nu.fancybutler.noodle fieldId=-1 fieldName=null extras=null}, false)
+12-19 13:41:02.958   483  1672 W InputManager-JNI: Input channel object '4da63a6 Splash Screen nu.fancybutler.noodle (client)' was disposed without first being removed with the input manager!
+12-19 13:41:03.015  6385  6405 I noodle  : egui_glow::painter: egui_glow: OpenGL OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1) · Android Emulator OpenGL ES Translator (Google SwiftShader) · Google (Google Inc.)
+12-19 13:41:03.015  6385  6405 I noodle  : egui_glow::painter: egui_glow: 32-bit indices: true
+12-19 13:41:03.020  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.020  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.020  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.023  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.023  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.023  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.053  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.053  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.447  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.447  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.447  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.458  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.459  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.477  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.477  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.530  1080  1080 I ContentCaptureHelper: Setting logging level to DEBUG
+12-19 13:41:03.803  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:03.804  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:04.788  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:04.788  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:04.803  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:04.803  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:07.186  1346  4765 I GmsDebugLogger: [46] container:2318189190800
+12-19 13:41:07.549   483   949 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.clearcut.debug.ClearcutDebugDumpService in 220974ms for start-requested
+12-19 13:41:07.784  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:08.057  6625  6625 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:41:08.057  6625  6625 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:41:08.134  6606  6606 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:41:08.134  6606  6606 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-19 13:41:09.061  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:10.559  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:11.315  1955  2540 W SearchServiceCore: Abort, client detached.
+12-19 13:41:15.774  3340  4086 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-19 13:41:15.774  3340  4086 W libc    : Access denied finding property "service.adb.tls.port"
+12-19 13:41:19.732  6625  6722 I GmsDebugLogger: [73] 1801
+12-19 13:41:19.762  6625  6722 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-19 13:41:19.774  6625  6722 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-19 13:41:21.020  6606  6848 I SemanticLocation: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:41:21.020  6606  6848 I SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:41:21.020  6606  6848 I SemanticLocation: 	at libcore.io.Linux.open(Native Method)
+12-19 13:41:21.020  6606  6848 I SemanticLocation: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:41:21.020  6606  6848 I SemanticLocation: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:41:21.020  6606  6848 I SemanticLocation: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:41:21.020  6606  6848 I SemanticLocation: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:41:21.031  6606  6848 I SemanticLocation: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:41:21.031  6606  6848 I SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:41:21.031  6606  6848 I SemanticLocation: 	at libcore.io.Linux.open(Native Method)
+12-19 13:41:21.031  6606  6848 I SemanticLocation: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:41:21.031  6606  6848 I SemanticLocation: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:41:21.031  6606  6848 I SemanticLocation: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:41:21.031  6606  6848 I SemanticLocation: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:41:21.084  6625  6719 I GmsDebugLogger: [53] +tflite_dynamite:-1
+12-19 13:41:21.429  6625  6723 I GmsDebugLogger: [73] 1801
+12-19 13:41:21.452  6625  6723 I GmsDebugLogger: [30] [TfliteDynamiteDynamite.integ:264010405100800]
+12-19 13:41:21.494  6606  6848 I SemanticLocation: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:41:21.494  6606  6848 I SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:41:21.494  6606  6848 I SemanticLocation: 	at libcore.io.Linux.open(Native Method)
+12-19 13:41:21.494  6606  6848 I SemanticLocation: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:41:21.494  6606  6848 I SemanticLocation: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:41:21.494  6606  6848 I SemanticLocation: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:41:21.494  6606  6848 I SemanticLocation: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-19 13:41:21.720  6625  6723 I GmsDebugLogger: [83] 1 [tflite_dynamite]
+12-19 13:41:30.002  6625  6723 I GmsDebugLogger: [73] 1801
+12-19 13:41:30.016  6625  6723 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-19 13:41:30.031  6625  6723 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-19 13:41:36.148   483  1941 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-19 13:41:36.148   483  1941 E RecoverySnapshotStorage: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-19 13:41:36.148   483  1941 E RecoverySnapshotStorage: 	at libcore.io.Linux.open(Native Method)
+12-19 13:41:36.148   483  1941 E RecoverySnapshotStorage: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-19 13:41:36.148   483  1941 E RecoverySnapshotStorage: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-19 13:41:36.148   483  1941 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:560)
