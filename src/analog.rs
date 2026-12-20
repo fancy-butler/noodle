@@ -89,7 +89,29 @@ const fn base(name: &'static str) -> Patch {
     }
 }
 
-pub const PATCHES: [Patch; 14] = [
+/// The stylophone's switch-like amp: on when the pen touches, off when it lifts.
+const STY_AMP: (f32, f32, f32, f32) = (0.001, 0.05, 1.0, 0.012);
+const STY_BASS: Patch = Patch { w1: Wave::Square, sub: 0.9, cutoff: 1300.0, res: 0.35, env_amt: 0.0, keytrack: 0.2, a_adsr: STY_AMP, vel_filter: 0.0, mono: true, level: 0.21, ..base("Stylophone S1 bass") };
+const STY_TREBLE: Patch = Patch { w1: Wave::Square, w2: Wave::Square, semi2: 12.0, mix2: 0.6, cutoff: 6500.0, res: 0.3, env_amt: 0.0, keytrack: 0.2, a_adsr: STY_AMP, vel_filter: 0.0, mono: true, level: 0.21, ..base("Stylophone S1 treble") };
+const STY_WOOD: Patch = Patch { w1: Wave::Tri, w2: Wave::Square, semi2: 12.0, mix2: 0.15, cutoff: 2200.0, res: 0.1, env_amt: 0.0, keytrack: 0.3, a_adsr: (0.02, 0.05, 1.0, 0.03), vel_filter: 0.0, mono: true, level: 0.3, ..base("Stylophone 350S woodwind") };
+const STY_BRASS: Patch = Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 6.0, mix2: 0.6, cutoff: 800.0, res: 0.2, env_amt: 2.0, keytrack: 0.4, f_adsr: (0.03, 0.3, 0.5, 0.05), a_adsr: (0.01, 0.1, 1.0, 0.03), vel_filter: 0.0, mono: true, level: 0.3, ..base("Stylophone 350S brass") };
+const STY_STRINGS: Patch = Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 10.0, mix2: 1.0, cutoff: 3000.0, res: 0.05, env_amt: 0.0, a_adsr: (0.08, 0.1, 1.0, 0.15), vel_filter: 0.0, chorus: 0.6, mono: true, level: 0.22, ..base("Stylophone 350S strings") };
+const STY_WAA: Patch = Patch { w1: Wave::Square, w2: Wave::Saw, mix2: 0.45, cutoff: 900.0, res: 0.7, env_amt: 0.0, keytrack: 0.3, a_adsr: STY_AMP, vel_filter: 0.0, lfo: (1.3, 0.0, 0.0, 1.6, 0.0), mono: true, level: 0.36, ..base("Stylophone 350S waa-waa") };
+const STY_DECAY: Patch = Patch { w1: Wave::Square, w2: Wave::Saw, mix2: 0.45, cutoff: 3400.0, res: 0.5, env_amt: 0.0, keytrack: 0.15, a_adsr: (0.001, 0.05, 1.0, 0.7), vel_filter: 0.0, mono: true, level: 0.34, ..base("Stylophone 350S long decay") };
+const STY_GENX: Patch = Patch { w1: Wave::Square, sub: 0.5, cutoff: 1100.0, res: 0.6, env_amt: 1.5, keytrack: 0.4, f_adsr: (0.001, 0.3, 0.4, 0.1), a_adsr: STY_AMP, vel_filter: 0.0, mono: true, echo: (0.28, 0.35, 0.25), level: 0.28, ..base("Stylophone Gen X-1") };
+
+/// The same voice with the stylophone's vibrato switch on.
+const fn vib(p: Patch, name: &'static str) -> Patch {
+    Patch { lfo: (7.0, 0.3, 0.0, 0.0, 0.0), name, ..p }
+}
+
+impl Patch {
+    const fn named(self, name: &'static str) -> Patch {
+        Patch { name, ..self }
+    }
+}
+
+pub const PATCHES: [Patch; 30] = [
     Patch { w1: Wave::Super, spread: 0.35, cutoff: 3500.0, res: 0.15, env_amt: 1.0, f_adsr: (0.01, 0.6, 0.6, 0.5), a_adsr: (0.01, 0.4, 0.9, 0.5), chorus: 0.6, level: 0.31, ..base("Sunset supersaw") },
     Patch { w1: Wave::Pwm, w2: Wave::Saw, det2: 7.0, mix2: 0.4, cutoff: 1400.0, res: 0.15, env_amt: 0.8, f_adsr: (0.6, 1.0, 0.7, 1.2), a_adsr: (0.5, 1.0, 0.9, 1.4), lfo: (0.6, 0.0, 0.35, 0.0, 0.0), chorus: 1.0, level: 0.15, ..base("Juno pad") },
     Patch { w1: Wave::Saw, w2: Wave::Saw, det2: 9.0, mix2: 0.9, cutoff: 500.0, res: 0.1, env_amt: 3.2, f_adsr: (0.06, 0.35, 0.55, 0.25), a_adsr: (0.03, 0.2, 0.85, 0.25), vel_filter: 0.7, chorus: 0.4, level: 0.18, ..base("Jupiter brass") },
@@ -106,6 +128,17 @@ pub const PATCHES: [Patch; 14] = [
     // (a narrow resonant hump where a little speaker rings); one note at a time, no glide
     Patch { w1: Wave::Square, w2: Wave::Saw, mix2: 0.45, cutoff: 3400.0, res: 0.5, env_amt: 0.0, keytrack: 0.15, f_adsr: (0.001, 0.1, 1.0, 0.01), a_adsr: (0.001, 0.05, 1.0, 0.012), vel_filter: 0.0, mono: true, level: 0.34, ..base("Stylophone") },
     Patch { w1: Wave::Square, w2: Wave::Saw, mix2: 0.45, cutoff: 3400.0, res: 0.5, env_amt: 0.0, keytrack: 0.15, f_adsr: (0.001, 0.1, 1.0, 0.01), a_adsr: (0.001, 0.05, 1.0, 0.012), vel_filter: 0.0, lfo: (7.0, 0.3, 0.0, 0.0, 0.0), mono: true, level: 0.34, ..base("Stylophone (vibrato)") },
+    // more stylophones, each with its vibrato twin (14 on, in pairs): the 2007 S1's bass and
+    // treble voices, the 1970s 350S's organ-stop voices, waa-waa and long decay, and the Gen X-1's
+    // filtered analogue voice with its delay
+    STY_BASS, vib(STY_BASS, "Stylophone S1 bass (vibrato)"),
+    STY_TREBLE, vib(STY_TREBLE, "Stylophone S1 treble (vibrato)"),
+    STY_WOOD, vib(STY_WOOD, "Stylophone 350S woodwind (vibrato)"),
+    STY_BRASS, vib(STY_BRASS, "Stylophone 350S brass (vibrato)"),
+    STY_STRINGS, vib(STY_STRINGS, "Stylophone 350S strings (vibrato)"),
+    STY_WAA, Patch { lfo: (5.5, 0.28, 0.0, 1.1, 0.0), ..STY_WAA.named("Stylophone 350S waa-waa (vibrato)") },
+    STY_DECAY, vib(STY_DECAY, "Stylophone 350S long decay (vibrato)"),
+    STY_GENX, vib(STY_GENX, "Stylophone Gen X-1 (vibrato)"),
 ];
 
 const MIN7: &[i8] = &[0, 3, 7, 10];
@@ -637,13 +670,32 @@ impl Player {
 mod tests {
     use super::*;
 
+    /// The stylophone voices sit at about the same loudness as the original.
+    #[test]
+    fn stylophone_voices_level() {
+        let sr = 48000.0;
+        let rms = |i: usize| {
+            let mut p = Player::new(PATCHES[i], sr);
+            p.note_on(57, 100);
+            let (mut l, mut r) = (vec![0.0; 48000], vec![0.0; 48000]);
+            p.render(&mut l, &mut r);
+            (l.iter().map(|x| x * x).sum::<f32>() / l.len() as f32).sqrt()
+        };
+        let o = rms(12);
+        for i in 14..30 {
+            let k = rms(i) / o;
+            eprintln!("{} {k:.2}", PATCHES[i].name);
+            assert!((0.75..1.35).contains(&k), "{} at {k}", PATCHES[i].name);
+        }
+    }
+
     /// A little tune on the stylophone patches, slid note to note, to listen to: /tmp/stylo.wav
     #[test]
     #[ignore]
     fn stylophone_render() {
         let sr = 48000.0;
         let mut out = Vec::new();
-        for (pi, tune) in [(12usize, &[(57u8, 0.3f32), (59, 0.3), (61, 0.3), (62, 0.3), (64, 0.6), (64, 0.6), (66, 0.3), (66, 0.3), (66, 0.3), (66, 0.3), (64, 1.0)][..]), (13, &[(64, 0.4), (62, 0.4), (61, 0.4), (59, 0.4), (57, 1.4)][..])] {
+        for (pi, tune) in (12..30usize).map(|i| (i, if i % 2 == 0 { &[(57u8, 0.3f32), (61, 0.3), (64, 0.6), (62, 0.3), (57, 0.8)][..] } else { &[(64u8, 0.4f32), (57, 1.0)][..] })).chain([(12usize, &[(57u8, 0.3f32), (59, 0.3), (61, 0.3), (62, 0.3), (64, 0.6), (64, 0.6), (66, 0.3), (66, 0.3), (66, 0.3), (66, 0.3), (64, 1.0)][..]), (13, &[(64, 0.4), (62, 0.4), (61, 0.4), (59, 0.4), (57, 1.4)][..])]) {
             let mut p = Player::new(PATCHES[pi], sr);
             let mut last: Option<u8> = None;
             for &(k, d) in tune {

@@ -780,6 +780,8 @@ impl App {
             if SURFACES.iter().any(|s| s.0 == t) {
                 let mine = self.s.surf_sound.iter().find(|s| s.0 == t).map(|s| (s.1, s.2));
                 // the omnichord's first time: a bell-ish sound like its strumplate
+                // the stylophone: always one of its own voices
+                let mine = if t == 4 { Some(mine.filter(|bp| stylo_ui::is_stylo_voice(*bp)).unwrap_or_else(|| self.stylo_voice())) } else { mine };
                 let mine = mine.or_else(|| if t == 11 { self.presets.iter().find(|p| p.name == "Crystal bells").map(|p| (p.bank, p.prog)) } else { None });
                 let want = match mine {
                     Some(bp) if t != 1 || self.can_chord(bp) => Some(bp),

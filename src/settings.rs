@@ -323,6 +323,8 @@ pub struct Settings {
     pub stylo_oct: u8,
     #[serde(default)]
     pub stylo_vib: bool,
+    /// which stylophone voice (stylo_ui's VOICES)
+    pub stylo_voice: u8,
     /// the pen goes through the arpeggiator / chord modes (off: plain notes, like the real thing)
     #[serde(default)]
     pub stylo_arp: bool,
@@ -742,6 +744,7 @@ impl Default for Settings {
             pump: 0.0,
             stylo_oct: 1,
             stylo_vib: false,
+            stylo_voice: 0,
             stylo_arp: false,
             gamepad_on: true,
             tape_on: false,

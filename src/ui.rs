@@ -2741,6 +2741,11 @@ impl eframe::App for App {
             ctx.request_repaint();
             return;
         }
+        let desk_stylo = page == 0 && self.s.play_view == 6 && !self.acc_mode && !self.oc_mode && !self.uil_mode && self.s.desk_surface == 4;
+        if !desk_stylo && !self.s.show_stylo && self.stylo.prev.is_some() {
+            // off the stylophone (and its panel shut): its voice stays with it, yours comes back
+            self.stylo_leave();
+        }
         if page == 0 && self.s.play_view == 6 && !self.acc_mode && !self.oc_mode && !self.uil_mode {
             // the Touch view: a touch instrument fills the window (no piano or panels under it)
             egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(10, 6))).show(ctx, |ui| self.desk_touch(ui));
