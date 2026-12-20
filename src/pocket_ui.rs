@@ -787,11 +787,18 @@ impl App {
                     _ => None,
                 };
                 if let Some(bp) = want.filter(|bp| *bp != self.s.main) {
+                    if t == 4 && !stylo_ui::is_stylo_voice(self.s.main) {
+                        // onto the stylophone in its own voice: what to go back to after
+                        self.stylo.prev = Some(self.s.main);
+                    }
                     self.set_preset(false, bp);
-                }
-                if old == 4 {
-                    // off the stylophone: its "back to your sound" has nothing to go back to
-                    self.stylo.prev = None;
+                    if t != 4 {
+                        self.stylo.prev = None;
+                    }
+                } else if t != 4 {
+                    // nothing of its own to bring back: the stylophone's voice stays on the
+                    // stylophone, and the sound you had before it comes back
+                    self.stylo_leave();
                 }
             }
         }
@@ -1123,6 +1130,9 @@ impl App {
                 let tip = SURFACES.iter().find(|s| s.0 == t).map(|s| s.2).unwrap_or("");
                 if resp.on_hover_text(tip).clicked() && !on {
                     self.pocket_release_all();
+                    if cur == 4 {
+                        self.stylo_leave();
+                    }
                     self.s.desk_surface = t;
                 }
             }

@@ -24,7 +24,24 @@ pub(super) struct StyloState {
     pub(super) prev: Option<(i32, i32)>,
 }
 
+/// One of the stylophone's own two patches?
+pub(super) fn is_stylo_voice(bp: (i32, i32)) -> bool {
+    bp == PLAIN || bp == VIB
+}
+
 impl App {
+    /// Off the stylophone: its voice belongs to it, so put back the sound you had before it took
+    /// over (or the newest other sound you've played, or a piano).
+    pub(super) fn stylo_leave(&mut self) {
+        self.stylo_off();
+        if self.stylo_on() {
+            let ok = |a: &App, p: (i32, i32)| !is_stylo_voice(p) && a.presets.iter().any(|q| (q.bank, q.prog) == p);
+            let back = self.stylo.prev.filter(|p| ok(self, *p)).or_else(|| self.s.recent.iter().copied().find(|p| ok(self, *p))).unwrap_or((0, 0));
+            self.set_preset(false, back);
+        }
+        self.stylo.prev = None;
+    }
+
     fn stylo_voice(&self) -> (i32, i32) {
         if self.s.stylo_vib {
             VIB

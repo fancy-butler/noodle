@@ -181,6 +181,8 @@ pub struct Settings {
     /// Pocket: each instrument's own sound (tab, bank, program), so the stylophone's buzz stays
     /// on the stylophone and the pads keep a sound that plays chords
     pub surf_sound: Vec<(u8, i32, i32)>,
+    /// the stylophone's voice no longer left behind on the other instruments (0.121.1)
+    pub stylo_kept: bool,
     /// Harpejji: strings, lowest note, markers in piano colours (0) or scale colours (1), names
     pub harp_strings: u8,
     pub harp_base: u8,
@@ -645,6 +647,7 @@ impl Default for Settings {
             sheet_boxes: true,
             pocket_recent: Vec::new(),
             surf_sound: Vec::new(),
+            stylo_kept: false,
             harp_strings: 16,
             harp_base: 36,
             harp_look: 0,

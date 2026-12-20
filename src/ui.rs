@@ -1005,6 +1005,12 @@ impl App {
         let music_font = setup_fonts(&cc.egui_ctx);
         setup_style(&cc.egui_ctx);
         let mut s = Settings::load();
+        if !s.stylo_kept {
+            // before 0.121.1 the stylophone's voice stayed on whatever you switched to after it
+            // and got remembered as that instrument's sound: forget those
+            s.surf_sound.retain(|x| x.0 == 4 || !stylo_ui::is_stylo_voice((x.1, x.2)));
+            s.stylo_kept = true;
+        }
         if s.pipe_sounds_v < 1 {
             // 0.36–0.38 could save the sound that was up before a recorded chanter loaded as if you'd
             // picked it, which kept the pipes off their recording: start these picks over
