@@ -36,6 +36,11 @@ pub const INSTRUMENTS: &[Strung] = &[
     Strung { name: "Viola (C G D A)", strings: &[48, 55, 62, 69], frets: 12, fretted: false, mute_bass: false, chords: false, note: "No frets. Read in alto clef; shown here at sounding pitch." },
     Strung { name: "Cello (C G D A)", strings: &[36, 43, 50, 57], frets: 12, fretted: false, mute_bass: false, chords: false, note: "No frets; an octave and a fifth below the viola." },
     Strung { name: "Banjo, 5-string open G (g D G B D)", strings: &[67, 50, 55, 59, 62], frets: 15, fretted: true, mute_bass: false, chords: true, note: "The short 5th string (high g) is drawn first, as in banjo chord boxes." },
+    Strung { name: "Irish bouzouki (G D A D)", strings: &[43, 50, 57, 62], frets: 15, fretted: true, mute_bass: true, chords: true, note: "Four pairs of strings; the open D and A drone under a lot of shapes, as bouzouki players like." },
+    Strung { name: "Greek bouzouki, 4-course (C F A D)", strings: &[48, 53, 57, 62], frets: 15, fretted: true, mute_bass: true, chords: true, note: "The tetrachordo: four pairs of strings, tuned like a guitar's middle four a tone down." },
+    Strung { name: "Tenor banjo (C G D A)", strings: &[48, 55, 62, 69], frets: 15, fretted: true, mute_bass: false, chords: true, note: "Four strings in fifths, a fifth below the mandolin. For Irish GDAE, pick the tuning." },
+    Strung { name: "Mandola (C G D A)", strings: &[48, 55, 62, 69], frets: 15, fretted: true, mute_bass: false, chords: true, note: "A fifth below the mandolin, like a viola to its violin." },
+    Strung { name: "Octave mandolin (G D A E)", strings: &[43, 50, 57, 64], frets: 15, fretted: true, mute_bass: false, chords: true, note: "An octave below the mandolin: mandolin shapes, a deeper sound." },
 ];
 
 /// Every place a note can be played: (string index, fret).
@@ -85,6 +90,16 @@ pub fn tunings(ii: usize) -> &'static [(&'static str, &'static [u8])] {
             ("Open D  f♯ D F♯ A D", &[66, 50, 54, 57, 62]),
             ("Standard C  g C G B D", &[67, 48, 55, 59, 62]),
         ],
+        13 => &[
+            ("G D A D", &[43, 50, 57, 62]),
+            ("A D A D", &[45, 50, 57, 62]),
+            ("G D G D", &[43, 50, 55, 62]),
+            ("G D A E (octave mandolin)", &[43, 50, 57, 64]),
+        ],
+        14 => &[("C F A D", &[48, 53, 57, 62])],
+        15 => &[("Standard  C G D A", &[48, 55, 62, 69]), ("Irish  G D A E", &[43, 50, 57, 64])],
+        16 => &[("Standard  C G D A", &[48, 55, 62, 69])],
+        17 => &[("Standard  G D A E", &[43, 50, 57, 64])],
         _ => &[],
     }
 }
@@ -392,7 +407,9 @@ fn judge(inst: &Strung, sh: &Shape, root_pc: u8, tones: &[i32]) -> Option<i32> {
     let played = sh.iter().filter(|f| f.is_some()).count();
     // muted strings: only at the bass side, and only where that's done (guitar, bass)
     let first = sh.iter().position(|f| f.is_some())?;
-    let min_played = if inst.mute_bass { n.min(4) } else { n };
+    // (a four-course instrument that may leave a bass string out plays three: the bouzouki's
+    // open D chord, × 0 0 0)
+    let min_played = if inst.mute_bass { if n <= 4 { 3 } else { 4 } } else { n };
     if sh[first..].iter().any(|f| f.is_none()) || (!inst.mute_bass && first > 0) || played < min_played {
         return None;
     }
@@ -434,6 +451,26 @@ fn judge(inst: &Strung, sh: &Shape, root_pc: u8, tones: &[i32]) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bouzouki_d_is_the_open_drone() {
+        // the open D and A ringing, the bass G left out, F♯ on top: × 0 0 4
+        let v = chord_shapes(&INSTRUMENTS[13], 2, "", &[0, 4, 7], 1);
+        assert_eq!(v[0], vec![None, Some(0), Some(0), Some(4)]);
+    }
+
+    #[test]
+    fn folk_instruments_have_the_common_chords() {
+        // bouzoukis, tenor banjo, mandola, octave mandolin, mandolin, banjo, uke
+        for ii in [8, 12, 13, 14, 15, 16, 17, 3] {
+            let inst = &INSTRUMENTS[ii];
+            for (root, q) in [(0u8, ""), (7, ""), (2, ""), (9, ""), (4, ""), (9, "m"), (4, "m"), (2, "m"), (5, ""), (9, "7"), (2, "7"), (7, "7")] {
+                let tones = QUALITIES.iter().find(|x| x.0 == q).unwrap().1;
+                let v = chord_shapes(inst, root, q, tones, 3);
+                assert!(!v.is_empty(), "{}: no shape for {root} {q:?}", inst.name);
+            }
+        }
+    }
 
     #[test]
     fn notes_are_where_the_tuning_puts_them() {

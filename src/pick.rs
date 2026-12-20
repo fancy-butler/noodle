@@ -25,6 +25,8 @@ pub enum Kind {
     Camera,
     /// FM → a DX7 bank or voice (.syx)
     Syx,
+    /// Tunes › Chord sheets → open a sheet
+    Chords,
 }
 
 impl Kind {
@@ -32,7 +34,7 @@ impl Kind {
         self as i32
     }
     pub fn from_id(i: i32) -> Option<Kind> {
-        [Kind::Tunes, Kind::Recordings, Kind::Recording, Kind::JianpuPage, Kind::Camera, Kind::Syx].into_iter().find(|k| k.id() == i)
+        [Kind::Tunes, Kind::Recordings, Kind::Recording, Kind::JianpuPage, Kind::Camera, Kind::Syx, Kind::Chords].into_iter().find(|k| k.id() == i)
     }
 }
 

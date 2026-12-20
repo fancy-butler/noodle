@@ -168,6 +168,14 @@ pub struct Settings {
     pub hex_base: u8,
     /// Hex's tuning (HEX_TUNINGS): 0 ordinary equal temperament
     pub hex_tuning: u8,
+    /// chord sheets: the instrument for the chord boxes (255 = piano), its tuning, the play-along's
+    /// tempo and beats per chord, and the size of the words
+    pub chord_inst: u8,
+    pub chord_tuning: u8,
+    pub chord_bpm: u16,
+    pub chord_beats: u8,
+    pub sheet_font: f32,
+    pub sheet_boxes: bool,
     /// Pocket: the instruments played lately (tab numbers, newest first), for quick switching
     pub pocket_recent: Vec<u8>,
     /// Pocket: each instrument's own sound (tab, bank, program), so the stylophone's buzz stays
@@ -629,6 +637,12 @@ impl Default for Settings {
             hex_lock: 0,
             hex_base: 41,
             hex_tuning: 0,
+            chord_inst: 0,
+            chord_tuning: 0,
+            chord_bpm: 96,
+            chord_beats: 4,
+            sheet_font: 17.0,
+            sheet_boxes: true,
             pocket_recent: Vec::new(),
             surf_sound: Vec::new(),
             harp_strings: 16,

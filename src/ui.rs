@@ -34,6 +34,8 @@ mod scales_ui;
 mod tuner_ui;
 #[path = "chords_ui.rs"]
 mod chords_ui;
+#[path = "sheets_ui.rs"]
+mod sheets_ui;
 #[path = "strings_ui.rs"]
 mod strings_ui;
 #[path = "practice_ui.rs"]
@@ -342,6 +344,9 @@ pub struct App {
     /// Hex's held buttons in an equal-steps tuning: (step, the key lent to it), and when each
     /// key was last let go (a key just released is still ringing at its old pitch)
     hex_down: Vec<(i32, u8)>,
+    /// Tunes › Chord sheets: showing, and its state
+    tunes_sheets: bool,
+    cs: sheets_ui::Sheets,
     hex_freed: [Option<std::time::Instant>; 128],
     /// a controller knob just turned one of the four (which, when), to show its value
     four_touched: Option<(usize, f64)>,
@@ -1104,6 +1109,8 @@ impl App {
             hex_seen: None,
             hex_tune_sent: None,
             hex_down: Vec::new(),
+            tunes_sheets: false,
+            cs: Default::default(),
             hex_freed: [None; 128],
             four_touched: None,
             punch_seen: None,
@@ -2305,6 +2312,7 @@ impl eframe::App for App {
         }
         // Hex's microtonal tuning: on while Hex is on screen, plain again when it isn't
         self.hex_tune_tick();
+        self.sheets_tick();
         // fingers on the screen: kept here for every touch-played surface
         ctx.input(|i| {
             for e in &i.events {
@@ -2376,6 +2384,18 @@ impl eframe::App for App {
                 if matches!(self.s.play_view, 1 | 3 | 4) {
                     let v = self.s.play_view as usize;
                     self.set_mode(v);
+                }
+                if let Ok(f) = std::env::var("NOODLE_SHEET") {
+                    // NOODLE_SHEET=file.cho, or "example" (with NOODLE_POCKET=7 or NOODLE_PAGE=1)
+                    self.tunes_sheets = true;
+                    if f == "example" {
+                        self.cs.sheet = Some(crate::chordsheet::parse(sheets_ui::EXAMPLE));
+                    } else {
+                        self.sheet_open(std::path::Path::new(&f));
+                    }
+                    if let Some(i) = std::env::var("NOODLE_SHEET_INST").ok().and_then(|v| v.parse().ok()) {
+                        self.s.chord_inst = i;
+                    }
                 }
                 if let Ok(v) = std::env::var("NOODLE_PAGE") {
                     // screenshots/tests: "page[,sub]" (and no welcome in the way)
@@ -2641,6 +2661,13 @@ impl eframe::App for App {
                         self.add_native_presets();
                         let id = sounds::inst_id(&p);
                         self.set_preset(false, (sounds::SAMPLE_BANK, id));
+                    }
+                    // a chord sheet: open it in Tunes › Chord sheets
+                    "cho" | "chopro" | "chordpro" | "crd" => {
+                        self.sheet_open(&p);
+                        self.tunes_sheets = true;
+                        self.tunes_prac = false;
+                        self.set_page(1);
                     }
                     // a photo or scan of a page of music: to the page reader, as if just taken
                     "jpg" | "jpeg" | "png" | "webp" | "tif" | "tiff" | "bmp" => crate::pick::deliver(crate::pick::Kind::Camera, vec![p.clone()]),

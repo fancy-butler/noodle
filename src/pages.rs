@@ -29,7 +29,7 @@ impl App {
             self.s.tunes_lib = false;
         }
         self.lib_song = now;
-        let cur = if self.tunes_prac { 2 } else if self.s.tunes_lib { 0 } else { 1 };
+        let cur = if self.tunes_prac { 2 } else if self.tunes_sheets { 3 } else if self.s.tunes_lib { 0 } else { 1 };
         let pick = sub_tabs(
             ui,
             cur,
@@ -37,13 +37,22 @@ impl App {
                 (0, "📚 Library", "Your files, The Session, the klezmer collection, sets, or paste ABC"),
                 (1, "🎼 Tune", "The loaded tune: score, transport, Feel, ornaments, Arrange, mix"),
                 (2, "🎧 From a recording", "Learn a tune from a recording or YouTube link: slow it down without changing the pitch, loop a passage, write it down as notation, play along"),
+                (3, "🎸 Chord sheets", "A song's words with its chords: paste one from anywhere (or open a ChordPro file), transpose it, capo, chord boxes for guitar, mandolin, bouzouki, banjo, uke or piano, and play along"),
             ],
         );
         if pick != cur {
             self.tunes_prac = pick == 2;
-            if pick != 2 {
+            self.tunes_sheets = pick == 3;
+            if pick < 2 {
                 self.s.tunes_lib = pick == 0;
             }
+        }
+        if self.tunes_sheets {
+            let r = ui.available_rect_before_wrap();
+            ui.allocate_rect(r, Sense::hover());
+            let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+            self.sheets_page(&mut c);
+            return;
         }
         ui.add_space(2.0);
         if self.tunes_prac {

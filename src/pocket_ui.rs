@@ -539,13 +539,12 @@ impl App {
                         crate::pick::camera();
                 self.notice("Opening the camera…".into(), YOURS, 3.0);
                     }
-                    if ui.add(b("📄 Read a page (photo, scan, PDF)")).clicked() {
+                    if ui.add(b("📄 Read a page (photo, scan, PDF)")).on_hover_text("Sheet music in staff notation or jianpu, from a photo, a scan or a PDF").clicked() {
                         self.s.tunes_lib = true;
                         self.tunes_prac = false;
                         self.tune_tab = 1;
                         crate::pick::request(crate::pick::Kind::JianpuPage, "A page of jianpu", "Page", &["pdf", "png", "jpg", "jpeg", "gif"], false);
                     }
-                    ui.label(RichText::new("Jianpu (numbered notation) for now; staff notation is coming.").size(12.0).color(text_dim()));
                 });
                 self.tunes_page(ui);
             }
