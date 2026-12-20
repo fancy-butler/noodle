@@ -2642,6 +2642,8 @@ impl eframe::App for App {
                         let id = sounds::inst_id(&p);
                         self.set_preset(false, (sounds::SAMPLE_BANK, id));
                     }
+                    // a photo or scan of a page of music: to the page reader, as if just taken
+                    "jpg" | "jpeg" | "png" | "webp" | "tif" | "tiff" | "bmp" => crate::pick::deliver(crate::pick::Kind::Camera, vec![p.clone()]),
                     "mid" | "midi" | "kar" | "abc" | "mscz" | "mscx" | "musicxml" | "mxl" | "xml" | "pdf" => {
                         self.load_song_path(&p);
                         if !self.song_files.contains(&p) {

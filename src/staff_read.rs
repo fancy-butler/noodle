@@ -1461,6 +1461,7 @@ mod tests {
         assert_eq!(crate::jp_read::file_title(std::path::Path::new("IMG_2041.jpg")), None);
         assert_eq!(crate::jp_read::file_title(std::path::Path::new("PXL_20261219_101500123.jpg")), None);
         assert_eq!(crate::jp_read::file_title(std::path::Path::new("Kesh_Jig.png")).as_deref(), Some("Kesh Jig"));
+        assert_eq!(crate::jp_read::file_title(std::path::Path::new("Adobe Scan Dec 19, 2026.pdf")), None);
     }
 
     /// The same tunes tilted, photographed (blur, uneven light, grain, JPEG), smaller, and in

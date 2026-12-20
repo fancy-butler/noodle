@@ -1105,6 +1105,11 @@ pub fn file_title(path: &std::path::Path) -> Option<String> {
     let words: Vec<&str> = stem.split_whitespace().collect();
     let numbery = |w: &str| w.chars().filter(|c| c.is_ascii_digit()).count() * 2 >= w.chars().count();
     let camera = ["page", "img", "image", "photo", "scan", "scanned", "dsc", "pxl", "screenshot", "document", "doc", "cam"];
+    // (a scanning app's own naming: "Adobe Scan Dec 19, 2026", "CamScanner 12-19-2026 22.19")
+    let low = stem.to_lowercase();
+    if ["adobe scan", "camscanner", "genius scan", "microsoft lens", "office lens", "scanned document", "scan "].iter().any(|s| low.starts_with(s)) {
+        return None;
+    }
     let only_numbers = words.iter().all(|w| numbery(w) || camera.iter().any(|c| w.to_lowercase().trim_end_matches(|ch: char| ch.is_ascii_digit()) == *c));
     (!stem.is_empty() && !only_numbers).then(|| stem.to_string())
 }

@@ -121,6 +121,72 @@ public class MainActivity extends NativeActivity {
         super.onCreate(saved);
         fullScreen();
         startMidi();
+        takeShared(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        takeShared(intent);
+    }
+
+    /** The reader's delivery number for a page to read (pick::Kind::Camera on the native side). */
+    private static final int PAGE_TO_READ = 4;
+
+    /** A page of music shared to Noodle or opened with it (a photo or a PDF): copied in and handed
+     *  to the page reader, as if the camera had just taken it. */
+    private void takeShared(Intent intent) {
+        if (intent == null || intent.getAction() == null) return;
+        final List<Uri> uris = new ArrayList<>();
+        try {
+            switch (intent.getAction()) {
+                case Intent.ACTION_SEND: {
+                    Uri u = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                    if (u != null) uris.add(u);
+                    break;
+                }
+                case Intent.ACTION_SEND_MULTIPLE: {
+                    ArrayList<Uri> l = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                    if (l != null) uris.addAll(l);
+                    break;
+                }
+                case Intent.ACTION_VIEW:
+                    if (intent.getData() != null) uris.add(intent.getData());
+                    break;
+                default:
+                    return;
+            }
+        } catch (Exception e) {
+            say("share: couldn't read what was shared: " + e);
+        }
+        // (handled once: not again when the screen turns)
+        setIntent(new Intent());
+        if (uris.isEmpty()) return;
+        say("share: " + uris.size() + " file(s) to read");
+        new Thread(() -> {
+            List<String> paths = new ArrayList<>();
+            File dir = new File(getCacheDir(), "shared");
+            dir.mkdirs();
+            for (Uri u : uris) {
+                String name = displayName(u);
+                // (a name without its kind on the end gets one, from what the sharing app says it is)
+                String mime = intent.getType() != null ? intent.getType() : getContentResolver().getType(u);
+                if (!name.contains(".")) name += "application/pdf".equals(mime) ? ".pdf" : ".jpg";
+                File f = new File(dir, name);
+                try (InputStream in = getContentResolver().openInputStream(u); OutputStream out = new FileOutputStream(f)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    String low = name.toLowerCase();
+                    // (a photo shrunk here, where Android decodes it cheaply; a PDF as it is)
+                    paths.add((low.endsWith(".pdf") ? f : shrink(f, 2400)).getAbsolutePath());
+                } catch (Exception e) {
+                    say("share: couldn't copy " + u + ": " + e);
+                }
+            }
+            // (the reader takes one page at a time: the first)
+            if (!paths.isEmpty()) nativePicked(PAGE_TO_READ, new String[]{paths.get(0)});
+        }).start();
     }
 
     @Override
