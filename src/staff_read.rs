@@ -45,6 +45,8 @@ pub enum Sym {
 pub struct Score {
     /// sharps (+) or flats (−) in the key signature
     pub key: i32,
+    /// the time signature as printed, as far as it could be read: (beats, beat note)
+    pub metre: Option<(Option<u32>, Option<u32>)>,
     pub staves: Vec<(Staff, Vec<Sym>)>,
 }
 
@@ -837,6 +839,9 @@ fn clear_staff_lines(page: &[bool], ink: &mut [bool], w: usize, h: usize, staves
 /// A bowed page made flat: staff lines found in narrow upright strips (where even a curving line
 /// is nearly level), each staff followed across the page, and every column moved up or down so
 /// the staves run straight. Between staves the shift is blended. None when nothing bows.
+/// The slants a strip's rows are read along (rise per column).
+const SLOPES: [f32; 13] = [-0.36, -0.3, -0.24, -0.18, -0.12, -0.06, 0.0, 0.06, 0.12, 0.18, 0.24, 0.3, 0.36];
+
 fn dewarp(ink: &[bool], w: usize, h: usize) -> Option<(Vec<bool>, Vec<(f32, f32, usize, usize)>)> {
     let sw = (w / 24).max(40);
     if w < sw * 4 {
@@ -844,13 +849,39 @@ fn dewarp(ink: &[bool], w: usize, h: usize) -> Option<(Vec<bool>, Vec<(f32, f32,
     }
     // per strip: its five-line groups, as (centre y, line spacing)
     let mut found: Vec<(usize, f32, f32)> = Vec::new(); // (strip, centre, spacing)
-    let mut sums: Vec<Vec<usize>> = Vec::new(); // each strip's rows, with their neighbours
+    let mut sums: Vec<Vec<Vec<usize>>> = Vec::new(); // each strip's rows, with their neighbours, at each slope
     for si in 0..w / sw {
         let (x0, x1) = (si * sw, (si + 1) * sw);
         let one: Vec<usize> = (0..h).map(|y| ink[y * w + x0..y * w + x1].iter().filter(|&&i| i).count()).collect();
         // (with the rows either side: a thin line slanting across the strip spreads over two or
         // three of them)
         let count: Vec<usize> = (0..h).map(|y| one[y] + if y > 0 { one[y - 1] } else { 0 } + if y + 1 < h { one[y + 1] } else { 0 }).collect();
+        // (and the same along slanting rows: near a book's spine a staff curls up steeply, more
+        // than a strip's width can take level)
+        let xc = (x0 + x1) as f32 / 2.0;
+        let slanted: Vec<Vec<usize>> = SLOPES
+            .iter()
+            .map(|&sl| {
+                if sl == 0.0 {
+                    return count.clone();
+                }
+                // (row by row through the ink, each pixel counted to the slanting row it's on)
+                let off: Vec<i64> = (x0..x1).map(|x| (sl * (x as f32 - xc)).round() as i64).collect();
+                let mut one = vec![0usize; h];
+                for r in 0..h {
+                    let row = &ink[r * w + x0..r * w + x1];
+                    for (i, &p) in row.iter().enumerate() {
+                        if p {
+                            let y = r as i64 - off[i];
+                            if y >= 0 && (y as usize) < h {
+                                one[y as usize] += 1;
+                            }
+                        }
+                    }
+                }
+                (0..h).map(|y| one[y] + if y > 0 { one[y - 1] } else { 0 } + if y + 1 < h { one[y + 1] } else { 0 }).collect()
+            })
+            .collect();
         // lines: the strongest rows (with their neighbours) at least four rows apart, each
         // nearly covering the strip
         let mut cand: Vec<usize> = (1..h.saturating_sub(1)).filter(|&y| count[y] * 4 >= sw * 3 && count[y] >= count[y - 1] && count[y] > count[y + 1]).collect();
@@ -869,7 +900,7 @@ fn dewarp(ink: &[bool], w: usize, h: usize) -> Option<(Vec<bool>, Vec<(f32, f32,
                 found.push((si, k[2] as f32, mean));
             }
         }
-        sums.push(count);
+        sums.push(slanted);
     }
     // the line spacing, from the clear groups; then every strip searched again with a comb of
     // five teeth that far apart: a row scores the ink at all five, so notes, beams or one faint
@@ -884,25 +915,51 @@ fn dewarp(ink: &[bool], w: usize, h: usize) -> Option<(Vec<bool>, Vec<(f32, f32,
     };
     found.clear();
     let mut scores: Vec<Vec<usize>> = Vec::new(); // each strip's comb score by row (0 = not a staff)
-    for (si, count) in sums.iter().enumerate() {
-        let at = |y: f32| -> usize {
-            let y = y.round();
-            if y < 0.0 || y as usize >= h {
-                0
-            } else {
-                count[y as usize]
-            }
-        };
-        let reach = (2.0 * d).ceil() as usize + 1;
+    let mut slope_at: Vec<Vec<f32>> = Vec::new(); // and the slope it found there
+    for (si, counts) in sums.iter().enumerate() {
+        // (a photo taken at a slant: the spacing grows down the page, so the comb tries a range
+        // of spacings around the page's and each row keeps its best)
+        let spans: Vec<f32> = (0..=25).map(|i| d * (0.6 + 0.04 * i as f32)).filter(|e| *e >= 4.0).collect();
+        let reach = (2.0 * spans[spans.len() - 1]).ceil() as usize + 1;
+        let mut dd = vec![d; h];
+        let mut ss = vec![0f32; h];
         let score: Vec<(usize, usize)> = (reach..h.saturating_sub(reach))
             .map(|y| {
-                let teeth: Vec<usize> = (-2..=2).map(|k| at(y as f32 + k as f32 * d)).collect();
-                // (every tooth on a line: each at least a third covered; and paper between them,
-                // most of the way, or it's a blot or a dark edge)
-                let gaps: Vec<usize> = (-2..2).map(|k| at(y as f32 + (k as f32 + 0.5) * d)).collect();
-                let tmin = *teeth.iter().min().unwrap();
-                let ok = teeth.iter().all(|&c| c * 3 >= sw) && gaps.iter().filter(|&&g| g * 2 < tmin).count() >= 3;
-                (y, if ok { teeth.iter().sum() } else { 0 })
+                let mut best = (0usize, d, 0f32);
+                for (k, count) in counts.iter().enumerate() {
+                    let at = |y: f32| -> usize {
+                        let y = y.round();
+                        if y < 0.0 || y as usize >= h {
+                            0
+                        } else {
+                            count[y as usize]
+                        }
+                    };
+                    // (no middle line here at this slant: nothing to try)
+                    if count[y] * 3 < sw {
+                        continue;
+                    }
+                    for &e in &spans {
+                        let teeth = [at(y as f32 - 2.0 * e), at(y as f32 - e), at(y as f32), at(y as f32 + e), at(y as f32 + 2.0 * e)];
+                        // (every tooth on a line: each at least a third covered; and paper between
+                        // them, most of the way, or it's a blot or a dark edge)
+                        let tmin = *teeth.iter().min().unwrap();
+                        if tmin * 3 < sw {
+                            continue;
+                        }
+                        let gaps = [at(y as f32 - 1.5 * e), at(y as f32 - 0.5 * e), at(y as f32 + 0.5 * e), at(y as f32 + 1.5 * e)];
+                        let ok = gaps.iter().filter(|&&g| g * 2 < tmin).count() >= 3;
+                        let s: usize = teeth.iter().sum();
+                        // (level wins a tie: a slant only where it reads better)
+                        let s = if SLOPES[k] == 0.0 { s + s / 50 } else { s };
+                        if ok && s > best.0 {
+                            best = (s, e, SLOPES[k]);
+                        }
+                    }
+                }
+                dd[y] = best.1;
+                ss[y] = best.2;
+                (y, best.0)
             })
             .collect();
         let mut full = vec![0usize; h];
@@ -910,13 +967,14 @@ fn dewarp(ink: &[bool], w: usize, h: usize) -> Option<(Vec<bool>, Vec<(f32, f32,
             full[y] = s;
         }
         scores.push(full);
+        slope_at.push(ss);
         let mut best: Vec<(usize, usize)> = score.iter().copied().filter(|s| s.1 * 2 >= sw * 5).collect();
         best.sort_by(|a, b| b.1.cmp(&a.1));
         let mut taken: Vec<usize> = Vec::new();
         for (y, _) in best {
             if taken.iter().all(|t| t.abs_diff(y) as f32 > 2.5 * d) {
                 taken.push(y);
-                found.push((si, y as f32, d));
+                found.push((si, y as f32, dd[y]));
             }
         }
     }
@@ -991,16 +1049,20 @@ fn dewarp(ink: &[bool], w: usize, h: usize) -> Option<(Vec<bool>, Vec<(f32, f32,
         let mut pts = vec![seed];
         for dir in [-1i32, 1] {
             let (mut si, mut y, mut miss) = (seed.0 as i32, seed.1, 0);
+            let mut sl = slope_at[seed.0][(seed.1 as usize).min(h - 1)];
             loop {
                 si += dir;
                 if si < 0 || si as usize >= nstrips || miss > 3 {
                     break;
                 }
-                // (wider after a faint strip or two: the staff may have bent on meanwhile)
+                // (on along its slope; wider after a faint strip or two: the staff may have bent
+                // on meanwhile)
+                y += sl * sw as f32 * dir as f32;
                 let r = (0.45 * d * (1.0 + miss as f32 * 0.5)) as i32;
                 let (by, bs) = (-r..=r).map(|o| (y as i32 + o).clamp(0, h as i32 - 1) as usize).map(|yy| (yy, scores[si as usize][yy])).max_by_key(|x| x.1).unwrap();
                 if bs * 2 >= sw * 5 {
                     y = by as f32;
+                    sl = slope_at[si as usize][by];
                     miss = 0;
                     pts.push((si as usize, y, d));
                 } else {
@@ -1061,13 +1123,17 @@ fn dewarp(ink: &[bool], w: usize, h: usize) -> Option<(Vec<bool>, Vec<(f32, f32,
             let off: Vec<f32> = (0..w)
                 .map(|x| {
                     let x = x as f32;
+                    // (past the ends: on along the end's slope, as a page curls on into the
+                    // spine; a slope of at most 0.4)
+                    let n = pts.len();
+                    let end_slope = |a: (f32, f32), b: (f32, f32)| ((b.1 - a.1) / (b.0 - a.0)).clamp(-0.4, 0.4);
                     match pts.iter().position(|p| p.0 >= x) {
-                        Some(0) => pts[0].1,
+                        Some(0) => pts[0].1 + if n >= 2 { end_slope(pts[0], pts[(n - 1).min(2)]) * (x - pts[0].0) } else { 0.0 },
                         Some(j) => {
                             let (a, b) = (pts[j - 1], pts[j]);
                             a.1 + (b.1 - a.1) * (x - a.0) / (b.0 - a.0)
                         }
-                        None => pts[pts.len() - 1].1,
+                        None => pts[n - 1].1 + if n >= 2 { end_slope(pts[n.saturating_sub(3)], pts[n - 1]) * (x - pts[n - 1].0) } else { 0.0 },
                     }
                 })
                 .collect();
@@ -1220,6 +1286,27 @@ pub(crate) fn prepare(p: &Page) -> (Vec<bool>, usize, usize, Vec<Staff>) {
     }
     // (and where it didn't, the page as it was: a flat page is better read unflattened)
     let (ink, staves) = if !levels.is_empty() && staves.len() <= straight_staves.len() { (straight, straight_staves) } else { (ink, staves) };
+    // (a "staff" overlapping another, made of ledger lines and some of its lines: the longer stays)
+    let staves = {
+        let mut v = staves;
+        let mut drop = vec![false; v.len()];
+        for i in 0..v.len() {
+            for j in 0..v.len() {
+                let (a, b) = (&v[i], &v[j]);
+                let overlap = a.lines[4].min(b.lines[4]) - a.lines[0].max(b.lines[0]);
+                let shared_x = a.x1.min(b.x1) - a.x0.max(b.x0);
+                if i != j && overlap as f32 > 0.5 * a.d.min(b.d) && shared_x > 0 && ((a.x1 - a.x0) < (b.x1 - b.x0) || ((a.x1 - a.x0) == (b.x1 - b.x0) && i > j)) {
+                    drop[i] = true;
+                }
+            }
+        }
+        let mut k = 0;
+        v.retain(|_| {
+            k += 1;
+            !drop[k - 1]
+        });
+        v
+    };
     if let Some(f) = std::env::var_os("STAFF_INK") {
         let mut b = format!("P5 {w} {h} 255\n").into_bytes();
         b.extend(ink.iter().map(|&i| if i { 0u8 } else { 255 }));
@@ -1234,6 +1321,86 @@ pub(crate) fn prepare(p: &Page) -> (Vec<bool>, usize, usize, Vec<Staff>) {
         let _ = std::fs::write(f, s);
     }
     (ink, w, h, staves)
+}
+
+/// A staff's time signature: two digits (or numbers) stacked in its top and bottom halves, or a
+/// C, after the clef and key and before the music, read by the text reader.
+fn time_signature(st: &Staff, comps: &[Comp]) -> Option<(Option<u32>, Option<u32>)> {
+    let d = st.d;
+    let (top, mid, bot) = (st.lines[0], st.lines[2], st.lines[4]);
+    // (near the staff's start: within a dozen spaces of it, as clef + a long key signature allows)
+    let near: Vec<&Comp> = comps.iter().filter(|c| c.x0 >= st.x0 && (c.x1 as f32) < st.x0 as f32 + 14.0 * d && c.cy() > top - d && c.cy() < bot + d).collect();
+    let digit = |c: &&&Comp, upper: bool| {
+        let (w, h) = (c.w() as f32, c.h() as f32);
+        let fits = if upper { (c.y0 as f32 - top).abs() < 0.6 * d && (c.y1 as f32) < mid + 0.6 * d } else { (c.y1 as f32 - bot).abs() < 0.6 * d && (c.y0 as f32) > mid - 0.6 * d };
+        fits && (1.3 * d..=2.6 * d).contains(&h) && (0.4 * d..=2.6 * d).contains(&w)
+    };
+    // (two digits touching where they meet at the middle line come as one tall shape: cut there)
+    let mut cut: Vec<Comp> = Vec::new();
+    for c in &near {
+        let (w, h) = (c.w() as f32, c.h() as f32);
+        if (c.y0 as f32 - top).abs() < 0.6 * d && (c.y1 as f32 - bot).abs() < 0.6 * d && (3.4 * d..=4.8 * d).contains(&h) && (0.6 * d..=2.6 * d).contains(&w) {
+            let m = (mid.round() as i32).clamp(c.y0 + 1, c.y1 - 1);
+            let cw = c.w() as usize;
+            for (a, b) in [(c.y0, m - 1), (m, c.y1)] {
+                let rows = (a - c.y0) as usize..=(b - c.y0) as usize;
+                let mask: Vec<bool> = rows.clone().flat_map(|r| c.mask[r * cw..(r + 1) * cw].iter().copied()).collect();
+                let px = mask.iter().filter(|&&p| p).count() as u32;
+                cut.push(Comp { x0: c.x0, y0: a, x1: c.x1, y1: b, px, mask });
+            }
+        }
+    }
+    let near: Vec<&Comp> = near.into_iter().chain(cut.iter()).collect();
+    let near = &near;
+    let ups: Vec<&&Comp> = near.iter().filter(|c| digit(c, true)).collect();
+    // the first top digit with a bottom one under it
+    for u in ups {
+        let downs: Vec<&&Comp> = near.iter().filter(|c| digit(c, false) && c.x1 >= u.x0 - (0.8 * d) as i32 && c.x0 <= u.x1 + (0.8 * d) as i32).collect();
+        if downs.is_empty() {
+            continue;
+        }
+        // (both numbers' every digit: a 12 is two shapes)
+        let (x0, x1) = (downs.iter().map(|c| c.x0).min().unwrap().min(u.x0), downs.iter().map(|c| c.x1).max().unwrap().max(u.x1));
+        let row = |upper: bool| -> Vec<(i32, i32, i32, i32, &[bool])> {
+            near.iter().filter(|c| digit(c, upper) && c.x1 >= x0 - (0.3 * d) as i32 && c.x0 <= x1 + (0.3 * d) as i32).map(|c| (c.x0, c.y0, c.x1, c.y1, &c.mask[..])).collect()
+        };
+        let num = |s: Option<String>| -> Option<u32> {
+            // (letters a reader often sees for digits)
+            let s: String = s?.chars().map(|ch| match ch { 'l' | 'I' | '|' | ']' => '1', 'O' | 'o' => '0', 'S' | 's' => '5', 'Z' | 'z' => '2', 'B' => '8', 'g' | 'q' => '9', 'G' | 'b' => '6', 'A' => '4', _ => ch }).filter(|c| c.is_ascii_digit()).collect();
+            s.parse().ok()
+        };
+        let (ru, rd) = (row(true), row(false));
+        let (oa, ob) = (num(crate::title_ocr::read_shapes(&ru)), num(crate::title_ocr::read_shapes(&rd)));
+        // (the text reader often takes a blurry top number for another, rarely the beat note
+        // under it: that, with the bars' length, settles the metre)
+        let (a, b) = (oa, ob);
+        if std::env::var_os("STAFF_NOTES").is_some() {
+            eprintln!("  read {oa:?}/{ob:?}");
+        }
+        if std::env::var_os("STAFF_NOTES").is_some() {
+            eprintln!("time signature at x {x0}..{x1}: {a:?}/{b:?}");
+        }
+        // (the beat note is all that's needed: the bars' length gives the rest)
+        if let Some(b) = b.filter(|b| [2, 4, 8, 16].contains(b)) {
+            return Some((a.filter(|a| (1..=16).contains(a)), Some(b)));
+        }
+    }
+    // common time, C (and cut time, ¢): one round shape on the middle line
+    for c in near {
+        let (w, h) = (c.w() as f32, c.h() as f32);
+        if (c.cy() - mid).abs() < 0.5 * d && (1.6 * d..=3.4 * d).contains(&h) && (0.9 * d..=2.6 * d).contains(&w) && c.fill() < 0.6 {
+            let s = crate::title_ocr::read_shapes(&[(c.x0, c.y0, c.x1, c.y1, &c.mask[..])]).unwrap_or_default();
+            if std::env::var_os("STAFF_NOTES").is_some() {
+                eprintln!("common time? at x {}: {s:?}", c.x0);
+            }
+            match s.chars().next() {
+                Some('C' | 'c' | '(' | 'E' | 'G') => return Some((Some(4), Some(4))),
+                Some('€' | '¢') => return Some((Some(2), Some(2))),
+                _ => {}
+            }
+        }
+    }
+    None
 }
 
 fn read_comps(staves: &[Staff], comps: &[Comp]) -> Option<Score> {
@@ -1251,12 +1418,15 @@ fn read_comps(staves: &[Staff], comps: &[Comp]) -> Option<Score> {
     let n = staves.len().max(1);
     let shown: Vec<(i32, usize)> = votes.iter().filter(|v| *v.0 != 0).map(|(k, c)| (*k, *c)).collect();
     let shown_staves = shown.iter().map(|s| s.1).sum::<usize>() as f32 / 2.0; // (votes count 2 a staff)
+    // (ties go the same way every time: to the fewer sharps or flats)
     let key = if !shown.is_empty() && shown_staves * 3.0 >= n as f32 {
-        shown.into_iter().max_by_key(|v| v.1).map(|v| v.0).unwrap_or(0)
+        shown.into_iter().max_by_key(|v| (v.1, std::cmp::Reverse(v.0.abs()), v.0)).map(|v| v.0).unwrap_or(0)
     } else {
-        votes.into_iter().max_by_key(|v| v.1).map(|v| v.0).unwrap_or(0)
+        votes.into_iter().max_by_key(|v| (v.1, std::cmp::Reverse(v.0.abs()), v.0)).map(|v| v.0).unwrap_or(0)
     };
-    Some(Score { key, staves: out })
+    // the time signature: read off the first staves that show one
+    let metre = out.iter().zip(staves).take(3).find_map(|((_, _), st)| time_signature(st, comps));
+    Some(Score { key, metre, staves: out })
 }
 
 // ---------------------------------------------------------------- to ABC
@@ -1329,6 +1499,20 @@ pub fn to_abc(s: &Score, title: &str) -> String {
     } else {
         meter
     };
+    // the time signature as printed, where it was read and the bars agree; its beat note with
+    // the bars' length where the top number didn't read (a text reader takes a blurry 2 for an
+    // 8 far more often than it misses which note the beat is)
+    let printed = match &s.metre {
+        Some((Some(a), Some(b))) if a * 16 == bar * b => Some(format!("{a}/{b}")),
+        Some((_, Some(b))) if bar <= 32 && (bar * b) % 16 == 0 && (1..=16).contains(&(bar * b / 16)) && bar > 0 => Some(format!("{}/{b}", bar * b / 16)),
+        // (bars too long to be bars, their lines missed: the number as read, if it's one)
+        Some((Some(a), Some(b))) if bar > 32 && [2, 3, 4, 6, 9, 12].contains(a) => Some(format!("{a}/{b}")),
+        _ => None,
+    };
+    if std::env::var_os("STAFF_NOTES").is_some() {
+        eprintln!("metre: printed {:?}, bars {bar} (16ths) -> {printed:?}", s.metre);
+    }
+    let meter = printed.as_deref().unwrap_or(meter);
     let key = MAJOR_BY_SHARPS[(s.key.clamp(-7, 7) + 7) as usize];
     // short notes within one beat are written together, so they come out beamed
     let beat = if meter.ends_with("/8") { 6 } else { 4 };
@@ -1579,7 +1763,8 @@ mod real_pages {
             n += 1;
             staves_ok += (staves.len() == want_staves) as usize;
             key_ok += (key == want_key) as usize;
-            m_ok += (field("M:") == want_m) as usize;
+            let m_norm = |m: &str| if m == "C" { "4/4".to_string() } else { m.to_string() };
+            m_ok += (m_norm(&field("M:")) == m_norm(want_m)) as usize;
             t_ok += tok as usize;
             eprintln!("{}: staves {}/{want_staves}  key {key}/{want_key}  M {}/{want_m}  T {title:?}{}  notes {notes}", f[0], staves.len(), field("M:"), if tok { "" } else { " ✗" });
             if std::env::var_os("ABC").is_some() {

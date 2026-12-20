@@ -196,6 +196,34 @@ pub fn read_title(page: &Page) -> Option<String> {
         .map(|q| q.2.trim().to_string())
 }
 
+/// What a few shapes say, read as one word: a time signature's number, from the staff reader's
+/// ink (each shape its box and its pixels, in page coordinates). Black on white, padded, so
+/// the reader sees it as it would printed text.
+pub fn read_shapes(shapes: &[(i32, i32, i32, i32, &[bool])]) -> Option<String> {
+    let (x0, y0) = (shapes.iter().map(|s| s.0).min()?, shapes.iter().map(|s| s.1).min()?);
+    let (x1, y1) = (shapes.iter().map(|s| s.2).max()?, shapes.iter().map(|s| s.3).max()?);
+    let ih = (y1 - y0 + 1) as usize;
+    let pad = ih / 2 + 2;
+    let (w, h) = ((x1 - x0 + 1) as usize + 2 * pad, ih + 2 * pad);
+    let mut px = vec![255u8; w * h];
+    for &(sx0, sy0, sx1, _, mask) in shapes {
+        let sw = (sx1 - sx0 + 1) as usize;
+        for (i, &on) in mask.iter().enumerate() {
+            if on {
+                let (x, y) = ((sx0 - x0) as usize + i % sw + pad, (sy0 - y0) as usize + i / sw + pad);
+                px[y * w + x] = 0;
+            }
+        }
+    }
+    let eng = engine()?;
+    let input = eng.prepare_input(ocrs::ImageSource::from_bytes(&px, (w as u32, h as u32)).ok()?).ok()?;
+    let r = rten_imageproc::RotatedRect::from_rect(rten_imageproc::RectF::from_tlbr((pad / 2) as f32, (pad / 2) as f32, (h - pad / 2) as f32, (w - pad / 2) as f32));
+    let read = eng.recognize_text(&input, &[vec![r]]).ok()?;
+    let s: String = read.iter().flatten().map(|l| l.to_string()).collect::<Vec<_>>().join(" ");
+    let s = s.trim().to_string();
+    (!s.is_empty()).then_some(s)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
