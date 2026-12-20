@@ -7,3 +7,4 @@ android/rust/target/
 android/app/build/
 android/.gradle/
 android/app/src/main/jniLibs/
+tools/staff/real/

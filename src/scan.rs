@@ -126,9 +126,10 @@ pub fn find_page(g: &GrayImage) -> [(f32, f32); 4] {
         let (a, b, c) = (q[(i + 3) % 4], q[i], q[(i + 1) % 4]);
         let (u, v) = ((a.0 - b.0, a.1 - b.1), (c.0 - b.0, c.1 - b.1));
         let cos = (u.0 * v.0 + u.1 * v.1) / ((u.0 * u.0 + u.1 * u.1).sqrt() * (v.0 * v.0 + v.1 * v.1).sqrt()).max(1e-6);
-        cos.abs() < 0.42 // within about 25° of square
+        cos.abs() < 0.26 // within about 15° of square
     });
-    if !square || (biggest.0 as f32) < area * 0.8 || area < total as f32 * 0.25 {
+    // (cutting music off is far worse than leaving some table in: only a clear page is cropped to)
+    if !square || (biggest.0 as f32) < area * 0.8 || area < total as f32 * 0.45 {
         return inset(0.01);
     }
     let up = |p: (f32, f32)| ((p.0 + 0.5) / k, (p.1 + 0.5) / k);

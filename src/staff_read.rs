@@ -437,6 +437,82 @@ fn pitch_dn(st: &Staff, y: f32) -> i32 {
 }
 
 /// The symbols on one staff, left to right, and any key signature at its start.
+/// The key signature: what's between the clef and the first note (stopping at a time
+/// signature, the shape that fills the staff top to bottom), each accidental-sized shape counted
+/// (run-together ones split by their uprights), sharps told from flats by their uprights: two to
+/// a sharp, one to a flat. Sharps count up, flats down; None when the zone is empty.
+fn key_signature(st: &Staff, mine: &[&Comp], clef_end: i32, first_head: i32) -> Option<i32> {
+    let d = st.d;
+    let (top, bot) = (st.lines[0], st.lines[4]);
+    let mut end = first_head.min(clef_end + (9.0 * d) as i32);
+    // (a time signature ends the zone)
+    for c in mine {
+        let (w, h) = (c.w() as f32, c.h() as f32);
+        if c.x0 > clef_end && c.x0 < end && (c.y0 as f32 - top).abs() < 0.6 * d && (c.y1 as f32 - bot).abs() < 0.6 * d && (0.7 * d..=2.4 * d).contains(&w) && h > 3.4 * d {
+            end = end.min(c.x0);
+        }
+        // (two digits apart: one on the top half, one on the bottom, at the same place)
+        if c.x0 > clef_end && c.x0 < end && (1.4 * d..=2.4 * d).contains(&h) && (c.y0 as f32 - top).abs() < 0.5 * d && c.fill() > 0.3 {
+            if mine.iter().any(|o| (o.x0 - c.x0).abs() < (0.5 * d) as i32 && (o.y1 as f32 - bot).abs() < 0.5 * d && o.y0 as f32 > top + 1.5 * d) {
+                end = end.min(c.x0);
+            }
+        }
+    }
+    let (mut sharps, mut flats) = (0i32, 0i32);
+    let mut first: Option<(i32, f32)> = None; // (x, the shape's middle) of the leftmost counted
+    let mut zone: Vec<&&Comp> = mine.iter().collect();
+    zone.sort_by_key(|c| c.x0);
+    for c in zone {
+        let (w, h) = (c.w() as f32, c.h() as f32);
+        if c.x0 <= clef_end - (0.2 * d) as i32 || c.x1 >= end || !(1.5 * d..=4.6 * d).contains(&h) || !(0.35 * d..=4.8 * d).contains(&w) {
+            continue;
+        }
+        if (c.cy() as f32) < top - 1.5 * d || (c.cy() as f32) > bot + 0.8 * d {
+            continue;
+        }
+        let ups = stems(c, 1.4 * d, 0.45 * d).len() as i32;
+        if ups == 0 {
+            continue;
+        }
+        if first.is_none() {
+            first = Some((c.x0, (c.y0 + c.y1) as f32 / 2.0));
+        }
+        // one accidental, or several run together (about a space apiece)
+        let n = ((w / (1.05 * d)).round() as i32).max(1);
+        let per = ups as f32 / n as f32;
+        match accidental(c, d) {
+            Some(Acc::Sharp) if n == 1 => sharps += 1,
+            Some(Acc::Flat) if n == 1 => flats += 1,
+            Some(Acc::Natural) if n == 1 => {}
+            _ => {
+                if per >= 1.5 {
+                    sharps += (ups + 1) / 2;
+                } else {
+                    flats += ups;
+                }
+            }
+        }
+    }
+    if std::env::var_os("STAFF_NOTES").is_some() {
+        eprintln!("key zone {clef_end}..{end} at staff {:.0}: {sharps} sharps, {flats} flats", top);
+    }
+    // (a key signature starts in its place: the first sharp is F♯, on the top line; the first
+    // flat is B♭, its middle a little above the middle line. Anything else isn't one: a time
+    // signature's digits, a note)
+    if let Some((_, m)) = first {
+        let at = (m - top) / d; // spaces down from the top line
+        let ok = if sharps >= flats { (-0.8..=0.9).contains(&at) } else { (1.0..=2.6).contains(&at) };
+        if !ok {
+            return None;
+        }
+    }
+    match (sharps, flats) {
+        (0, 0) => None,
+        (s, f) if s >= f => Some(s.min(7)),
+        (_, f) => Some(-f.min(7)),
+    }
+}
+
 fn read_staff(st: &Staff, comps: &[Comp]) -> (Vec<Sym>, i32) {
     let d = st.d;
     let (top, bot) = (st.lines[0], st.lines[4]);
@@ -621,6 +697,7 @@ fn read_staff(st: &Staff, comps: &[Comp]) -> (Vec<Sym>, i32) {
     heads.sort_by(|a, b| a.x.total_cmp(&b.x));
     // accidentals and dots, by where they sit against the heads
     let first_head = heads.first().map(|h| h.x0).unwrap_or(st.x1);
+    let zone_key = key_signature(st, &mine, clef_end, first_head);
     let mut key = merged_sharps;
     let mut accs: Vec<(usize, Acc)> = Vec::new();
     let mut dotted = vec![false; heads.len()];
@@ -667,6 +744,8 @@ fn read_staff(st: &Staff, comps: &[Comp]) -> (Vec<Sym>, i32) {
         Sym::Note { x, .. } | Sym::Rest { x, .. } | Sym::Bar { x } => *x,
     };
     out.sort_by(|a, b| xof(a).total_cmp(&xof(b)));
+    // (the key signature as read in its own zone, where it found one)
+    let key = zone_key.unwrap_or(key);
     (out, key)
 }
 
@@ -679,6 +758,11 @@ pub fn read(p: &Page) -> Option<Score> {
     let d = staves.iter().map(|s| s.d).sum::<f32>() / staves.len() as f32;
     let (mut glyph, _) = lift_lines_thin(&ink, w, h, (d * 0.9) as usize, (d * 0.28).max(2.0) as usize);
     clear_staff_lines(&ink, &mut glyph, w, h, &staves);
+    if let Some(f) = std::env::var_os("STAFF_GLYPH") {
+        let mut b = format!("P5 {w} {h} 255\n").into_bytes();
+        b.extend(glyph.iter().map(|&i| if i { 0u8 } else { 255 }));
+        let _ = std::fs::write(f, b);
+    }
     let comps = components_of(&glyph, w, h, ((d * d) * 0.04).max(3.0) as u32);
     read_comps(&staves, &comps)
 }
@@ -1457,5 +1541,50 @@ mod photo_probe {
             Some((abc, notes, _)) => eprintln!("{notes} notes\n{abc}"),
             None => eprintln!("no staff music found"),
         }
+    }
+}
+
+#[cfg(test)]
+mod real_pages {
+    /// Photos of real pages (kept out of the repo: tools/staff/real/pNN.jpg, with
+    /// expected.txt): each read the way the camera reads one, and checked for its staves, key,
+    /// metre and title. REAL=1 cargo test --release real_pages -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_photos() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/staff/real");
+        let Ok(exp) = std::fs::read_to_string(dir.join("expected.txt")) else { return };
+        let only = std::env::var("PAGE").ok();
+        let (mut staves_ok, mut key_ok, mut m_ok, mut t_ok, mut n) = (0, 0, 0, 0, 0);
+        for l in exp.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+            let f: Vec<&str> = l.splitn(5, ' ').collect();
+            if only.as_deref().is_some_and(|o| o != f[0]) {
+                continue;
+            }
+            let (want_staves, want_key, want_m, want_t) = (f[1].parse::<usize>().unwrap(), f[2].parse::<i32>().unwrap(), f[3], f[4].trim());
+            let img = crate::scan::load(&dir.join(format!("{}.jpg", f[0])), 2000).unwrap();
+            let corners = crate::scan::find_page(&img);
+            let flat = crate::scan::straighten(&img, &corners, 0.4);
+            let tmp = std::env::temp_dir().join(format!("page-{}.png", f[0]));
+            flat.save(&tmp).unwrap();
+            let page = crate::jp_read::Page::open(&tmp).unwrap();
+            let (_, _, _, staves) = super::prepare(&page);
+            let r = super::read_file(&tmp);
+            let (abc, notes) = r.map(|r| (r.0, r.1)).unwrap_or_default();
+            let field = |k: &str| abc.lines().find_map(|x| x.strip_prefix(k)).unwrap_or("").to_string();
+            let key = super::MAJOR_BY_SHARPS.iter().position(|k| *k == field("K:")).map(|i| i as i32 - 7).unwrap_or(99);
+            let title = field("T:");
+            let tok = if want_t == "-" { true } else { title.to_lowercase().replace(['’', '\''], "") == want_t.to_lowercase().replace(['’', '\''], "") };
+            n += 1;
+            staves_ok += (staves.len() == want_staves) as usize;
+            key_ok += (key == want_key) as usize;
+            m_ok += (field("M:") == want_m) as usize;
+            t_ok += tok as usize;
+            eprintln!("{}: staves {}/{want_staves}  key {key}/{want_key}  M {}/{want_m}  T {title:?}{}  notes {notes}", f[0], staves.len(), field("M:"), if tok { "" } else { " ✗" });
+            if std::env::var_os("ABC").is_some() {
+                eprintln!("{abc}");
+            }
+        }
+        eprintln!("\nstaves {staves_ok}/{n}, key {key_ok}/{n}, metre {m_ok}/{n}, title {t_ok}/{n}");
     }
 }
