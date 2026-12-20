@@ -25,6 +25,10 @@ import android.content.pm.PackageManager;
 import android.os.ParcelUuid;
 import android.media.midi.MidiInputPort;
 import android.content.Intent;
+import android.content.IntentSender;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult;
 import android.database.Cursor;
 import android.media.midi.MidiDevice;
 import android.media.midi.MidiDeviceInfo;
@@ -577,6 +581,52 @@ public class MainActivity extends NativeActivity {
     public void openCamera(final int id) {
         say("camera: asked for (request " + id + ")");
         main.post(() -> {
+            if (!openScanner(id)) plainCamera(id);
+        });
+    }
+
+    /** Google's document scanner, where the phone has Google Play services: its own viewfinder
+     *  finds the page, captures when it's steady, flattens and cleans it. False if it can't start
+     *  (then the plain camera); a failure after starting falls back too. */
+    private boolean openScanner(final int id) {
+        try {
+            getPackageManager().getPackageInfo("com.google.android.gms", 0);
+        } catch (Exception e) {
+            say("scanner: no Google Play services, using the camera");
+            return false;
+        }
+        try {
+            GmsDocumentScannerOptions options = new GmsDocumentScannerOptions.Builder()
+                .setGalleryImportAllowed(true)
+                .setPageLimit(6)
+                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG, GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
+                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                .build();
+            GmsDocumentScanning.getClient(options).getStartScanIntent(this)
+                .addOnSuccessListener(sender -> {
+                    try {
+                        prefs().edit().putInt("scanId", id).apply();
+                        startIntentSenderForResult(sender, 5100, null, 0, 0, 0);
+                        say("scanner: opened");
+                    } catch (IntentSender.SendIntentException e) {
+                        say("scanner: couldn't open: " + e);
+                        plainCamera(id);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    say("scanner: unavailable (" + e + "), using the camera");
+                    plainCamera(id);
+                });
+            return true;
+        } catch (Throwable e) {
+            say("scanner: couldn't start: " + e);
+            return false;
+        }
+    }
+
+    /** The phone's own camera app: a photo, then Noodle's corner screen. */
+    private void plainCamera(final int id) {
+        main.post(() -> {
             try {
                 String name = "page-" + System.currentTimeMillis() + ".jpg";
                 shot = new File(ShotProvider.dir(this), name);
@@ -605,6 +655,36 @@ public class MainActivity extends NativeActivity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == 5100) {
+            // the scanner's pages: one page as its picture, several as one PDF (the reader reads
+            // a PDF page by page); flattened and cropped already, so straight to reading
+            final int id = prefs().getInt("scanId", 4);
+            prefs().edit().remove("scanId").apply();
+            GmsDocumentScanningResult r = result == RESULT_OK ? GmsDocumentScanningResult.fromActivityResultIntent(data) : null;
+            if (r == null || r.getPages() == null || r.getPages().isEmpty()) {
+                say("scanner: nothing scanned (result " + result + ")");
+                nativePicked(id, new String[0]);
+                return;
+            }
+            final boolean many = r.getPages().size() > 1 && r.getPdf() != null;
+            final Uri u = many ? r.getPdf().getUri() : r.getPages().get(0).getImageUri();
+            say("scanner: " + r.getPages().size() + " page(s)");
+            new Thread(() -> {
+                File dir = new File(getCacheDir(), "scanned");
+                dir.mkdirs();
+                File f = new File(dir, "scan-" + System.currentTimeMillis() + (many ? ".pdf" : ".jpg"));
+                try (InputStream in = getContentResolver().openInputStream(u); OutputStream out = new FileOutputStream(f)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    nativePicked(id, new String[]{(many ? f : shrink(f, 2400)).getAbsolutePath()});
+                } catch (Exception e) {
+                    say("scanner: couldn't copy the scan: " + e);
+                    nativePicked(id, new String[0]);
+                }
+            }).start();
+            return;
+        }
         if (request == 5000) {
             File f = shot;
             int id = shotId;

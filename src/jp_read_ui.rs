@@ -62,7 +62,7 @@ impl App {
             {
                 crate::pick::request(crate::pick::Kind::JianpuPage, "A page of music", "Page", &["pdf", "png", "jpg", "jpeg", "gif"], false);
             }
-            if crate::platform::HAS_CAMERA && ui.add_enabled(!busy, egui::Button::new(RichText::new("📸 Take a photo").size(14.0))).on_hover_text("Photograph the page: straight on, the whole page in the frame, evenly lit").clicked() {
+            if crate::platform::HAS_CAMERA && ui.add_enabled(!busy, egui::Button::new(RichText::new("📸 Scan a page").size(14.0))).on_hover_text("Scan the page with the camera: the scanner finds the page's edges and takes it when you hold steady (on phones without Google Play services, take a photo straight on, the whole page in the frame)").clicked() {
                 crate::pick::camera();
                 self.notice("Opening the camera…".into(), YOURS, 3.0);
             }
@@ -132,7 +132,9 @@ impl App {
     /// A page arrived (picked, or from the camera): a photo goes to straightening first; a PDF or
     /// anything that won't open as a picture goes straight to reading.
     pub(super) fn jp_page_in(&mut self, f: std::path::PathBuf, ctx: &egui::Context) {
-        let photo = f.extension().and_then(|e| e.to_str()).map(|e| matches!(e.to_lowercase().as_str(), "jpg" | "jpeg" | "png")).unwrap_or(false);
+        // (a page from the phone's document scanner is found, flattened and cropped already)
+        let scanned = f.parent().and_then(|d| d.file_name()).is_some_and(|n| n == "scanned");
+        let photo = !scanned && f.extension().and_then(|e| e.to_str()).map(|e| matches!(e.to_lowercase().as_str(), "jpg" | "jpeg" | "png")).unwrap_or(false);
         match photo.then(|| crate::scan::load(&f, 2000)) {
             Some(Ok(img)) => {
                 let corners = crate::scan::find_page(&img);

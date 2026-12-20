@@ -69,3 +69,10 @@ android {
         }
     }
 }
+
+dependencies {
+    // Google's document scanner (live page outline, automatic capture, shadow removal): its
+    // screens and models come with Google Play services, so this adds only ~300 KB. Without Play
+    // services Noodle uses the plain camera.
+    implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0'
+}

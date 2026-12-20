@@ -532,7 +532,7 @@ impl App {
                 // music off a page (or a photo of one)
                 ui.horizontal_wrapped(|ui| {
                     let b = |s: &str| egui::Button::new(RichText::new(s).size(15.0)).min_size(Vec2::new(0.0, 36.0));
-                    if crate::platform::HAS_CAMERA && ui.add(b("📸 Scan music")).on_hover_text("Photograph a page of sheet music (staff notation or jianpu): Noodle reads it into a tune you can play, arrange and practise").clicked() {
+                    if crate::platform::HAS_CAMERA && ui.add(b("📸 Scan music")).on_hover_text("Scan a page of sheet music (staff notation or jianpu) with the camera: hold steady and it takes the page itself; Noodle reads it into a tune you can play, arrange and practise").clicked() {
                         self.s.tunes_lib = true;
                         self.tunes_prac = false;
                         self.tune_tab = 1;
