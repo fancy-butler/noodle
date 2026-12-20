@@ -129,22 +129,23 @@ fn deskew(ink: &[bool], w: usize, h: usize, a: f32) -> Vec<bool> {
 
 /// The staves: rows of long horizontal ink grouped into lines, five evenly spaced lines a staff.
 pub fn find_staves(ink: &[bool], w: usize, h: usize) -> Vec<Staff> {
-    // each row's longest run of ink, and where it is
+    // each row's longest run of ink, and where it is: counting the row below too (a line on a
+    // photo wanders up and down a pixel), and bridging small breaks (a hairline line breaks up)
+    let at = |y: usize, x: usize| ink[y * w + x];
     let mut run = vec![(0usize, 0usize, 0usize); h];
     for y in 0..h {
         let mut x = 0;
         while x < w {
-            if !ink[y * w + x] {
+            if !at(y, x) {
                 x += 1;
                 continue;
             }
             let s = x;
-            // (bridging pinholes: a photographed or tilted line breaks up here and there)
             loop {
-                while x < w && ink[y * w + x] {
+                while x < w && at(y, x) {
                     x += 1;
                 }
-                let gap = (x..(x + 4).min(w)).find(|&g| ink[y * w + g]);
+                let gap = (x..(x + 4).min(w)).find(|&g| at(y, g));
                 match gap {
                     Some(g) => x = g,
                     None => break,
@@ -157,6 +158,9 @@ pub fn find_staves(ink: &[bool], w: usize, h: usize) -> Vec<Staff> {
     }
     let longest = run.iter().map(|r| r.0).max().unwrap_or(0);
     let need = (longest as f32 * 0.06).max(60.0) as usize;
+    if std::env::var_os("STAFF_DEBUG").is_some() {
+        eprintln!("rows: longest run {longest}, need {need}; rows over: {}", run.iter().filter(|r| r.0 >= need).count());
+    }
     // lines: runs of qualifying rows
     let mut lines: Vec<(f32, usize, usize, usize)> = Vec::new(); // (y centre, x0, x1, longest run)
     let mut y = 0;
@@ -185,6 +189,9 @@ pub fn find_staves(ink: &[bool], w: usize, h: usize) -> Vec<Staff> {
                 lines.push((c, x0, x1, cover));
             }
         }
+    }
+    if std::env::var_os("STAFF_DEBUG").is_some() {
+        eprintln!("line candidates: {:?}", lines.iter().map(|l| (l.0 as i32, l.2 - l.1, l.3)).collect::<Vec<_>>());
     }
     // staves: five lines in a row, evenly spaced, over the same stretch of page
     let mut out = Vec::new();
@@ -359,23 +366,43 @@ fn has_hole(c: &Comp) -> bool {
 /// A sharp, flat or natural, from its outline: a flat is a stem with a bowl at the bottom, a
 /// natural's strokes sit top-left and bottom-right, a sharp has two strokes all the way.
 fn accidental(c: &Comp, d: f32) -> Option<Acc> {
-    let (w, h) = (c.w() as f32, c.h() as f32);
+    let h = c.h() as f32;
+    // its width from the columns with some height in them (a sliver of staff line left stuck to
+    // its side on a photo would make it look wider, and its stem off-centre)
+    let tall = |x: i32| (c.y0..=c.y1).filter(|&y| at(c, x, y)).count() as f32 >= 0.15 * h;
+    let cx0 = (c.x0..=c.x1).find(|&x| tall(x)).unwrap_or(c.x0);
+    let cx1 = (c.x0..=c.x1).rev().find(|&x| tall(x)).unwrap_or(c.x1);
+    let w = (cx1 - cx0 + 1) as f32;
     if h < 1.6 * d || h > 3.8 * d || w > 1.85 * d || w < 0.3 * d {
         return None;
     }
     let row = |fy: f32| {
         let y = c.y0 + (h * fy) as i32;
-        let xs: Vec<i32> = (c.x0..=c.x1).filter(|x| at(c, *x, y)).collect();
+        let xs: Vec<i32> = (cx0..=cx1).filter(|x| at(c, *x, y)).collect();
         if xs.is_empty() {
             return (0, 0.0, 0.0);
         }
         // separate strokes in the row
         let parts = 1 + xs.windows(2).filter(|p| p[1] > p[0] + 1).count();
-        ((parts) as i32, (xs[0] - c.x0) as f32 / w, (xs[xs.len() - 1] - c.x0) as f32 / w)
+        ((parts) as i32, (xs[0] - cx0) as f32 / w, (xs[xs.len() - 1] - cx0) as f32 / w)
     };
-    let top = row(0.08);
-    let bot = row(0.92);
-    let low = row(0.75);
+    // (each taken over a few rows: on a photo one row can be broken or have a speck in it; the
+    // commonest stroke count wins, its rows' extents averaged)
+    let rows = |fys: &[f32]| {
+        let r: Vec<(i32, f32, f32)> = fys.iter().map(|&f| row(f)).filter(|r| r.0 > 0).collect();
+        if r.is_empty() {
+            return (0, 0.0, 0.0);
+        }
+        let n = (1..=3).max_by_key(|n| (r.iter().filter(|x| x.0 == *n).count(), -n)).unwrap();
+        let m: Vec<&(i32, f32, f32)> = r.iter().filter(|x| x.0 == n).collect();
+        if m.is_empty() {
+            return r[0];
+        }
+        (n, m.iter().map(|x| x.1).sum::<f32>() / m.len() as f32, m.iter().map(|x| x.2).sum::<f32>() / m.len() as f32)
+    };
+    let top = rows(&[0.04, 0.08, 0.12, 0.16]);
+    let bot = rows(&[0.86, 0.9, 0.94]);
+    let low = rows(&[0.7, 0.75, 0.8]);
     // (a sharp stands taller than a time signature's digit, which is two spaces)
     if (top.0 >= 2 || (top.0 == 1 && top.1 > 0.15 && top.2 < 0.85 && w > 0.75 * d)) && h >= 2.3 * d {
         return Some(Acc::Sharp);
@@ -497,7 +524,25 @@ fn read_staff(st: &Staff, comps: &[Comp]) -> (Vec<Sym>, i32) {
                 let hw = (1.35 * d) as i32;
                 let up = density(c, s.0 - hw, s.0 - 1, s.3 - (0.9 * d) as i32, s.3 + (0.15 * d) as i32, skip);
                 let down = density(c, s.1 + 1, s.1 + hw, s.2 - (0.15 * d) as i32, s.2 + (0.9 * d) as i32, skip);
-                let (stem_up, dens) = if up >= down { (true, up) } else { (false, down) };
+                // (a beam runs out both sides of its end of the stem, a head only one: what's
+                // across the stem from where a head would be is taken off, so a thick beam
+                // doesn't pass for a head)
+                let up_x = density(c, s.1 + 1, s.1 + hw, s.3 - (0.9 * d) as i32, s.3 + (0.15 * d) as i32, skip);
+                let down_x = density(c, s.0 - hw, s.0 - 1, s.2 - (0.15 * d) as i32, s.2 + (0.9 * d) as i32, skip);
+                // (and a head is about a space tall where a beam is half that: the tallest upright
+                // run of ink through the middle of where the head would be)
+                let tall = |x: i32, y0: i32, y1: i32| -> f32 {
+                    let (mut best, mut run) = (0, 0);
+                    for y in y0..=y1 {
+                        run = if (x - 1..=x + 1).any(|xx| at(c, xx, y)) { run + 1 } else { 0 };
+                        best = best.max(run);
+                    }
+                    best as f32 / d
+                };
+                let up_t = tall(s.0 - (0.65 * d) as i32, s.3 - (1.1 * d) as i32, s.3 + (0.3 * d) as i32);
+                let down_t = tall(s.1 + (0.65 * d) as i32, s.2 - (0.3 * d) as i32, s.2 + (1.1 * d) as i32);
+                let score = |dens: f32, across: f32, t: f32| dens - across - if t < 0.72 { 0.5 } else { 0.0 };
+                let (stem_up, dens) = if score(up, up_x, up_t) >= score(down, down_x, down_t) { (true, up) } else { (false, down) };
                 if dens < 0.22 {
                     continue;
                 }
@@ -532,6 +577,9 @@ fn read_staff(st: &Staff, comps: &[Comp]) -> (Vec<Sym>, i32) {
                 };
                 let base = if filled { 4 } else { 8 };
                 let len16 = if filled { (base >> beams.min(2)).max(1) } else { base };
+                if std::env::var_os("STAFF_NOTES").is_some() {
+                    eprintln!("stem x {:.0} {} y{}..{} dens {:.2} head y {:.1} ({:.1} spaces) mid {:.2} beams {beams} → {len16}", sx, if stem_up { "up" } else { "down" }, s.2, s.3, dens, hy, (hy - st.lines[0]) / d, mid);
+                }
                 heads.push(Head { x: if stem_up { sx - 0.65 * d } else { sx + 0.65 * d }, y: hy, x0: bx0, x1: bx1, len16 });
             }
             used[ci] = true;
@@ -589,6 +637,9 @@ fn read_staff(st: &Staff, comps: &[Comp]) -> (Vec<Sym>, i32) {
             continue;
         }
         if let Some(a) = accidental(c, d) {
+            if std::env::var_os("STAFF_NOTES").is_some() && c.x0 < st.x0 + (8.0 * d) as i32 {
+                eprintln!("staff at {:.0}: accidental {:?} at x {} (first head {first_head}, clef ends {clef_end})", st.lines[0], a, c.x0);
+            }
             if c.x1 < first_head - (0.2 * d) as i32 && !heads.iter().any(|hd| hd.x0 > c.x1 && (hd.x0 - c.x1) as f32 <= 1.0 * d && (hd.y - c.cy()).abs() < 1.2 * d) {
                 // before the first note and not beside one: the key signature
                 match a {
@@ -699,8 +750,367 @@ fn clear_staff_lines(page: &[bool], ink: &mut [bool], w: usize, h: usize, staves
     }
 }
 
+/// A bowed page made flat: staff lines found in narrow upright strips (where even a curving line
+/// is nearly level), each staff followed across the page, and every column moved up or down so
+/// the staves run straight. Between staves the shift is blended. None when nothing bows.
+fn dewarp(ink: &[bool], w: usize, h: usize) -> Option<(Vec<bool>, Vec<(f32, f32, usize, usize)>)> {
+    let sw = (w / 24).max(40);
+    if w < sw * 4 {
+        return None;
+    }
+    // per strip: its five-line groups, as (centre y, line spacing)
+    let mut found: Vec<(usize, f32, f32)> = Vec::new(); // (strip, centre, spacing)
+    let mut sums: Vec<Vec<usize>> = Vec::new(); // each strip's rows, with their neighbours
+    for si in 0..w / sw {
+        let (x0, x1) = (si * sw, (si + 1) * sw);
+        let one: Vec<usize> = (0..h).map(|y| ink[y * w + x0..y * w + x1].iter().filter(|&&i| i).count()).collect();
+        // (with the rows either side: a thin line slanting across the strip spreads over two or
+        // three of them)
+        let count: Vec<usize> = (0..h).map(|y| one[y] + if y > 0 { one[y - 1] } else { 0 } + if y + 1 < h { one[y + 1] } else { 0 }).collect();
+        // lines: the strongest rows (with their neighbours) at least four rows apart, each
+        // nearly covering the strip
+        let mut cand: Vec<usize> = (1..h.saturating_sub(1)).filter(|&y| count[y] * 4 >= sw * 3 && count[y] >= count[y - 1] && count[y] > count[y + 1]).collect();
+        cand.sort_by(|a, b| count[*b].cmp(&count[*a]));
+        let mut kept: Vec<usize> = Vec::new();
+        for y in cand {
+            if kept.iter().all(|k| k.abs_diff(y) >= 4) {
+                kept.push(y);
+            }
+        }
+        kept.sort();
+        for k in kept.windows(5) {
+            let g: Vec<f32> = k.windows(2).map(|p| (p[1] - p[0]) as f32).collect();
+            let mean = g.iter().sum::<f32>() / 4.0;
+            if (4.0..=60.0).contains(&mean) && g.iter().all(|x| (x - mean).abs() <= mean * 0.22) {
+                found.push((si, k[2] as f32, mean));
+            }
+        }
+        sums.push(count);
+    }
+    // the line spacing, from the clear groups; then every strip searched again with a comb of
+    // five teeth that far apart: a row scores the ink at all five, so notes, beams or one faint
+    // line hardly matter, and a group one line off (only four teeth on lines) scores low
+    if found.len() < 3 {
+        return None;
+    }
+    let d = {
+        let mut s: Vec<f32> = found.iter().map(|f| f.2).collect();
+        s.sort_by(f32::total_cmp);
+        s[s.len() / 2]
+    };
+    found.clear();
+    let mut scores: Vec<Vec<usize>> = Vec::new(); // each strip's comb score by row (0 = not a staff)
+    for (si, count) in sums.iter().enumerate() {
+        let at = |y: f32| -> usize {
+            let y = y.round();
+            if y < 0.0 || y as usize >= h {
+                0
+            } else {
+                count[y as usize]
+            }
+        };
+        let reach = (2.0 * d).ceil() as usize + 1;
+        let score: Vec<(usize, usize)> = (reach..h.saturating_sub(reach))
+            .map(|y| {
+                let teeth: Vec<usize> = (-2..=2).map(|k| at(y as f32 + k as f32 * d)).collect();
+                // (every tooth on a line: each at least a third covered; and paper between them,
+                // most of the way, or it's a blot or a dark edge)
+                let gaps: Vec<usize> = (-2..2).map(|k| at(y as f32 + (k as f32 + 0.5) * d)).collect();
+                let tmin = *teeth.iter().min().unwrap();
+                let ok = teeth.iter().all(|&c| c * 3 >= sw) && gaps.iter().filter(|&&g| g * 2 < tmin).count() >= 3;
+                (y, if ok { teeth.iter().sum() } else { 0 })
+            })
+            .collect();
+        let mut full = vec![0usize; h];
+        for &(y, s) in &score {
+            full[y] = s;
+        }
+        scores.push(full);
+        let mut best: Vec<(usize, usize)> = score.iter().copied().filter(|s| s.1 * 2 >= sw * 5).collect();
+        best.sort_by(|a, b| b.1.cmp(&a.1));
+        let mut taken: Vec<usize> = Vec::new();
+        for (y, _) in best {
+            if taken.iter().all(|t| t.abs_diff(y) as f32 > 2.5 * d) {
+                taken.push(y);
+                found.push((si, y as f32, d));
+            }
+        }
+    }
+    found.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    let all_found = found.clone();
+    if std::env::var_os("STAFF_WARP").is_some() {
+        for si in 0..w / sw {
+            let f: Vec<String> = found.iter().filter(|f| f.0 == si).map(|f| format!("{:.0}/{:.1}", f.1, f.2)).collect();
+            eprintln!("strip {si}: {}", f.join(" "));
+        }
+    }
+    // followed across: each strip's staff joins the chain it carries on from
+    let mut chains: Vec<Vec<(usize, f32, f32)>> = Vec::new();
+    for f in found {
+        let near = chains.iter_mut().filter(|c| {
+            let l = c.last().unwrap();
+            f.0 > l.0 && f.0 - l.0 <= 4 && (f.1 - l.1).abs() < 1.5 * l.2
+        }).min_by(|a, b| (a.last().unwrap().1 - f.1).abs().total_cmp(&(b.last().unwrap().1 - f.1).abs()));
+        match near {
+            Some(c) => c.push(f),
+            None => chains.push(vec![f]),
+        }
+    }
+    // a strip that doesn't agree with its neighbours (five evenly spaced lines that were really
+    // beams, ledger lines, a chord over the staff) is dropped: a page bows gently
+    for c in chains.iter_mut() {
+        let keep: Vec<bool> = (0..c.len())
+            .map(|i| {
+                let mut near: Vec<f32> = (i.saturating_sub(3)..(i + 4).min(c.len())).filter(|&j| j != i).map(|j| c[j].1).collect();
+                if near.len() < 2 {
+                    return true;
+                }
+                near.sort_by(f32::total_cmp);
+                (c[i].1 - near[near.len() / 2]).abs() <= c[i].2 * 0.5
+            })
+            .collect();
+        let mut k = keep.iter();
+        c.retain(|_| *k.next().unwrap());
+    }
+    // a sudden jump along a chain is a strip that picked the wrong five lines: the chain is cut
+    // there, and only its longest smooth stretch kept
+    for c in chains.iter_mut() {
+        let mut best = (0usize, 0usize);
+        let mut s = 0;
+        for i in 1..=c.len() {
+            if i == c.len() || (c[i].1 - c[i - 1].1).abs() > 0.4 * c[i].2 {
+                if i - s > best.1 - best.0 {
+                    best = (s, i);
+                }
+                s = i;
+            }
+        }
+        *c = c[best.0..best.1].to_vec();
+    }
+    chains.retain(|c| c.len() >= 3);
+    if chains.is_empty() {
+        return None;
+    }
+    // each staff tracked right across the page from its surest strip: in the next strip, the best
+    // comb score within half a space of where it just was (a faint strip carries the last place
+    // on, a few at most)
+    let nstrips = scores.len();
+    let mut tracked: Vec<Vec<(usize, f32, f32)>> = Vec::new();
+    // (every clear strip match can start one, surest first; one already on a tracked staff
+    // doesn't)
+    let mut seeds: Vec<(usize, f32, f32)> = all_found.clone();
+    seeds.sort_by_key(|s| std::cmp::Reverse(scores[s.0][s.1 as usize]));
+    for seed in seeds {
+        if tracked.iter().any(|t| t.iter().any(|p| p.0 == seed.0 && (p.1 - seed.1).abs() < 2.0 * d)) {
+            continue;
+        }
+        let mut pts = vec![seed];
+        for dir in [-1i32, 1] {
+            let (mut si, mut y, mut miss) = (seed.0 as i32, seed.1, 0);
+            loop {
+                si += dir;
+                if si < 0 || si as usize >= nstrips || miss > 3 {
+                    break;
+                }
+                // (wider after a faint strip or two: the staff may have bent on meanwhile)
+                let r = (0.45 * d * (1.0 + miss as f32 * 0.5)) as i32;
+                let (by, bs) = (-r..=r).map(|o| (y as i32 + o).clamp(0, h as i32 - 1) as usize).map(|yy| (yy, scores[si as usize][yy])).max_by_key(|x| x.1).unwrap();
+                if bs * 2 >= sw * 5 {
+                    y = by as f32;
+                    miss = 0;
+                    pts.push((si as usize, y, d));
+                } else {
+                    miss += 1;
+                }
+            }
+        }
+        pts.sort_by_key(|p| p.0);
+        // (two chains that track onto the same staff are one)
+        if !tracked.iter().any(|t| {
+            let common: Vec<f32> = t.iter().filter_map(|a| pts.iter().find(|b| b.0 == a.0).map(|b| (a.1 - b.1).abs())).collect();
+            !common.is_empty() && common.iter().filter(|x| **x < d).count() * 2 > common.len()
+        }) {
+            tracked.push(pts);
+        }
+    }
+    tracked.retain(|t| t.len() >= 4);
+    // (two tracks at one level are one staff: the longer kept, the other's strips added)
+    tracked.sort_by_key(|t| std::cmp::Reverse(t.len()));
+    let mut merged: Vec<Vec<(usize, f32, f32)>> = Vec::new();
+    for t in tracked {
+        let lvl = |c: &Vec<(usize, f32, f32)>| {
+            let mut ys: Vec<f32> = c.iter().map(|p| p.1).collect();
+            ys.sort_by(f32::total_cmp);
+            ys[ys.len() / 2]
+        };
+        let l = lvl(&t);
+        match merged.iter_mut().find(|m| (lvl(m) - l).abs() < 2.0 * d) {
+            Some(m) => {
+                for p in t {
+                    if !m.iter().any(|q| q.0 == p.0) {
+                        m.push(p);
+                    }
+                }
+                m.sort_by_key(|p| p.0);
+            }
+            None => merged.push(t),
+        }
+    }
+    let tracked = merged;
+    let chains = tracked;
+    if chains.is_empty() {
+        return None;
+    }
+    if std::env::var_os("STAFF_WARP").is_some() {
+        for c in &chains {
+            eprintln!("tracked: {}", c.iter().map(|p| format!("{}:{:.0}", p.0, p.1)).collect::<Vec<_>>().join(" "));
+        }
+    }
+    // each staff's own level (its middle), and how far each column sits off it
+    let mut staves: Vec<(f32, Vec<f32>)> = chains
+        .iter()
+        .map(|c| {
+            let mut ys: Vec<f32> = c.iter().map(|s| s.1).collect();
+            ys.sort_by(f32::total_cmp);
+            let level = ys[ys.len() / 2];
+            let pts: Vec<(f32, f32)> = c.iter().map(|s| ((s.0 * sw + sw / 2) as f32, s.1 - level)).collect();
+            let off: Vec<f32> = (0..w)
+                .map(|x| {
+                    let x = x as f32;
+                    match pts.iter().position(|p| p.0 >= x) {
+                        Some(0) => pts[0].1,
+                        Some(j) => {
+                            let (a, b) = (pts[j - 1], pts[j]);
+                            a.1 + (b.1 - a.1) * (x - a.0) / (b.0 - a.0)
+                        }
+                        None => pts[pts.len() - 1].1,
+                    }
+                })
+                .collect();
+            (level, off)
+        })
+        .collect();
+    staves.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let bend = staves.iter().flat_map(|s| s.1.iter()).fold(0.0f32, |m, o| m.max(o.abs()));
+    // (only a real bow: a flat page's lines come out a pixel either way from the strips anyway)
+    let spacing = {
+        let mut s: Vec<f32> = chains.iter().flat_map(|c| c.iter().map(|x| x.2)).collect();
+        s.sort_by(f32::total_cmp);
+        s[s.len() / 2]
+    };
+    if bend < (spacing * 0.25).max(2.5) {
+        return None;
+    }
+    let mut out = vec![false; w * h];
+    for x in 0..w {
+        for y in 0..h {
+            let yf = y as f32;
+            let k = staves.iter().position(|s| s.0 > yf);
+            let off = match k {
+                Some(0) => staves[0].1[x],
+                None => staves[staves.len() - 1].1[x],
+                Some(k) => {
+                    let (a, b) = (&staves[k - 1], &staves[k]);
+                    let t = (yf - a.0) / (b.0 - a.0);
+                    a.1[x] * (1.0 - t) + b.1[x] * t
+                }
+            };
+            let sy = (yf + off).round() as i32;
+            if sy >= 0 && (sy as usize) < h {
+                out[y * w + x] = ink[sy as usize * w + x];
+            }
+        }
+    }
+    if std::env::var_os("STAFF_DEBUG").is_some() {
+        eprintln!("dewarp: {} staves followed, bowing up to {bend:.1} px", staves.len());
+    }
+    // (level, spacing, from, to): one per staff (two chains at one level are the same staff,
+    // broken where a strip went astray)
+    let mut levels: Vec<(f32, f32, usize, usize)> = Vec::new();
+    for (s, (sp, a, b)) in staves.iter().zip(chains_sorted_spacing(&chains, sw)) {
+        match levels.iter_mut().find(|l| (l.0 - s.0).abs() < 2.0 * sp) {
+            Some(l) => {
+                l.2 = l.2.min(a);
+                l.3 = l.3.max(b);
+            }
+            None => levels.push((s.0, sp, a, b)),
+        }
+    }
+    Some((out, levels))
+}
+
+/// Each followed staff's line spacing (the middle of what its strips measured), in the order of
+/// the staves' levels (top to bottom).
+fn chains_sorted_spacing(chains: &[Vec<(usize, f32, f32)>], sw: usize) -> Vec<(f32, usize, usize)> {
+    let mut v: Vec<(f32, (f32, usize, usize))> = chains
+        .iter()
+        .map(|c| {
+            let mut ys: Vec<f32> = c.iter().map(|s| s.1).collect();
+            ys.sort_by(f32::total_cmp);
+            let mut sp: Vec<f32> = c.iter().map(|s| s.2).collect();
+            sp.sort_by(f32::total_cmp);
+            (ys[ys.len() / 2], (sp[sp.len() / 2], c[0].0 * sw, (c[c.len() - 1].0 + 1) * sw))
+        })
+        .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    v.into_iter().map(|x| x.1).collect()
+}
+
+/// Staves where the flattening found them (each line put on the row that has most ink near
+/// where it should be, the staff's ends found by walking along it), for pages whose lines are
+/// too faint or broken to show up as long runs.
+fn staves_at(ink: &[bool], w: usize, h: usize, levels: &[(f32, f32, usize, usize)]) -> Vec<Staff> {
+    let mut out = Vec::new();
+    for &(level, sp, from, to) in levels {
+        let row_ink = |y: i32| -> usize {
+            if y < 0 || y as usize >= h {
+                return 0;
+            }
+            ink[y as usize * w..(y as usize + 1) * w].iter().filter(|&&i| i).count()
+        };
+        let lines: [f32; 5] = std::array::from_fn(|k| {
+            let want = level + (k as f32 - 2.0) * sp;
+            let r = (sp * 0.3).max(2.0) as i32;
+            let best = (-r..=r).map(|o| want.round() as i32 + o).max_by_key(|&y| row_ink(y)).unwrap_or(want.round() as i32);
+            best as f32
+        });
+        let d = (lines[4] - lines[0]) / 4.0;
+        if !(d > 3.0 && (d - sp).abs() < sp * 0.25) {
+            continue;
+        }
+        let on = |x: usize| {
+            lines.iter().filter(|&&ly| (-2i32..=2).any(|o| {
+                let yy = ly as i32 + o;
+                yy >= 0 && (yy as usize) < h && ink[yy as usize * w + x]
+            })).count() >= 3
+        };
+        // from where the strips followed it, out both ways while the lines carry on: a window
+        // of two spaces with lines in at least a third of it (hairline lines break up a lot)
+        let win = (d * 2.0) as usize;
+        let carries = |x: usize| (x.saturating_sub(win / 2)..(x + win / 2).min(w)).filter(|&xx| on(xx)).count() * 4 >= win;
+        let (mut a, mut b) = (from.min(w - 1), to.min(w - 1));
+        while a > 0 && carries(a - 1) {
+            a -= 1;
+        }
+        while b + 1 < w && carries(b + 1) {
+            b += 1;
+        }
+        // (and in, past strips that only touched it)
+        while a < b && !carries(a) {
+            a += 1;
+        }
+        while b > a && !carries(b) {
+            b -= 1;
+        }
+        if b > a + (10.0 * d) as usize {
+            out.push(Staff { lines, d, x0: a as i32, x1: b as i32, bottom: 30 });
+        }
+    }
+    out
+}
+
 /// The page as ink, straightened, with its staves.
-fn prepare(p: &Page) -> (Vec<bool>, usize, usize, Vec<Staff>) {
+pub(crate) fn prepare(p: &Page) -> (Vec<bool>, usize, usize, Vec<Staff>) {
     let ink1 = binarize(p);
     // room above and below, so straightening a tilted page doesn't push its edges off
     let pad = (p.w as f32 * 3.2f32.to_radians().tan()).ceil() as usize;
@@ -709,7 +1119,23 @@ fn prepare(p: &Page) -> (Vec<bool>, usize, usize, Vec<Staff>) {
     ink0[pad * w..(pad + p.h) * w].copy_from_slice(&ink1);
     let a = skew(&ink0, w, h);
     let ink = deskew(&ink0, w, h, a);
-    let staves = find_staves(&ink, w, h);
+    // a page that bows (a book held open, a curled sheet): each staff pulled straight
+    let straight = ink.clone();
+    let straight_staves = find_staves(&straight, w, h);
+    let (ink, levels) = match dewarp(&ink, w, h) {
+        Some((flat, levels)) => (flat, levels),
+        None => (ink, Vec::new()),
+    };
+    let mut staves = find_staves(&ink, w, h);
+    // (on a bowed page, where the flattening found more staves than long runs show, its own)
+    if !levels.is_empty() {
+        let at = staves_at(&ink, w, h, &levels);
+        if at.len() > staves.len() {
+            staves = at;
+        }
+    }
+    // (and where it didn't, the page as it was: a flat page is better read unflattened)
+    let (ink, staves) = if !levels.is_empty() && staves.len() <= straight_staves.len() { (straight, straight_staves) } else { (ink, staves) };
     if let Some(f) = std::env::var_os("STAFF_INK") {
         let mut b = format!("P5 {w} {h} 255\n").into_bytes();
         b.extend(ink.iter().map(|&i| if i { 0u8 } else { 255 }));
@@ -717,6 +1143,11 @@ fn prepare(p: &Page) -> (Vec<bool>, usize, usize, Vec<Staff>) {
     }
     if std::env::var_os("STAFF_DEBUG").is_some() {
         eprintln!("skew {:.2}°, {} staves {:?}", a.to_degrees(), staves.len(), staves.iter().map(|s| (s.d, s.x0, s.x1)).collect::<Vec<_>>());
+    }
+    if let Some(f) = std::env::var_os("STAFF_STAVES") {
+        // the staves as found, for drawing over the ink: y0 y1 y2 y3 y4 x0 x1 per line
+        let s: String = staves.iter().map(|s| format!("{} {} {} {} {} {} {}\n", s.lines[0], s.lines[1], s.lines[2], s.lines[3], s.lines[4], s.x0, s.x1)).collect();
+        let _ = std::fs::write(f, s);
     }
     (ink, w, h, staves)
 }
@@ -731,7 +1162,16 @@ fn read_comps(staves: &[Staff], comps: &[Comp]) -> Option<Score> {
         *votes.entry(k).or_default() += if i == 0 { 3 } else { 2 };
         out.push((st.clone(), syms));
     }
-    let key = votes.into_iter().max_by_key(|v| v.1).map(|v| v.0).unwrap_or(0);
+    // (a key signature missed on a staff, where a photo blurs it, is far likelier than one
+    // that isn't there: one shown on at least a third of the staves wins)
+    let n = staves.len().max(1);
+    let shown: Vec<(i32, usize)> = votes.iter().filter(|v| *v.0 != 0).map(|(k, c)| (*k, *c)).collect();
+    let shown_staves = shown.iter().map(|s| s.1).sum::<usize>() as f32 / 2.0; // (votes count 2 a staff)
+    let key = if !shown.is_empty() && shown_staves * 3.0 >= n as f32 {
+        shown.into_iter().max_by_key(|v| v.1).map(|v| v.0).unwrap_or(0)
+    } else {
+        votes.into_iter().max_by_key(|v| v.1).map(|v| v.0).unwrap_or(0)
+    };
     Some(Score { key, staves: out })
 }
 
@@ -996,5 +1436,26 @@ mod tests {
         }
         eprintln!("{report}");
         assert!(right as f32 >= total as f32 * 0.9, "read {right} of {total} notes right\n{report}");
+    }
+}
+
+#[cfg(test)]
+mod photo_probe {
+    /// What the app does with a photo: find the page, straighten it, then read it.
+    /// STAFF_PHOTO=photo.jpg cargo test --release photo_probe -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn photo() {
+        let f = std::env::var("STAFF_PHOTO").unwrap();
+        let img = crate::scan::load(std::path::Path::new(&f), 2000).unwrap();
+        let corners = crate::scan::find_page(&img);
+        eprintln!("page corners {corners:?} in {}x{}", img.width(), img.height());
+        let flat = crate::scan::straighten(&img, &corners, 0.4);
+        let out = std::path::Path::new("/tmp/kl/flat.png");
+        flat.save(out).unwrap();
+        match super::read_file(out) {
+            Some((abc, notes, _)) => eprintln!("{notes} notes\n{abc}"),
+            None => eprintln!("no staff music found"),
+        }
     }
 }

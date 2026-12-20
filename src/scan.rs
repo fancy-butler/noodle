@@ -116,6 +116,21 @@ pub fn find_page(g: &GrayImage) -> [(f32, f32); 4] {
             bl = (x - y, (x, y));
         }
     }
+    // a page's outline: corners near right angles (a photo's angle skews them, not that much),
+    // and the bright patch filling it; anything else (a shadow across the page splits the paper,
+    // and the lit part is a lopsided shape) and the whole photo is kept, for the reader to
+    // straighten itself
+    let q = [tl.1, tr.1, br.1, bl.1];
+    let area = 0.5 * (0..4).map(|i| q[i].0 * q[(i + 1) % 4].1 - q[(i + 1) % 4].0 * q[i].1).sum::<f32>().abs();
+    let square = (0..4).all(|i| {
+        let (a, b, c) = (q[(i + 3) % 4], q[i], q[(i + 1) % 4]);
+        let (u, v) = ((a.0 - b.0, a.1 - b.1), (c.0 - b.0, c.1 - b.1));
+        let cos = (u.0 * v.0 + u.1 * v.1) / ((u.0 * u.0 + u.1 * u.1).sqrt() * (v.0 * v.0 + v.1 * v.1).sqrt()).max(1e-6);
+        cos.abs() < 0.42 // within about 25° of square
+    });
+    if !square || (biggest.0 as f32) < area * 0.8 || area < total as f32 * 0.25 {
+        return inset(0.01);
+    }
     let up = |p: (f32, f32)| ((p.0 + 0.5) / k, (p.1 + 0.5) / k);
     [up(tl.1), up(tr.1), up(br.1), up(bl.1)]
 }

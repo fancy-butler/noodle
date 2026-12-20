@@ -55,13 +55,24 @@ fn music_top(p: &Page) -> usize {
     let ink = binarize(p);
     let need = p.w * 3 / 10;
     let row_ink = |y: usize| ink[y * p.w..(y + 1) * p.w].iter().filter(|&&i| i).count();
-    let line = (0..p.h).find(|&y| {
-        let (mut run, mut best) = (0, 0);
-        for &i in &ink[y * p.w..(y + 1) * p.w] {
+    // (a line, not the edge of a dark patch: a hand or a shadow in a photo is solid black for
+    // rows on end; a staff line has paper a few rows above and below it)
+    let gap = (p.h / 300).max(3);
+    let line = (gap..p.h.saturating_sub(gap)).find(|&y| {
+        let (mut run, mut best, mut end) = (0, 0, 0);
+        for (x, &i) in ink[y * p.w..(y + 1) * p.w].iter().enumerate() {
             run = if i { run + 1 } else { 0 };
-            best = best.max(run);
+            if run > best {
+                best = run;
+                end = x + 1;
+            }
         }
-        best >= need
+        if best < need {
+            return false;
+        }
+        let span = end - best..end;
+        let inked = |yy: usize| span.clone().filter(|&x| ink[yy * p.w + x]).count();
+        inked(y - gap) * 3 < best && inked(y + gap) * 3 < best
     });
     let Some(line) = line else { return p.h / 3 };
     // (a clear band: a few rows with next to no ink, as between a title and the music)
@@ -89,7 +100,16 @@ pub fn read_title(page: &Page) -> Option<String> {
     }
     let straight = straighten(page);
     let p = &straight;
-    let top = music_top(p);
+    // where the music starts: above the first staff, as the staff reader finds it (it copes with
+    // tilted and bowed pages), with room for a tilt; else the first straight line across
+    let top = {
+        let (_, _, ph, staves) = crate::staff_read::prepare(p);
+        let pad = (ph.saturating_sub(p.h) / 2) as f32;
+        match staves.iter().map(|s| s.lines[0] - 2.0 * s.d).min_by(f32::total_cmp) {
+            Some(y) if y - pad > 12.0 => (y - pad - p.w as f32 * 0.03) as usize,
+            _ => music_top(p),
+        }
+    };
     // (a little above the first line, so a tall clef doesn't count as text)
     let bottom = top.saturating_sub((p.h / 200).max(2));
     if bottom < 12 {
@@ -157,6 +177,9 @@ pub fn read_title(page: &Page) -> Option<String> {
         }
         flush(&mut cur);
     }
+    if std::env::var_os("TITLE_DEBUG").is_some() {
+        eprintln!("title: music starts at row {top} of {}; pieces {:?}", p.h, pieces);
+    }
     pieces.retain(|(_, _, text)| {
         let letters = text.chars().filter(|c| c.is_alphabetic()).count();
         // (a tempo mark or a stray "1." isn't a name)
@@ -195,3 +218,14 @@ mod tests {
     }
 }
 
+
+#[cfg(test)]
+mod probe {
+    #[test]
+    #[ignore]
+    fn title_of() {
+        let f = std::env::var("TITLE_PNG").unwrap();
+        let p = crate::jp_read::Page::open(std::path::Path::new(&f)).unwrap();
+        eprintln!("→ {:?}", super::read_title(&p));
+    }
+}
