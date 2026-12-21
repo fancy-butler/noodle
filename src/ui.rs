@@ -331,6 +331,8 @@ pub struct App {
     touch_seen: bool,
     /// every finger on the screen now: touch id → where
     touches: std::collections::HashMap<u64, Pos2>,
+    /// fingers that landed on a menu (or while one was open): not the instrument's
+    touch_menu: std::collections::HashSet<u64>,
     /// each finger's pressure, where the screen reports it (0..1)
     touch_force: std::collections::HashMap<u64, f32>,
     pocket: pocket_ui::Pocket,
@@ -1110,6 +1112,7 @@ impl App {
             touch_keys: Default::default(),
             touch_seen: false,
             touches: Default::default(),
+            touch_menu: Default::default(),
             touch_force: Default::default(),
             pocket: Default::default(),
             pocket_now: false,
@@ -2322,25 +2325,33 @@ impl eframe::App for App {
         self.hex_tune_tick();
         self.sheets_tick();
         // fingers on the screen: kept here for every touch-played surface
-        ctx.input(|i| {
-            for e in &i.events {
-                if let egui::Event::Touch { id, phase, pos, force, .. } = e {
-                    self.touch_seen = true;
-                    match phase {
-                        egui::TouchPhase::Start | egui::TouchPhase::Move => {
-                            self.touches.insert(id.0, *pos);
-                            if let Some(f) = force {
-                                self.touch_force.insert(id.0, *f);
-                            }
-                        }
-                        _ => {
-                            self.touches.remove(&id.0);
-                            self.touch_force.remove(&id.0);
-                        }
+        // (a finger that lands while a menu is open, or on anything over the instrument — a menu,
+        // a window, a tooltip — is the menu's until it lifts: scrolling a list of sounds doesn't
+        // play the keys under it)
+        let touches: Vec<(u64, egui::TouchPhase, egui::Pos2, Option<f32>)> = ctx.input(|i| i.events.iter().filter_map(|e| if let egui::Event::Touch { id, phase, pos, force, .. } = e { Some((id.0, *phase, *pos, *force)) } else { None }).collect());
+        let menu_open = egui::Popup::is_any_open(ctx);
+        for (id, phase, pos, force) in touches {
+            self.touch_seen = true;
+            match phase {
+                egui::TouchPhase::Start | egui::TouchPhase::Move => {
+                    if phase == egui::TouchPhase::Start && (menu_open || ctx.layer_id_at(pos).is_some_and(|l| l.order != egui::Order::Background)) {
+                        self.touch_menu.insert(id);
+                    }
+                    if self.touch_menu.contains(&id) {
+                        continue;
+                    }
+                    self.touches.insert(id, pos);
+                    if let Some(f) = force {
+                        self.touch_force.insert(id, f);
                     }
                 }
+                _ => {
+                    self.touch_menu.remove(&id);
+                    self.touches.remove(&id);
+                    self.touch_force.remove(&id);
+                }
             }
-        });
+        }
         self.gamepad_sync();
         self.audio_guard();
         self.draw_toast(ctx);
