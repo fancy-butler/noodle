@@ -19,6 +19,11 @@ pub fn load(path: &Path, max: u32) -> Result<GrayImage, String> {
     if w.max(h) > max {
         let k = max as f32 / w.max(h) as f32;
         img = img.resize((w as f32 * k) as u32, (h as f32 * k) as u32, image::imageops::FilterType::Triangle);
+    } else if w.max(h) * 4 < max * 3 {
+        // (a small picture, off the web or a messaging app: enlarged smoothly, up to three times,
+        // so a staff's lines stand far enough apart to read)
+        let k = (max as f32 / w.max(h) as f32).min(3.0);
+        img = img.resize((w as f32 * k) as u32, (h as f32 * k) as u32, image::imageops::FilterType::CatmullRom);
     }
     Ok(img.to_luma8())
 }

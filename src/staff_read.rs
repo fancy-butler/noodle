@@ -1746,11 +1746,13 @@ mod real_pages {
             if only.as_deref().is_some_and(|o| o != f[0]) {
                 continue;
             }
-            let (want_staves, want_key, want_m, want_t) = (f[1].parse::<usize>().unwrap(), f[2].parse::<i32>().unwrap(), f[3], f[4].trim());
-            let img = crate::scan::load(&dir.join(format!("{}.jpg", f[0])), 2000).unwrap();
+            // ("?" where it can't be told from the photo: read, not scored)
+            let (want_staves, want_key, want_m, want_t) = (f[1].parse::<usize>().ok(), f[2].parse::<i32>().ok(), f[3], f[4].trim());
+            let file = ["jpg", "png"].iter().map(|e| dir.join(format!("{}.{e}", f[0]))).find(|p| p.exists()).unwrap();
+            let img = crate::scan::load(&file, 2000).unwrap();
             let corners = crate::scan::find_page(&img);
             let flat = crate::scan::straighten(&img, &corners, 0.4);
-            let tmp = std::env::temp_dir().join(format!("page-{}.png", f[0]));
+            let tmp = std::env::temp_dir().join(format!("page-{}.png", f[0].replace('/', "-")));
             flat.save(&tmp).unwrap();
             let page = crate::jp_read::Page::open(&tmp).unwrap();
             let (_, _, _, staves) = super::prepare(&page);
@@ -1761,11 +1763,16 @@ mod real_pages {
             let title = field("T:");
             let tok = if want_t == "-" { true } else { title.to_lowercase().replace(['’', '\''], "") == want_t.to_lowercase().replace(['’', '\''], "") };
             n += 1;
-            staves_ok += (staves.len() == want_staves) as usize;
-            key_ok += (key == want_key) as usize;
-            let m_norm = |m: &str| if m == "C" { "4/4".to_string() } else { m.to_string() };
-            m_ok += (m_norm(&field("M:")) == m_norm(want_m)) as usize;
+            staves_ok += want_staves.is_none_or(|w| staves.len() == w) as usize;
+            key_ok += want_key.is_none_or(|w| key == w) as usize;
+            let m_norm = |m: &str| match m {
+                "C" => "4/4".to_string(),
+                "C|" => "2/2".to_string(),
+                _ => m.to_string(),
+            };
+            m_ok += (want_m == "?" || m_norm(&field("M:")) == m_norm(want_m)) as usize;
             t_ok += tok as usize;
+            let (want_staves, want_key) = (want_staves.map_or("?".into(), |x| x.to_string()), want_key.map_or("?".into(), |x| x.to_string()));
             eprintln!("{}: staves {}/{want_staves}  key {key}/{want_key}  M {}/{want_m}  T {title:?}{}  notes {notes}", f[0], staves.len(), field("M:"), if tok { "" } else { " ✗" });
             if std::env::var_os("ABC").is_some() {
                 eprintln!("{abc}");
