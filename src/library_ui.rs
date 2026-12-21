@@ -103,6 +103,8 @@ impl App {
     pub(super) fn set_match_all(&mut self, si: usize) {
         let titles: Vec<(usize, String)> = self.sets[si].items.iter().enumerate().filter(|(_, it)| !it.heading && it.source.is_none()).map(|(i, it)| (i, it.title.clone())).collect();
         for (i, t) in titles {
+            // (the name without the key in brackets, the type after it or the other choice)
+            let t = crate::sets::bare_name(&t);
             if let Some((sc, _, src)) = self.set_candidates(&t, 1).into_iter().next() {
                 if sc >= 0.75 {
                     self.sets[si].items[i].source = Some(src);
@@ -159,6 +161,9 @@ impl App {
             if ui.add(egui::Button::new(RichText::new("📋 Paste a setlist").strong().color(Color32::BLACK)).fill(YOURS)).on_hover_text("Paste the list from the e-mail: one tune per line, \"First Set:\" lines become headings").clicked() {
                 self.set_pasting = !self.set_pasting;
             }
+            if ui.button("📥 Import a session's tune list").on_hover_text("Your session's tune spreadsheet, saved as text (File › Download › .tsv or .csv): every tune, its sets, its recordings and its ABC").clicked() {
+                crate::pick::request(crate::pick::Kind::TuneList, "A session's tune list", "Tune list", &["tsv", "csv", "txt"], false);
+            }
             if !self.sets.is_empty() {
                 if ui.button("🔎 Find missing tunes").on_hover_text("Look up every tune that hasn't got a chart yet (after you add files)").clicked() {
                     let c = self.set_cur;
@@ -172,6 +177,35 @@ impl App {
                 }
             }
         });
+        // a session's tune list, picked: every tune by type, and its sets
+        if let Some(f) = crate::pick::take(crate::pick::Kind::TuneList).and_then(|v| v.into_iter().next()) {
+            match std::fs::read(&f).map(|b| String::from_utf8_lossy(&b).to_string()) {
+                Ok(text) => {
+                    let tunes = sets::parse_tune_list(&text);
+                    if tunes.is_empty() {
+                        self.song_err = Some("No tunes in that file: it wants a heading row with a Tune column (and Type, Sets, YouTube, ABC if it has them)".into());
+                    } else {
+                        let name = if self.set_list_name.trim().is_empty() { f.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "My session".into()) } else { self.set_list_name.trim().to_string() };
+                        let first = self.sets.len();
+                        self.sets.extend(sets::sets_from_list(&name, &tunes));
+                        for c in first..self.sets.len() {
+                            self.set_match_all(c);
+                        }
+                        self.set_cur = first;
+                        self.song_err = None;
+                        let abc = tunes.iter().filter(|t| t.abc.is_some()).count();
+                        self.song_note = Some(format!("✓ {name}: {} tunes ({abc} with their notes on the list; the rest looked up)", tunes.len()));
+                    }
+                }
+                Err(e) => self.song_err = Some(format!("Couldn't read that file: {e}")),
+            }
+        }
+        if self.sets.is_empty() || self.set_pasting {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Session name for an imported tune list:").size(12.0).color(text_dim()));
+                ui.add(egui::TextEdit::singleline(&mut self.set_list_name).hint_text("e.g. Tranzac Irish Sessions").desired_width(240.0));
+            });
+        }
         if self.set_pasting || self.sets.is_empty() {
             ui.label(RichText::new("Paste the setlist (the tune names, one per line). Noodle looks each one up in your files (charts, MuseScore, MIDI), the klezmer collection and The Session.").size(12.0).color(text_dim()));
             ui.add(egui::TextEdit::multiline(&mut self.set_paste).desired_rows(8).desired_width(f32::INFINITY).hint_text("Setlist for Nov. 18th!\nFirst Set:\nGoldenshteyn Freylekhs No. 17\nAi Raci Ku Ne Draci\n…"));
@@ -260,6 +294,10 @@ impl App {
                             ui.label(title);
                             ui.label(RichText::new("not found").size(11.0).color(BAD));
                         }
+                    }
+                    for (k, l) in it.links.iter().enumerate() {
+                        let label = if l.contains("youtu") { "▶ YouTube" } else { "▶ Listen" };
+                        ui.hyperlink_to(RichText::new(if k == 0 { label.to_string() } else { format!("▶ {}", k + 1) }).size(11.5), l).on_hover_text(l);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.small_button("✕").on_hover_text("Take it out of the set").clicked() {

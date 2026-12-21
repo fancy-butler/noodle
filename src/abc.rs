@@ -430,7 +430,13 @@ fn field(p: &mut Parser, name: char, val: &str, info: &mut TuneInfo, qpm: &mut O
                     *qpm = Some(b * bl / 0.25);
                 }
             } else if let Ok(b) = v.trim().parse::<f64>() {
-                *qpm = Some(b * p.unit / 0.25);
+                // (a bare number counts the unit note: before an L: line, the usual eighth)
+                let unit = if p.unit > 0.0 { p.unit } else { 0.125 };
+                *qpm = Some(b * unit / 0.25);
+            }
+            // (nothing playable: no tempo at all rather than a frozen or runaway one)
+            if qpm.is_some_and(|q| !(10.0..=1000.0).contains(&q)) {
+                *qpm = None;
             }
         }
         'T' if info.title.is_empty() => info.title = val.to_string(),
@@ -770,6 +776,10 @@ pub fn to_song_opts(text: &str, bank: i32, program: i32, opts: Opts) -> Result<(
     let mut first_voice: Option<String> = None;
     let mut voice_ok = true;
     for raw in text.lines() {
+        // (a comment line, "%%partsbox 1", is skipped, not taken for the blank line that ends a tune)
+        if raw.trim_start().starts_with('%') {
+            continue;
+        }
         let line = raw.split('%').next().unwrap_or("");
         let t = line.trim();
         if t.is_empty() {
@@ -1209,7 +1219,7 @@ pub fn to_song_opts(text: &str, bank: i32, program: i32, opts: Opts) -> Result<(
     let has_backing = !backing.is_empty();
     let n_back = backing.len() as u32;
     notes.extend(backing);
-    notes.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap());
+    notes.sort_by(|a, b| a.start.total_cmp(&b.start));
     let mut evs = vec![
         SongEv { t: 0.0, ch: 0, st: 0xB0, d1: 0, d2: bank.clamp(0, 127) as u8 },
         SongEv { t: 0.0, ch: 0, st: 0xC0, d1: program.clamp(0, 127) as u8, d2: 0 },
@@ -1320,6 +1330,9 @@ mod tests {
 
     #[test]
     fn lengths_and_rhythm() {
+        // (a bare tempo before the unit note's line; a %% comment line inside the header)
+        assert!(to_song("X:1\nT:t\nQ: 360\nM:4/4\nL:1/8\nK:Am\nA2BA Bde^f|gedB AGE^F|\n", 0, 0).is_ok());
+        assert!(to_song("X:1\nT:t\nM:C\nL:1/8\nK:ADor\n%%partsbox 1\nP:A\n|:A2cA A2cA|GE DE G2 EG:|\n", 0, 0).is_ok());
         let (s, _) = to_song("X:1\nM:4/4\nL:1/8\nQ:1/4=120\nK:C\nC2 D E/ F/ G>A (3Bcd", 0, 0).unwrap();
         let st: Vec<f64> = s.notes.iter().map(|n| (n.start * 1000.0).round() / 1000.0).collect();
         // eighth = 0.25 s at 120 qpm
@@ -1422,6 +1435,7 @@ mod tests {
         assert_eq!(split_tunes("X:1\nT:a\nK:C\nC\n\nX:2\nT:b\nK:D\nD\n").len(), 2);
     }
 }
+
 
 #[cfg(test)]
 mod jam_probe {

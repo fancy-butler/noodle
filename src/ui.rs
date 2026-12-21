@@ -256,6 +256,7 @@ pub struct App {
     sets: Vec<crate::sets::Set>,
     set_cur: usize,
     set_paste: String,
+    set_list_name: String,
     set_pasting: bool,
     /// item whose "find" list is open, and its search text
     set_find: Option<usize>,
@@ -1054,6 +1055,7 @@ impl App {
             sets: crate::sets::load(),
             set_cur: 0,
             set_paste: String::new(),
+            set_list_name: String::new(),
             set_pasting: false,
             set_find: None,
             set_find_q: String::new(),
@@ -2412,6 +2414,11 @@ impl eframe::App for App {
                             (1, Some(&t)) => {
                                 self.s.tunes_lib = t == 0;
                                 self.tunes_prac = t == 2;
+                                self.tunes_sheets = t == 3;
+                                // "1,0,5": the library's Sets
+                                if let Some(&tt) = n.get(2) {
+                                    self.tune_tab = tt;
+                                }
                             }
                             (2, Some(&t)) => self.s.learn_tab = t,
                             (3, Some(&t)) => self.s.setup_tab = t,
