@@ -1277,6 +1277,13 @@ impl App {
         // pick the soundfont: last used if it still exists, else the best one found
         let pick = app.s.soundfont.clone().filter(|p| p.exists()).or_else(|| app.sf_paths.first().cloned());
         match pick {
+            // only the starter bank (a fresh phone): play it now, and fetch the recommended bank
+            // meanwhile, which takes over when it lands
+            Some(p) if app.s.soundfont.is_none() && sounds::is_starter(&p) && !crate::packs::installed(&crate::packs::PACKS[0]) => {
+                app.load_sf(p);
+                app.sf_auto = true;
+                app.dl.start(crate::packs::PACKS[0], app.egui_ctx.clone());
+            }
             Some(p) => app.load_sf(p),
             // a fresh install with no sound bank anywhere (Arch, CachyOS and friends ship none):
             // fetch the recommended free one straight away rather than greet you with silence
@@ -1384,6 +1391,8 @@ impl App {
         let gu = PACKS[0];
         match self.dl.status(gu.name) {
             Some(Status::Done(_)) | None if self.loading.is_none() => self.sf_auto = false,
+            // (with the starter sounds playing, a failed fetch is no emergency: try again later)
+            Some(Status::Failed(_)) if self.sf_current.as_deref().is_some_and(sounds::is_starter) => self.sf_auto = false,
             Some(Status::Failed(e)) => {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(format!("No sound bank yet, and getting one failed ({e}).")).color(BAD));
@@ -1403,7 +1412,11 @@ impl App {
             _ => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(RichText::new("Getting your sounds ready — downloading the free GeneralUser GS sound bank (about 30 MB, first start only)…").color(YOURS));
+                    if self.sf_current.as_deref().is_some_and(sounds::is_starter) {
+                        ui.label(RichText::new("Playing the starter sounds; the better free bank, GeneralUser GS, is downloading (about 30 MB, first start only) and takes over when it's here…").size(12.0).color(text_dim()));
+                    } else {
+                        ui.label(RichText::new("Getting your sounds ready — downloading the free GeneralUser GS sound bank (about 30 MB, first start only)…").color(YOURS));
+                    }
                 });
             }
         }
@@ -2734,6 +2747,8 @@ impl eframe::App for App {
             self.set_page(3);
         }
         self.dock = None;
+        let acc_full = page == 0 && self.acc_mode && self.s.acc_full;
+        if !acc_full {
         egui::TopBottomPanel::top("header").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin::symmetric(10, 8))).show(ctx, |ui| {
             self.header(ui);
             if page == 0 && !self.acc_mode && !self.oc_mode && !self.uil_mode && self.s.play_view != 5 {
@@ -2746,8 +2761,10 @@ impl eframe::App for App {
                 ui.label(RichText::new(e).color(BAD));
             }
         });
+        }
         if page == 0 && self.acc_mode {
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(10, 6))).show(ctx, |ui| {
+            let m = if acc_full { 2 } else { 10 };
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(m, if acc_full { 2 } else { 6 }))).show(ctx, |ui| {
                 let rect = ui.available_rect_before_wrap();
                 ui.allocate_rect(rect, Sense::hover());
                 self.acc_screen(ui, rect);

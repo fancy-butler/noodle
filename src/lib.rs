@@ -329,6 +329,28 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
         let _ = std::fs::write(sounds::user_dir().join("last-crash.txt"), format!("Noodle {VERSION} · thread {th}\n{info}\n\n{bt}"));
     }));
     platform::ACTIVITY.store(app.activity_as_ptr(), std::sync::atomic::Ordering::Relaxed);
+    // the starter sound bank inside the APK, out where the bank list finds it (once)
+    {
+        let dir = sounds::user_dir().join("soundfonts");
+        let _ = std::fs::create_dir_all(&dir);
+        let am = app.asset_manager();
+        for (asset, name) in [(c"soundfonts/TimGM6mb.sf2", "TimGM6mb.sf2"), (c"soundfonts/TimGM6mb-LICENSE.txt", "TimGM6mb-LICENSE.txt")] {
+            let to = dir.join(name);
+            if to.exists() {
+                continue;
+            }
+            if let Some(mut a) = am.open(asset) {
+                let mut b = Vec::new();
+                if std::io::Read::read_to_end(&mut a, &mut b).is_ok() && !b.is_empty() {
+                    // (whole or not at all: written aside, then put in place)
+                    let tmp = dir.join(format!("{name}.part"));
+                    if std::fs::write(&tmp, &b).is_ok() {
+                        let _ = std::fs::rename(&tmp, &to);
+                    }
+                }
+            }
+        }
+    }
     let handles = start_engine();
     let options = eframe::NativeOptions { android_app: Some(app), ..Default::default() };
     let res = eframe::run_native("Noodle", options, Box::new(move |cc| Ok(Box::new(ui::App::new(cc, handles)))));

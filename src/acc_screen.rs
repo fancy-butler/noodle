@@ -717,7 +717,7 @@ impl App {
         let mut leave = false;
         // Pocket keeps one short header (the box, its registers, ⚙) so the buttons get the screen;
         // ⚙ brings the full header back
-        let compact = self.pocket_now && !self.acc.as_ref().unwrap().more;
+        let compact = (self.pocket_now || self.s.acc_full) && !self.acc.as_ref().unwrap().more;
         let top = Rect::from_min_size(rect.min, Vec2::new(rect.width(), if self.pocket_now { 40.0 } else { 34.0 }));
         let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(top).layout(egui::Layout::left_to_right(egui::Align::Center)));
         let mut pocket_reg: Option<usize> = None;
@@ -742,6 +742,9 @@ impl App {
             });
             if ui.add(egui::Button::new(RichText::new("▦").size(17.0)).min_size(Vec2::new(40.0, 36.0))).on_hover_text("All the boxes, with a picture of each and ▶ to hear it").clicked() {
                 self.acc.as_mut().unwrap().gallery = true;
+            }
+            if ui.add(egui::Button::new(RichText::new("⛶").size(17.0)).selected(self.s.acc_full).min_size(Vec2::new(40.0, 36.0))).on_hover_text(if self.s.acc_full { "Bring Noodle's bars back" } else { "Full screen: just the accordion, Noodle's bars hidden" }).clicked() {
+                self.s.acc_full = !self.s.acc_full;
             }
             let ed = self.acc.as_ref().unwrap().edit;
             if ui.add(egui::Button::new(RichText::new("✥").size(17.0)).selected(ed).min_size(Vec2::new(40.0, 36.0))).on_hover_text("Lay out the buttons: pinch to size, drag to move, spacing").clicked() {
@@ -864,8 +867,14 @@ impl App {
             ui.selectable_value(&mut self.s.acc_round, true, "Buttons");
             ui.label(RichText::new("Look").size(12.0).color(text_dim()));
             ui.separator();
-            ui.toggle_value(&mut self.s.acc_space_pull, "Space = pull").on_hover_text("Off: hold Space to push, let go to pull. On: the other way round.");
+            if ui.button("⛶ Full screen").on_hover_text("Just the accordion: Noodle's bars hidden (⛶ in the accordion's bar brings them back)").clicked() {
+                self.s.acc_full = true;
+            }
             ui.separator();
+            if self.acc_inst().kind == Kind::Diatonic {
+                ui.toggle_value(&mut self.s.acc_space_pull, "Space = pull").on_hover_text("Off: hold Space to push, let go to pull. On: the other way round.");
+                ui.separator();
+            }
             egui::ComboBox::from_id_salt("acc_spell")
                 .selected_text(["C♯ E♭ F♯ A♭ B♭", "Row's key", "All ♯", "All ♭"][self.s.acc_spell.min(3) as usize])
                 .width(118.0)
@@ -962,7 +971,9 @@ impl App {
         let width_u = x_max - x_min;
         // Pocket: no F-key row (the registers are in the header) and no keyboard-hint line
         let yoff = if self.pocket_now { 0.9 } else { 0.0 };
-        let height_u = if round_look { 5.45 + 1.0 - shift } else { 6.75 } - if self.pocket_now { yoff + 0.45 } else { 0.0 };
+        // (and a box with no push and pull has no bellows bar: its row goes to the buttons too)
+        let no_bar = if self.acc_inst().kind == Kind::Diatonic { 0.0 } else { 0.95 };
+        let height_u = if round_look { 5.45 + 1.0 - shift } else { 6.75 } - if self.pocket_now { yoff + 0.45 } else { 0.0 } - no_bar;
         let u = (area.width() / width_u).min(area.height() / height_u).min(150.0);
         // in Pocket (a short, wide phone) the height sets the button size and the columns spread
         // to the screen's edges: round buttons stay round, just further apart
@@ -1405,9 +1416,10 @@ impl App {
                 p.text(r.center(), Align2::CENTER_CENTER, format!("← → move basses\n(centre {})", acc::NAMES[center as usize]), FontId::proportional(u * 0.15), text_dim());
             }
         }
-        // the space bar is the bellows
-        let bellows_touched;
-        {
+        // the space bar is the bellows (on a box that plays the same note either way, a chromatic,
+        // there's no push and pull to show or to work: no bar)
+        let mut bellows_touched = false;
+        if bisonoric {
             let r = key_rect(3.6, 4.95, 7.2, 1.0);
             bellows_touched = fingers.iter().any(|f| r.contains(*f));
             if round {
@@ -1463,7 +1475,7 @@ impl App {
         }
         // fingers (or the mouse): on a touch screen, a finger on the bellows bar works it like
         // the space bar (hold = push, or pull if that's how it's set)
-        if self.touch_seen {
+        if self.touch_seen && bisonoric {
             let push = bellows_touched != self.s.acc_space_pull;
             self.acc_bellows(push);
         }

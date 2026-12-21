@@ -176,6 +176,8 @@ pub struct Settings {
     pub chord_beats: u8,
     pub sheet_font: f32,
     pub sheet_boxes: bool,
+    /// the accordion full screen, Noodle's bars hidden
+    pub acc_full: bool,
     /// Pocket: the instruments played lately (tab numbers, newest first), for quick switching
     pub pocket_recent: Vec<u8>,
     /// Pocket: each instrument's own sound (tab, bank, program), so the stylophone's buzz stays
@@ -647,6 +649,7 @@ impl Default for Settings {
             chord_beats: 4,
             sheet_font: 17.0,
             sheet_boxes: true,
+            acc_full: false,
             pocket_recent: Vec::new(),
             surf_sound: Vec::new(),
             stylo_kept: false,

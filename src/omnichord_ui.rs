@@ -15,7 +15,6 @@ const KINDS: [(&str, &str, &[u8]); 3] = [("Major", "", &[0, 4, 7]), ("Minor", "m
 const PLATES: [(&str, u8); 3] = [("13", 13), ("19", 19), ("26", 26)];
 
 const PLATE: Color32 = Color32::from_rgb(0x2b, 0x30, 0x38);
-const CREAM: Color32 = Color32::from_rgb(0xee, 0xe6, 0xd2);
 
 impl App {
     pub(super) fn pocket_omnichord(&mut self, ui: &mut egui::Ui) {
@@ -111,12 +110,20 @@ impl App {
             let down = held.contains(&i);
             let chosen = self.s.omni_root == root && self.s.omni_kind == kind;
             let c = row_cols[kind as usize % 3];
-            let fill = if down { YOURS } else if chosen { c } else { CREAM };
+            // each root its own colour, a rainbow round the circle of fifths (neighbouring chords
+            // look alike, as they sound): major pale, minor deeper, sevenths deepest
+            let ci = ROOTS_5THS.iter().position(|x| *x == root).unwrap_or(0);
+            let (s, v) = [(0.32, 0.97), (0.5, 0.88), (0.62, 0.8)][kind as usize % 3];
+            let tint: Color32 = egui::ecolor::Hsva::new(ci as f32 / 12.0, s, v, 1.0).into();
+            let fill = if down { YOURS } else { tint };
             p.rect_filled(*r, 7.0, Color32::from_black_alpha(90));
             p.rect_filled(r.translate(Vec2::new(0.0, -2.0)), 7.0, fill);
+            if chosen && !down {
+                p.rect_stroke(r.translate(Vec2::new(0.0, -2.0)), 7.0, Stroke::new(3.5_f32, YOURS), egui::StrokeKind::Inside);
+            }
             // a coloured stripe on top says which row (major, minor, 7th)
             let stripe = Rect::from_min_size(r.min + Vec2::new(4.0, 2.0), Vec2::new(r.width() - 8.0, 4.0));
-            p.rect_filled(stripe, 2.0, if chosen || down { Color32::from_black_alpha(80) } else { c });
+            p.rect_filled(stripe, 2.0, if down { Color32::from_black_alpha(80) } else { c });
             let name = format!("{}{}", ROOT_NAMES[root as usize], KINDS[kind as usize].1);
             p.text(r.center() - Vec2::new(0.0, 1.0), Align2::CENTER_CENTER, name, FontId::proportional((bw * 0.3).clamp(11.0, 18.0)), Color32::from_rgb(0x20, 0x20, 0x20));
         }

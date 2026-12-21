@@ -227,9 +227,14 @@ pub fn find_soundfonts() -> Vec<PathBuf> {
         seen.push((real, name, len));
         true
     });
-    // biggest first — usually the best-sounding one
-    v.sort_by_key(|p| std::cmp::Reverse(std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)));
+    // biggest first — usually the best-sounding one (the starter bank last whatever its size)
+    v.sort_by_key(|p| (is_starter(p), std::cmp::Reverse(std::fs::metadata(p).map(|m| m.len()).unwrap_or(0))));
     v
+}
+
+/// The small bank Noodle comes with on a phone, to play from the first moment (TimGM6mb).
+pub fn is_starter(p: &Path) -> bool {
+    p.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().starts_with("timgm6mb"))
 }
 
 /// What a sound bank is, in a line, for the Bank list.
@@ -242,7 +247,7 @@ pub fn bank_blurb(path: &Path) -> &'static str {
     } else if n.contains("fluidr3") {
         "FluidR3 GM: the standard free General MIDI set"
     } else if n.contains("timgm") || n.contains("timidity") {
-        "TimGM6mb: tiny and old; use another if you have one"
+        "TimGM6mb: tiny and old, the starter sounds; use another if you have one"
     } else if n.contains("musescore_general") || n.contains("musescore general") || n.contains("mscore") {
         "MuseScore General: MuseScore's own bank"
     } else {

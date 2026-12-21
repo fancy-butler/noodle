@@ -371,7 +371,10 @@ impl App {
 
     pub(super) fn pocket(&mut self, ctx: &egui::Context) {
         self.dock = None;
+        // the accordion, full screen: none of Noodle round it (its own bar has ⛶ to come back)
+        let acc_full = self.s.acc_full && self.s.pocket_tab == 3 && !self.pocket.gallery;
         // ---- the top: sound, note, chord, sustain, MIDI, the way out --------------------------
+        if !acc_full {
         egui::TopBottomPanel::top("pocket_top").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin::symmetric(8, 6))).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("NOODLE").size(18.0).color(Color32::from_rgb(0xff, 0x8c, 0x2a)).strong());
@@ -434,6 +437,7 @@ impl App {
                 });
             });
         });
+        }
         if self.pocket.shape_open {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::same(12))).show(ctx, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
@@ -472,7 +476,9 @@ impl App {
             self.pocket_gallery(ctx);
             return;
         }
-        self.pocket_bar(ctx);
+        if !acc_full {
+            self.pocket_bar(ctx);
+        }
         // the tab's own state, kept right whichever way we got here
         let tab = self.s.pocket_tab;
         // the scale picked here is the arp's mode for Mode chord / Mode run too
