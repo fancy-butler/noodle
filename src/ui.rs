@@ -333,6 +333,13 @@ pub struct App {
     touches: std::collections::HashMap<u64, Pos2>,
     /// fingers that landed on a menu (or while one was open): not the instrument's
     touch_menu: std::collections::HashSet<u64>,
+    /// the Page view's line now playing (to keep it in view as it moves on)
+    page_line: Option<usize>,
+    /// each Page line's mapping from x to time, as last drawn: (rect, x of its start, px per s, start)
+    page_map: std::cell::RefCell<Vec<(Rect, f32, f64, f64)>>,
+    /// the Page view's loop: from the note you tapped to the end of the one you held
+    page_loop: Option<(f64, f64)>,
+    page_from: f64,
     /// each finger's pressure, where the screen reports it (0..1)
     touch_force: std::collections::HashMap<u64, f32>,
     pocket: pocket_ui::Pocket,
@@ -1113,6 +1120,10 @@ impl App {
             touch_seen: false,
             touches: Default::default(),
             touch_menu: Default::default(),
+            page_line: None,
+            page_map: Default::default(),
+            page_loop: None,
+            page_from: 0.0,
             touch_force: Default::default(),
             pocket: Default::default(),
             pocket_now: false,

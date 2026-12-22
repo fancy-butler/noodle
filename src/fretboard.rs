@@ -43,6 +43,44 @@ pub const INSTRUMENTS: &[Strung] = &[
     Strung { name: "Octave mandolin (G D A E)", strings: &[43, 50, 57, 64], frets: 15, fretted: true, mute_bass: false, chords: true, note: "An octave below the mandolin: mandolin shapes, a deeper sound." },
 ];
 
+/// A melody as tab: for each note (written pitch, moved by `shift` semitones to where the
+/// instrument plays it, and up an octave at a time if it's under the lowest string), the string
+/// and fret — low on the neck, near where the hand already is, an open string when it's there.
+pub fn tab_frets(keys: &[u8], strings: &[u8], shift: i32) -> Vec<(usize, u8)> {
+    let low = *strings.iter().min().unwrap_or(&40) as i32;
+    let mut hand: i32 = 0;
+    keys.iter()
+        .map(|&k| {
+            let mut k = k as i32 + shift;
+            while k < low {
+                k += 12;
+            }
+            let best = strings
+                .iter()
+                .enumerate()
+                .filter_map(|(si, &o)| {
+                    let f = k - o as i32;
+                    (0..=15).contains(&f).then(|| {
+                        // (an open string costs nothing and doesn't move the hand; past the 7th
+                        // fret, a bit more for each, as players stay low)
+                        let cost = if f == 0 { 0.0 } else { (f - hand).abs() as f32 * 0.6 + f as f32 * 0.35 + if f > 7 { (f - 7) as f32 } else { 0.0 } };
+                        (cost, si, f)
+                    })
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            match best {
+                Some((_, si, f)) => {
+                    if f > 0 {
+                        hand = f;
+                    }
+                    (si, f as u8)
+                }
+                None => (strings.len() - 1, 0),
+            }
+        })
+        .collect()
+}
+
 /// Every place a note can be played: (string index, fret).
 /// Tunings people actually use, per instrument (the first is the instrument's own).
 pub fn tunings(ii: usize) -> &'static [(&'static str, &'static [u8])] {
@@ -451,6 +489,16 @@ fn judge(inst: &Strung, sh: &Shape, root_pc: u8, tones: &[i32]) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tenor_banjo_tab_of_the_maid_behind_the_bar() {
+        // Irish GDAE tenor banjo, an octave under the tune: F#4 A4 A4 B4 A4 F#4 E4 D4 (as written)
+        // → D string 4, A string 0 0 2 0, D 4 2 0 (as printed tabs have it)
+        let s = tunings(15).iter().find(|t| t.0.contains("G D A E")).unwrap().1;
+        let v = tab_frets(&[66, 69, 69, 71, 69, 66, 64, 62], s, -12);
+        let frets: Vec<u8> = v.iter().map(|x| x.1).collect();
+        assert_eq!(frets, vec![4, 0, 0, 2, 0, 4, 2, 0]);
+    }
 
     #[test]
     fn bouzouki_d_is_the_open_drone() {

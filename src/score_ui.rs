@@ -212,7 +212,7 @@ impl App {
                 for (i, (role, st, ch)) in staves.iter().enumerate() {
                     let r = Rect::from_min_size(Pos2::new(rect.left(), rect.top() + i as f32 * h), Vec2::new(rect.width(), h));
                     let mk: &[(f64, f64, u8, crate::ornament::Mark)] = a.marks.get(&ch).map(|v| v.as_slice()).unwrap_or(&[]);
-                    self.score_staff(ui, r, Some(st), pos, i == 0, Some(role), mk);
+                    self.score_staff(ui, r, Some(st), pos, i == 0, Some(role), mk, None);
                     if i > 0 {
                         ui.painter().line_segment([r.left_top(), r.right_top()], Stroke::new(1.0_f32, text_dim().gamma_multiply(0.4)));
                     }
@@ -221,17 +221,30 @@ impl App {
             }
         }
         let song = self.song.clone();
-        self.score_staff(ui, rect, song.as_ref(), self.view_pos(), true, None, &self.orn_marks);
+        self.score_staff(ui, rect, song.as_ref(), self.view_pos(), true, None, &self.orn_marks, None);
     }
 
     /// One staff (or grand staff) of `song`, scrolling with `pos`. `primary`: the tune's own
     /// staff, with its ornaments, chord names and your part; a part of an arrangement otherwise.
-    pub(super) fn score_staff(&self, ui: &mut egui::Ui, rect: Rect, song_in: Option<&Arc<Song>>, pos_in: f64, primary: bool, title: Option<&str>, marks: &[(f64, f64, u8, crate::ornament::Mark)]) {
+    /// `window`: a printed line of the page, (from, to) in seconds — whole bars laid out across
+    /// the line, nothing scrolling, nothing you play drawn over it; with a tab line under it when
+    /// the Page view has an instrument for one.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn score_staff(&self, ui: &mut egui::Ui, rect: Rect, song_in: Option<&Arc<Song>>, pos_in: f64, primary: bool, title: Option<&str>, marks: &[(f64, f64, u8, crate::ornament::Mark)], window: Option<(f64, f64)>) {
         let song_opt: Option<Arc<Song>> = song_in.cloned();
         let song_user = if primary && title.is_none() { self.song_user } else { 0 };
         let painter = ui.painter_at(rect);
         let dark = self.s.score_dark;
         painter.rect_filled(rect, 0.0, if dark { Color32::from_rgb(0x14, 0x17, 0x1c) } else { Color32::from_rgb(0xf3, 0xef, 0xe6) });
+        // the tab line, under the staff
+        let tab = window.and(self.tab_strings());
+        let (rect, tab_rect) = match &tab {
+            Some((s, _)) => {
+                let th = (s.len() as f32 * 13.0 + 18.0).min(rect.height() * 0.45);
+                (Rect::from_min_max(rect.min, Pos2::new(rect.right(), rect.bottom() - th)), Some(Rect::from_min_max(Pos2::new(rect.left(), rect.bottom() - th), rect.max)))
+            }
+            None => (rect, None),
+        };
         let ink = if dark { Color32::from_rgb(0xd6, 0xdb, 0xe3) } else { Color32::from_rgb(0x1c, 0x1c, 0x22) };
         if let Some(t) = title {
             painter.text(rect.left_top() + Vec2::new(16.0, 4.0), Align2::LEFT_TOP, t, FontId::proportional(12.5), ink.gamma_multiply(0.8));
@@ -331,7 +344,7 @@ impl App {
             }
         }
         // time signature (from the tune's M: line), after the key signature
-        let meter = self.tune_info.as_ref().map(|i| i.meter.trim().to_string()).filter(|m| !m.is_empty() && m != "none");
+        let meter = self.tune_info.as_ref().map(|i| i.meter.trim().to_string()).filter(|m| !m.is_empty() && m != "none").filter(|_| window.is_none_or(|w| w.0 < 1e-3));
         let ts_w = if meter.is_some() { sp * 2.4 } else { 0.0 };
         if let Some(m) = &meter {
             let x = left + sp * 4.0 + n_sig as f32 * sp * 1.0 + if n_sig > 0 { sp * 0.6 } else { 0.0 } + sp * 0.9;
@@ -349,12 +362,23 @@ impl App {
             }
         }
         let has_song = song_opt.is_some();
-        let now_x = if has_song { left + (right - left) * 0.3 } else { right - 60.0 };
+        let mut now_x = if has_song { left + (right - left) * 0.3 } else { right - 60.0 };
         // room by the beat, not the second: a quarter note gets ~6 staff spaces at any tempo
         let beat_qpm = song_opt.as_ref().map(|s| s.qpm).unwrap_or_else(|| self.p.bpm.get()).clamp(30.0, 300.0);
-        let px_per_s = ((sp * 6.0 * beat_qpm / 60.0) as f64).max(90.0);
+        let mut px_per_s = ((sp * 6.0 * beat_qpm / 60.0) as f64).max(90.0);
         let clip_left = left + sp * 4.0 + n_sig as f32 * sp * 1.0 + if n_sig > 0 { sp * 0.8 } else { 0.0 } + ts_w;
-        painter.line_segment([Pos2::new(now_x, y_of(14)), Pos2::new(now_x, y_of(-14))], Stroke::new(1.5_f32, LIVE.gamma_multiply(0.5)));
+        let pos_in = if let Some((t0, t1)) = window {
+            // the line's bars from its start to its end
+            now_x = clip_left + sp * 1.6;
+            px_per_s = ((right - sp * 0.2 - now_x) as f64 / (t1 - t0).max(0.1)).max(1.0);
+            // the end of the line is a bar line
+            painter.line_segment([Pos2::new(right, y_of(10)), Pos2::new(right, y_of(bottom_line))], Stroke::new(1.2_f32, ink.gamma_multiply(0.75)));
+            t0
+        } else {
+            painter.line_segment([Pos2::new(now_x, y_of(14)), Pos2::new(now_x, y_of(-14))], Stroke::new(1.5_f32, LIVE.gamma_multiply(0.5)));
+            pos_in
+        };
+        let in_window = |t: f64| window.is_none_or(|(a, b)| t >= a - 1e-4 && t < b - 1e-4);
 
         // note values: how many quarter notes a duration is, to the nearest written value
         // (whole, dotted half, half, dotted quarter, quarter, dotted eighth, eighth, sixteenth)
@@ -478,7 +502,7 @@ impl App {
             let ahead = ((right - now_x) as f64) / px_per_s;
             for b in song.bars.iter() {
                 let x = now_x + ((*b - pos) * px_per_s) as f32;
-                if x > clip_left && x < right {
+                if x > clip_left && x < right && window.is_none_or(|(a, _)| *b > a + 1e-3) {
                     painter.line_segment([Pos2::new(x - sp * 0.9, y_of(10)), Pos2::new(x - sp * 0.9, y_of(bottom_line))], Stroke::new(1.2_f32, ink.gamma_multiply(0.75)));
                 }
             }
@@ -486,7 +510,7 @@ impl App {
                 let shift = self.song_key + woff;
                 for (t, name) in info.chords.iter() {
                     let x = now_x + ((*t - pos) * px_per_s) as f32;
-                    if x > clip_left && x < right {
+                    if x > clip_left && x < right && in_window(*t) {
                         painter.text(Pos2::new(x - sp * 0.6, y_of(16)), Align2::LEFT_BOTTOM, theory::transpose_chord(name, shift, speller.table[10].acc < 0), FontId::proportional((sp * 1.5).clamp(12.0, 20.0)), ink.gamma_multiply(0.85));
                     }
                 }
@@ -504,6 +528,9 @@ impl App {
                 if melody_only && n.ch != 0 && song_user & (1 << n.ch) == 0 {
                     continue;
                 }
+                if !in_window(n.start) {
+                    continue;
+                }
                 let yours = song_user & (1 << n.ch) != 0;
                 if song_user != 0 && !yours {
                     continue; // only show your part when you've picked one
@@ -512,6 +539,34 @@ impl App {
                 let xe = now_x + ((n.end - pos) * px_per_s) as f32;
                 let col = if yours { if dark { YOURS } else { Color32::from_rgb(0xb0, 0x7a, 0x00) } } else { ink };
                 vis.push((n.start, n.key, x, xe, col, ((n.end - n.start) as f32 * song.qpm / 60.0).max(0.01)));
+            }
+            // the tab: each melody note's fret, on its string
+            if let (Some(tr), Some((strings, shift))) = (tab_rect, &tab) {
+                let n = strings.len();
+                let gap = ((tr.height() - 14.0) / n as f32).min(13.0);
+                let y_s = |i: usize| tr.top() + 8.0 + gap * (n - 1 - i) as f32;
+                for i in 0..n {
+                    painter.line_segment([Pos2::new(left, y_s(i)), Pos2::new(right, y_s(i))], Stroke::new(1.0_f32, ink.gamma_multiply(0.55)));
+                }
+                painter.line_segment([Pos2::new(left, y_s(n - 1)), Pos2::new(left, y_s(0))], Stroke::new(2.0_f32, ink));
+                painter.line_segment([Pos2::new(right, y_s(n - 1)), Pos2::new(right, y_s(0))], Stroke::new(1.2_f32, ink.gamma_multiply(0.75)));
+                let mid = (y_s(n - 1) + y_s(0)) / 2.0;
+                painter.text(Pos2::new(left + 6.0, mid), Align2::LEFT_CENTER, "TAB", FontId::monospace((gap * 1.05).clamp(9.0, 13.0)), ink.gamma_multiply(0.8));
+                for b in song.bars.iter() {
+                    let x = now_x + ((*b - pos) * px_per_s) as f32;
+                    if x > clip_left && x < right && window.is_none_or(|(a, _)| *b > a + 1e-3) {
+                        painter.line_segment([Pos2::new(x - sp * 0.9, y_s(n - 1)), Pos2::new(x - sp * 0.9, y_s(0))], Stroke::new(1.0_f32, ink.gamma_multiply(0.6)));
+                    }
+                }
+                let keys: Vec<u8> = vis.iter().map(|v| v.1).collect();
+                let bg = if dark { Color32::from_rgb(0x14, 0x17, 0x1c) } else { Color32::from_rgb(0xf3, 0xef, 0xe6) };
+                for (v, (si, fret)) in vis.iter().zip(crate::fretboard::tab_frets(&keys, strings, *shift)) {
+                    let (x, y) = (v.2, y_s(si));
+                    let f = FontId::proportional((gap * 1.05).clamp(10.0, 14.0));
+                    let g = painter.layout_no_wrap(fret.to_string(), f, ink);
+                    painter.rect_filled(Rect::from_center_size(Pos2::new(x, y), g.size() + Vec2::new(3.0, 0.0)), 2.0, bg);
+                    painter.galley(Pos2::new(x - g.size().x / 2.0, y - g.size().y / 2.0), g, ink);
+                }
             }
             // beam eighths and shorter together a beat at a time (a dotted crotchet in 6/8, 9/8, 12/8),
             // as printed music does; a tune's melody needs no duration bars on top of that
@@ -663,6 +718,23 @@ impl App {
                 }
             }
         }
+        if let Some((a, b)) = window {
+            self.page_map.borrow_mut().push((rect, now_x, px_per_s, a));
+            // the loop, tinted
+            if let Some((la, lb)) = self.page_loop {
+                let (x0, x1) = (now_x + ((la.max(a) - a) * px_per_s) as f32, now_x + ((lb.min(b) - a) * px_per_s) as f32);
+                if lb > a && la < b && x1 > x0 {
+                    painter.rect_filled(Rect::from_x_y_ranges(x0 - sp..=x1 - sp * 0.5, y_of(13)..=y_of(-1)), 4.0, YOURS.gamma_multiply(0.14));
+                }
+            }
+            // on the page: where the tune is, a line through the bar it's playing
+            let at = self.p.song_pos.get() as f64;
+            if self.p.song_playing.load(Relaxed) && at >= a && at < b {
+                let x = now_x + ((at - a) * px_per_s) as f32;
+                painter.line_segment([Pos2::new(x, y_of(12)), Pos2::new(x, y_of(0))], Stroke::new(2.5_f32, LIVE.gamma_multiply(0.7)));
+            }
+            return;
+        }
         // what you play: notes pressed together (within 80 ms, same source) are one chord — one
         // x, one stem, one note value — not a row of separate notes
         let qpm = self.p.bpm.get().max(30.0);
@@ -742,6 +814,122 @@ impl App {
         if let Some((big, small)) = theory::name_chord(&keys, &speller) {
             painter.text(Pos2::new(left + sp * 5.0, rect.top() + 4.0), Align2::LEFT_TOP, big, FontId::proportional(26.0), ink);
             painter.text(Pos2::new(left + sp * 5.0, rect.top() + 34.0), Align2::LEFT_TOP, small, FontId::proportional(12.0), ink.gamma_multiply(0.6));
+        }
+    }
+
+    /// The Page view's tab instrument, as (open strings, octave to write the melody at): none
+    /// unless one's chosen. Instruments pitched an octave below the tune (tenor banjo in GDAE,
+    /// bouzouki, guitar, octave mandolin) play it an octave down, as their tab is written.
+    pub(super) fn tab_strings(&self) -> Option<(Vec<u8>, i32)> {
+        let ii = self.s.tab_inst as usize;
+        if ii >= crate::fretboard::INSTRUMENTS.len() {
+            return None;
+        }
+        let tunings = crate::fretboard::tunings(ii);
+        let s: Vec<u8> = tunings.get(self.s.tab_tuning as usize).map(|t| t.1).unwrap_or(crate::fretboard::INSTRUMENTS[ii].strings).to_vec();
+        // (a 5-string banjo's short g string isn't fretted: tab its four long ones)
+        let s: Vec<u8> = if ii == 12 { s[1..].to_vec() } else { s };
+        let low = *s.iter().min()?;
+        Some((s, if low < 55 { -12 } else { 0 }))
+    }
+
+    /// 📄 Page: the tune as printed music — whole lines of bars, its chords over them, a tab line
+    /// under each for the instrument you pick; the line playing marked, and kept in view.
+    pub(super) fn page_view(&mut self, ui: &mut egui::Ui, rect: Rect) {
+        let Some(song) = self.song.clone() else {
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, "Load a tune (Tunes › Library) to see it here as a page", FontId::proportional(16.0), text_dim());
+            return;
+        };
+        // the bar starts, and where the music ends
+        let end = song.notes.iter().filter(|n| n.ch != 9).map(|n| n.end).fold(0.0f64, f64::max);
+        let mut starts: Vec<f64> = std::iter::once(0.0).chain(song.bars.iter().copied().filter(|b| *b > 0.05 && *b < end - 0.05)).collect();
+        starts.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+        let per = if rect.width() > 900.0 { 4 } else if rect.width() > 520.0 { 3 } else { 2 };
+        // (a pickup bar shares the first line with the bars after it)
+        let pickup = starts.len() > 1 && song.bars.first().is_some_and(|b| *b > 0.05) && {
+            let full = starts.get(2).map(|s| s - starts[1]).unwrap_or(1.0);
+            starts[1] - starts[0] < full * 0.75
+        };
+        let mut lines: Vec<(f64, f64)> = Vec::new();
+        let mut i = 0;
+        while i < starts.len() {
+            let n = if i == 0 && pickup { per + 1 } else { per };
+            let j = (i + n).min(starts.len());
+            lines.push((starts[i], if j < starts.len() { starts[j] } else { end }));
+            i = j;
+        }
+        let tab = self.tab_strings().is_some();
+        let line_h = if tab { 190.0 } else { 128.0 };
+        let at = self.p.song_pos.get() as f64;
+        let playing = self.p.song_playing.load(Relaxed);
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        let bg = if self.s.score_dark { Color32::from_rgb(0x14, 0x17, 0x1c) } else { Color32::from_rgb(0xf3, 0xef, 0xe6) };
+        child.painter().rect_filled(rect, 0.0, bg);
+        egui::ScrollArea::vertical().id_salt("page_view").auto_shrink([false, false]).show(&mut child, |ui| {
+            let ink = if self.s.score_dark { Color32::from_rgb(0xd6, 0xdb, 0xe3) } else { Color32::from_rgb(0x1c, 0x1c, 0x22) };
+            ui.add_space(10.0);
+            ui.vertical_centered(|ui| {
+                ui.label(RichText::new(&song.name).size(22.0).color(ink).strong());
+                if let Some(info) = &self.tune_info {
+                    let sub = [info.rhythm.as_str(), info.key_label.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ");
+                    if !sub.is_empty() {
+                        ui.label(RichText::new(sub).size(13.0).color(ink.gamma_multiply(0.7)));
+                    }
+                }
+            });
+            ui.add_space(4.0);
+            let w = ui.available_width();
+            self.page_map.borrow_mut().clear();
+            // the melody's notes, to tap
+            let starts: Vec<(f64, f64)> = song.notes.iter().filter(|n| n.ch == 0).map(|n| (n.start, n.end)).collect();
+            for (k, (a, b)) in lines.iter().enumerate() {
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(w, line_h), egui::Sense::click_and_drag());
+                if ui.is_rect_visible(r) {
+                    let marks = self.orn_marks.clone();
+                    self.score_staff(ui, r, Some(&song), *a, true, None, &marks, Some((*a, *b)));
+                }
+                // tap a note: play from it; hold one (or right-click): loop to the end of it
+                let note_at = |x: f32| -> Option<(f64, f64)> {
+                    let m = self.page_map.borrow().iter().find(|m| m.0.min == r.min).copied()?;
+                    let t = m.3 + ((x - m.1) as f64 / m.2);
+                    starts.iter().filter(|(s, _)| *s >= *a - 1e-4 && *s < *b - 1e-4).min_by(|p, q| (p.0 - t).abs().total_cmp(&(q.0 - t).abs())).copied()
+                };
+                let held = resp.long_touched() || resp.secondary_clicked();
+                if let Some(pp) = resp.interact_pointer_pos() {
+                    if held {
+                        if let Some((_, e)) = note_at(pp.x) {
+                            if e > self.page_from {
+                                self.page_loop = Some((self.page_from, e));
+                                let _ = self.tx.send(Cmd::SongSeek(self.page_from));
+                                let _ = self.tx.send(Cmd::SongPlay(true));
+                            }
+                        }
+                    } else if resp.clicked() {
+                        if let Some((s, _)) = note_at(pp.x) {
+                            self.page_from = s;
+                            if self.page_loop.is_some_and(|(_, e)| s >= e) {
+                                self.page_loop = None;
+                            }
+                            let _ = self.tx.send(Cmd::SongSeek(s));
+                            let _ = self.tx.send(Cmd::SongPlay(true));
+                        }
+                    }
+                }
+                if playing && at >= *a && at < *b && self.page_line != Some(k) {
+                    self.page_line = Some(k);
+                    ui.scroll_to_rect(r, Some(egui::Align::Center));
+                }
+            }
+            ui.add_space(20.0);
+        });
+        // the loop: past its end, back to its start
+        if let Some((la, lb)) = self.page_loop {
+            if playing && at >= lb {
+                let _ = self.tx.send(Cmd::SongSeek(la));
+            }
+        }
+        if playing {
+            ui.ctx().request_repaint();
         }
     }
 

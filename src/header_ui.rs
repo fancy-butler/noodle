@@ -680,6 +680,7 @@ impl App {
         match self.s.view {
             0 => self.waterfall(ui, rect),
             1 => self.score(ui, rect),
+            3 => self.page_view(ui, rect),
             _ => {
                 let split = rect.top() + rect.height() * 0.55;
                 let top = Rect::from_min_max(rect.min, Pos2::new(rect.right(), split - 2.0));
@@ -716,9 +717,43 @@ impl App {
     pub(super) fn view_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("View").color(text_dim()));
-            for (i, n) in ["Falling notes", "Score", "Both"].iter().enumerate() {
+            for (i, n) in ["Falling notes", "Score", "Both", "📄 Page"].iter().enumerate() {
                 if ui.selectable_label(self.s.view == i as u8, *n).clicked() {
                     self.s.view = i as u8;
+                }
+            }
+            if self.s.view == 3 {
+                ui.label(RichText::new("Tap a note: play from it · hold one (right-click): loop to it").size(11.5).color(text_dim()));
+                if self.page_loop.is_some() && ui.small_button("✕ Loop").on_hover_text("Stop looping: play on through").clicked() {
+                    self.page_loop = None;
+                }
+                // the tab line: which instrument (and tuning)
+                let names = crate::fretboard::INSTRUMENTS;
+                let cur = names.get(self.s.tab_inst as usize).map(|i| i.name.split(" (").next().unwrap_or(i.name)).unwrap_or("No tab");
+                egui::ComboBox::from_id_salt("tab_inst").selected_text(format!("Tab: {cur}")).show_ui(ui, |ui| {
+                    if ui.selectable_label(self.s.tab_inst == 255, "No tab").clicked() {
+                        self.s.tab_inst = 255;
+                    }
+                    for (i, inst) in names.iter().enumerate().filter(|(_, i)| i.fretted) {
+                        if ui.selectable_label(self.s.tab_inst as usize == i, inst.name).clicked() {
+                            self.s.tab_inst = i as u8;
+                            // (tenor banjo: Irish GDAE, as the tunes are played)
+                            self.s.tab_tuning = crate::fretboard::tunings(i).iter().position(|t| i == 15 && t.0.contains("G D A E")).unwrap_or(0) as u8;
+                        }
+                    }
+                });
+                if (self.s.tab_inst as usize) < names.len() {
+                    let tunings = crate::fretboard::tunings(self.s.tab_inst as usize);
+                    if tunings.len() > 1 {
+                        let cur = tunings.get(self.s.tab_tuning as usize).map(|t| t.0).unwrap_or("");
+                        egui::ComboBox::from_id_salt("tab_tuning").selected_text(cur).show_ui(ui, |ui| {
+                            for (i, t) in tunings.iter().enumerate() {
+                                if ui.selectable_label(self.s.tab_tuning as usize == i, t.0).clicked() {
+                                    self.s.tab_tuning = i as u8;
+                                }
+                            }
+                        });
+                    }
                 }
             }
             let lbl = if self.s.score_dark { "🌙 Dark staff" } else { "☀ Paper staff" };
