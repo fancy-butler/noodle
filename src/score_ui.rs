@@ -719,7 +719,7 @@ impl App {
             }
         }
         if let Some((a, b)) = window {
-            self.page_map.borrow_mut().push((rect, now_x, px_per_s, a));
+            self.page_map.borrow_mut().push((rect, now_x, px_per_s, a, y_of(12)));
             // the loop, tinted
             if let Some((la, lb)) = self.page_loop {
                 let (x0, x1) = (now_x + ((la.max(a) - a) * px_per_s) as f32, now_x + ((lb.min(b) - a) * px_per_s) as f32);
@@ -904,6 +904,21 @@ impl App {
                                 let _ = self.tx.send(Cmd::SongPlay(true));
                             }
                         }
+                    } else if resp.clicked() && self.page_map.borrow().iter().find(|m| m.0.min == r.min).is_some_and(|m| pp.y < m.4) {
+                        // over the staff: a chord to write (on the beat nearest)
+                        let m = *self.page_map.borrow().iter().find(|m| m.0.min == r.min).unwrap();
+                        let t = m.3 + ((pp.x - m.1) as f64 / m.2);
+                        let unit = if song.compound.unwrap_or(false) { 1.5 } else { 1.0 } * 60.0 / song.qpm.max(1.0) as f64;
+                        let b0 = song.bars.iter().copied().filter(|x| *x <= t + 1e-6).fold(0.0f64, f64::max);
+                        let snapped = (b0 + ((t - b0) / unit).round() * unit).clamp(*a, *b - unit * 0.5);
+                        let shift = self.song_key + WRITTEN[(self.s.written as usize).min(WRITTEN.len() - 1)].1;
+                        // an existing chord there (within half a beat) is the one edited
+                        let have = self.tune_info.as_ref().and_then(|i| i.chords.iter().find(|(ct, _)| (ct - t).abs() < unit * 0.5).cloned());
+                        let (at, text) = match have {
+                            Some((ct, n)) => (ct, theory::transpose_chord(&n, shift, false)),
+                            None => (snapped, String::new()),
+                        };
+                        self.page_edit = Some((at, text, pp));
                     } else if resp.clicked() {
                         if let Some((s, _)) = note_at(pp.x) {
                             self.page_from = s;
@@ -922,6 +937,7 @@ impl App {
             }
             ui.add_space(20.0);
         });
+        self.page_chord_box(ui);
         // the loop: past its end, back to its start
         if let Some((la, lb)) = self.page_loop {
             if playing && at >= lb {
@@ -930,6 +946,140 @@ impl App {
         }
         if playing {
             ui.ctx().request_repaint();
+        }
+    }
+
+    /// The chord being written on the page: type it, or pick one of the chords in the key.
+    fn page_chord_box(&mut self, ui: &mut egui::Ui) {
+        let Some((at, mut text, pos)) = self.page_edit.clone() else { return };
+        let mut done: Option<Option<String>> = None;
+        let mut close = false;
+        egui::Area::new(egui::Id::new("page_chord_box")).order(egui::Order::Foreground).fixed_pos(pos + Vec2::new(-20.0, 8.0)).show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.set_max_width(320.0);
+                ui.label(RichText::new("Chord here").strong());
+                let r = ui.add(egui::TextEdit::singleline(&mut text).hint_text("e.g. D, Bm, A7, G/B").desired_width(140.0));
+                r.request_focus();
+                if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    done = Some(Some(text.clone()));
+                }
+                // the chords that belong to the key: one on each note of its scale
+                if let Some(info) = &self.tune_info {
+                    let steps = theory::SCALES[theory::scale_index(info.scale)].steps;
+                    let shift = self.song_key + WRITTEN[(self.s.written as usize).min(WRITTEN.len() - 1)].1;
+                    let tonic = (info.tonic as i32 + shift).rem_euclid(12) as usize;
+                    let flats = [5, 10, 3, 8, 1].contains(&tonic);
+                    const SH: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+                    const FL: [&str; 12] = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+                    if steps.len() == 7 {
+                        ui.horizontal_wrapped(|ui| {
+                            for d in 0..7 {
+                                let root = steps[d] as i32;
+                                let third = (steps[(d + 2) % 7] as i32 - root).rem_euclid(12);
+                                let fifth = (steps[(d + 4) % 7] as i32 - root).rem_euclid(12);
+                                let q = match (third, fifth) {
+                                    (4, 7) => "",
+                                    (3, 7) => "m",
+                                    (3, 6) => "dim",
+                                    _ => continue,
+                                };
+                                let pc = (tonic as i32 + root).rem_euclid(12) as usize;
+                                let name = format!("{}{q}", if flats { FL[pc] } else { SH[pc] });
+                                if ui.button(&name).clicked() {
+                                    done = Some(Some(name.clone()));
+                                }
+                            }
+                        });
+                    }
+                }
+                ui.horizontal(|ui| {
+                    if ui.button("✓ Set").clicked() {
+                        done = Some(Some(text.clone()));
+                    }
+                    if ui.button("✕ No chord here").clicked() {
+                        done = Some(None);
+                    }
+                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        close = true;
+                    }
+                });
+            });
+        });
+        if close {
+            self.page_edit = None;
+        } else if let Some(d) = done {
+            self.page_edit = None;
+            self.set_page_chord(at, d.filter(|s| !s.trim().is_empty()));
+        } else {
+            self.page_edit = Some((at, text, pos));
+        }
+    }
+
+    /// The tune's name, as its own chords are kept under.
+    pub(super) fn abc_key(text: &str) -> Option<String> {
+        let t = text.lines().find_map(|l| l.trim().strip_prefix("T:"))?.trim().to_lowercase();
+        (!t.is_empty()).then_some(t)
+    }
+
+    fn arrangements_path() -> std::path::PathBuf {
+        crate::sounds::user_dir().join("my_chords.json")
+    }
+
+    /// Your own chords, by tune: beats from the start, and the chord.
+    pub(super) fn arrangements() -> std::collections::HashMap<String, Vec<(f64, String)>> {
+        std::fs::read(Self::arrangements_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+
+    pub(super) fn save_arrangements_pub(a: &std::collections::HashMap<String, Vec<(f64, String)>>) {
+        Self::save_arrangements(a)
+    }
+
+    fn save_arrangements(a: &std::collections::HashMap<String, Vec<(f64, String)>>) {
+        if let Ok(b) = serde_json::to_vec_pretty(a) {
+            let tmp = Self::arrangements_path().with_extension("part");
+            if std::fs::write(&tmp, b).is_ok() {
+                let _ = std::fs::rename(tmp, Self::arrangements_path());
+            }
+        }
+    }
+
+    /// The tune's chords as beats, in its own key (as they're kept).
+    fn chords_in_beats(&self) -> Vec<(f64, String)> {
+        let qpm = self.song.as_ref().map(|s| s.qpm as f64).unwrap_or(120.0);
+        self.tune_info.as_ref().map(|i| i.chords.iter().map(|(t, c)| ((t * qpm / 60.0 * 100.0).round() / 100.0, c.clone())).collect()).unwrap_or_default()
+    }
+
+    /// Write (or take away) a chord at a time on the page: the tune's chords become yours, kept,
+    /// and the backing plays them from now on.
+    fn set_page_chord(&mut self, at: f64, chord: Option<String>) {
+        let Some(text) = self.last_abc.clone() else { return };
+        let Some(key) = Self::abc_key(&text) else { return };
+        let qpm = self.song.as_ref().map(|s| s.qpm as f64).unwrap_or(120.0);
+        let beat = (at * qpm / 60.0 * 100.0).round() / 100.0;
+        let shift = self.song_key + WRITTEN[(self.s.written as usize).min(WRITTEN.len() - 1)].1;
+        let mut v = self.chords_in_beats();
+        v.retain(|(b, _)| (b - beat).abs() > 0.05);
+        if let Some(c) = chord {
+            // (typed in the key you see; kept in the tune's own)
+            v.push((beat, theory::transpose_chord(c.trim(), -shift, false)));
+        }
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut all = Self::arrangements();
+        all.insert(key, v);
+        Self::save_arrangements(&all);
+        self.reload_keeping_place(&text);
+    }
+
+    /// The tune again (new chords in it), at the same key and place, playing if it was.
+    pub(super) fn reload_keeping_place(&mut self, text: &str) {
+        let (k, at, playing) = (self.song_key, self.p.song_pos.get() as f64, self.p.song_playing.load(Relaxed));
+        self.load_abc(text);
+        if k != 0 {
+            self.set_song_key(k);
+        }
+        let _ = self.tx.send(Cmd::SongSeek(at));
+        if playing {
+            let _ = self.tx.send(Cmd::SongPlay(true));
         }
     }
 

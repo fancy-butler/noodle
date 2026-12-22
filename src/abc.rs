@@ -755,6 +755,48 @@ pub fn to_song(text: &str, bank: i32, program: i32) -> Result<(Song, TuneInfo), 
 }
 
 pub fn to_song_opts(text: &str, bank: i32, program: i32, opts: Opts) -> Result<(Song, TuneInfo), String> {
+    to_song_with(text, bank, program, opts, None)
+}
+
+/// Someone's own chords for a tune, kept in its ABC as a comment line other readers skip:
+/// `%%noodle-chords 0:D 8:Bm 16:D …` (beats, quarter notes, from the start: chord).
+pub fn noodle_chords(text: &str) -> Option<Vec<(f64, String)>> {
+    let l = text.lines().find(|l| l.trim_start().starts_with("%%noodle-chords"))?;
+    let v: Vec<(f64, String)> = l.trim_start()["%%noodle-chords".len()..].split_whitespace().filter_map(|w| {
+        let (b, c) = w.split_once(':')?;
+        Some((b.parse().ok()?, c.to_string()))
+    }).collect();
+    (!v.is_empty()).then_some(v)
+}
+
+/// The line that keeps them, to put in a tune's ABC (one place, just after the K: line's tune
+/// header ends; any older one replaced).
+pub fn with_noodle_chords(text: &str, chords: &[(f64, String)]) -> String {
+    let line = format!("%%noodle-chords {}", chords.iter().map(|(b, c)| format!("{}:{}", (b * 100.0).round() / 100.0, c)).collect::<Vec<_>>().join(" "));
+    let mut out = String::new();
+    let mut placed = false;
+    for l in text.lines() {
+        if l.trim_start().starts_with("%%noodle-chords") {
+            continue;
+        }
+        out.push_str(l);
+        out.push('\n');
+        if !placed && l.trim_start().starts_with("K:") {
+            out.push_str(&line);
+            out.push('\n');
+            placed = true;
+        }
+    }
+    if !placed {
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out
+}
+
+/// As to_song_opts, with chords of your own (beats from the start: chord) in place of the
+/// tune's written or guessed ones — the page shows them and the backing plays them.
+pub fn to_song_with(text: &str, bank: i32, program: i32, opts: Opts, own: Option<&[(f64, String)]>) -> Result<(Song, TuneInfo), String> {
     let mut info = TuneInfo::default();
     let mut qpm: Option<f64> = None;
     let mut p = Parser {
@@ -1121,6 +1163,10 @@ pub fn to_song_opts(text: &str, bank: i32, program: i32, opts: Opts) -> Result<(
     for n in notes.iter_mut() {
         n.end = n.end.max(n.start + 0.03);
     }
+    // your own chords, in beats: in place of the tune's
+    if let Some(own) = own {
+        chords = own.iter().map(|(b, c)| (b * 60.0 / qpm, c.clone())).collect();
+    }
     // no chord symbols (most session tunes): work them out from the melody, a bar or half a
     // bar at a time, so there's something to back you with
     let mut guessed = false;
@@ -1436,6 +1482,28 @@ mod tests {
     }
 }
 
+
+#[cfg(test)]
+mod own_chords {
+    use super::*;
+
+    #[test]
+    fn your_chords_travel_in_the_abc_and_play() {
+        let tune = "X:1\nT:t\nM:4/4\nL:1/8\nQ:1/4=120\nK:D\nFAAB AFED|FAAB ABde|fBBA Bcde|fBBA BcdA|\n";
+        let mine = vec![(0.0, "D".to_string()), (8.0, "Bm".to_string())];
+        let shared = with_noodle_chords(tune, &mine);
+        assert!(shared.contains("%%noodle-chords 0:D 8:Bm"), "{shared}");
+        assert_eq!(noodle_chords(&shared).unwrap(), mine);
+        // still a plain tune to anything else: the same notes
+        let (a, _) = to_song(tune, 0, 0).unwrap();
+        let (b, info) = to_song_with(&shared, 0, 0, Opts::default(), noodle_chords(&shared).as_deref()).unwrap();
+        assert_eq!(a.notes.iter().filter(|n| n.ch == 0).count(), b.notes.iter().filter(|n| n.ch == 0).count());
+        // the chords, at 120 bpm: beat 8 is 4 seconds in; and the backing plays them
+        assert_eq!(info.chords.len(), 2);
+        assert!((info.chords[1].0 - 4.0).abs() < 1e-6);
+        assert!(b.notes.iter().any(|n| n.ch == 1));
+    }
+}
 
 #[cfg(test)]
 mod jam_probe {

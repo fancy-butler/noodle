@@ -336,10 +336,12 @@ pub struct App {
     /// the Page view's line now playing (to keep it in view as it moves on)
     page_line: Option<usize>,
     /// each Page line's mapping from x to time, as last drawn: (rect, x of its start, px per s, start)
-    page_map: std::cell::RefCell<Vec<(Rect, f32, f64, f64)>>,
+    page_map: std::cell::RefCell<Vec<(Rect, f32, f64, f64, f32)>>,
     /// the Page view's loop: from the note you tapped to the end of the one you held
     page_loop: Option<(f64, f64)>,
     page_from: f64,
+    /// a chord being written on the page: (when, in seconds; the text; where to show the box)
+    page_edit: Option<(f64, String, Pos2)>,
     /// each finger's pressure, where the screen reports it (0..1)
     touch_force: std::collections::HashMap<u64, f32>,
     pocket: pocket_ui::Pocket,
@@ -1124,6 +1126,7 @@ impl App {
             page_map: Default::default(),
             page_loop: None,
             page_from: 0.0,
+            page_edit: None,
             touch_force: Default::default(),
             pocket: Default::default(),
             pocket_now: false,
@@ -1897,7 +1900,9 @@ impl App {
         self.last_abc = Some(text.to_string());
         let opts = crate::abc::Opts { feel: self.s.abc_feel, backing: self.s.abc_backing || self.jam.on, backing_prog: self.s.abc_backing_prog, guess: self.jam.on, drums: self.jam.on && self.s.jam_drums };
         let (b, pg) = if self.s.main.0 >= sounds::SAMPLE_BANK { (0, 0) } else { self.s.main };
-        match crate::abc::to_song_opts(text, b, pg, opts) {
+        // your own chords for it (saved), or ones that came with it (a shared tune)
+        let own = Self::abc_key(text).and_then(|k| Self::arrangements().remove(&k)).or_else(|| crate::abc::noodle_chords(text));
+        match crate::abc::to_song_with(text, b, pg, opts, own.as_deref()) {
             Ok((song, info)) => {
                 self.set_song(Some(Arc::new(song)), 0);
                 self.scale_on = true;

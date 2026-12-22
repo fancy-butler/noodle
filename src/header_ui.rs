@@ -723,7 +723,26 @@ impl App {
                 }
             }
             if self.s.view == 3 {
-                ui.label(RichText::new("Tap a note: play from it · hold one (right-click): loop to it").size(11.5).color(text_dim()));
+                ui.label(RichText::new("Tap a note: play from it · hold one (right-click): loop to it · tap above the staff: write a chord").size(11.5).color(text_dim()));
+                // your own chords: back to the tune's, or share them
+                if let Some(text) = self.last_abc.clone() {
+                    let key = Self::abc_key(&text);
+                    let mine = key.as_ref().is_some_and(|k| Self::arrangements().contains_key(k));
+                    if mine {
+                        ui.label(RichText::new("✎ your chords").size(12.0).color(YOURS));
+                        if ui.small_button("↺ The tune's own").on_hover_text("Forget your chords for this tune: back to the ones it came with (or none)").clicked() {
+                            let mut all = Self::arrangements();
+                            all.remove(key.as_ref().unwrap());
+                            Self::save_arrangements_pub(&all);
+                            self.reload_keeping_place(&text);
+                        }
+                        if ui.small_button("📋 Copy with my chords").on_hover_text("The tune's ABC with your chords in it, to send to your session: Noodle opens it with your chords; anything else reads the tune as ever").clicked() {
+                            let v = Self::arrangements().remove(key.as_ref().unwrap()).unwrap_or_default();
+                            ui.ctx().copy_text(crate::abc::with_noodle_chords(&text, &v));
+                            self.song_note = Some("✓ Copied: the tune with your chords, ready to paste".into());
+                        }
+                    }
+                }
                 if self.page_loop.is_some() && ui.small_button("✕ Loop").on_hover_text("Stop looping: play on through").clicked() {
                     self.page_loop = None;
                 }
