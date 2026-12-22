@@ -677,7 +677,7 @@ impl Default for Settings {
             acc_auto: 0,
             acc_auto_latch: false,
             ear_kind: 0,
-            ear_level: vec![1; 5],
+            ear_level: vec![1; 7],
             ear_style: 0,
             wave_base: 48,
             wave_span: 18,
