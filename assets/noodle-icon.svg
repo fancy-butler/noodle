@@ -3,8 +3,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f87171"/>
-      <stop offset="1" stop-color="#b91c1c"/>
+      <stop offset="0" stop-color="#ffa45c"/>
+      <stop offset="1" stop-color="#f06a22"/>
     </linearGradient>
     <clipPath id="tile"><rect x="8" y="8" width="240" height="240" rx="54"/></clipPath>
   </defs>
@@ -46,10 +46,10 @@
     <rect x="126" y="178" width="4" height="80" fill="#2a1d14" opacity="0.85"/>
     <rect x="0" y="172" width="256" height="8" fill="#2a1d14" opacity="0.85"/>
   </g>
-  <path d="M 26 118 C 36 66, 52 66, 60 106 S 80 150, 92 104 S 112 58, 120 96" fill="none" stroke="#530c0c" stroke-opacity="0.35" stroke-width="22" stroke-linecap="round" transform="translate(3 5)"/>
+  <path d="M 26 118 C 36 66, 52 66, 60 106 S 80 150, 92 104 S 112 58, 120 96" fill="none" stroke="#732d07" stroke-opacity="0.35" stroke-width="22" stroke-linecap="round" transform="translate(3 5)"/>
   <path d="M 26 118 C 36 66, 52 66, 60 106 S 80 150, 92 104 S 112 58, 120 96" fill="none" stroke="#fff4d6" stroke-width="19" stroke-linecap="round"/>
   <path d="M 26 118 C 36 66, 52 66, 60 106 S 80 150, 92 104 S 112 58, 120 96" fill="none" stroke="#ffffff" stroke-opacity="0.7" stroke-width="4.5" stroke-linecap="round" transform="translate(-3 -4)"/>
-  <g transform="translate(3 4)" opacity="0.35" fill="#530c0c" stroke="#530c0c"><rect x="146" y="48" width="40" height="40" rx="9" stroke="none"/><rect x="194" y="48" width="40" height="40" rx="9" stroke="none"/><rect x="146" y="96" width="40" height="40" rx="9" stroke="none"/><rect x="194" y="96" width="40" height="40" rx="9" stroke="none"/></g>
+  <g transform="translate(3 4)" opacity="0.35" fill="#732d07" stroke="#732d07"><rect x="146" y="48" width="40" height="40" rx="9" stroke="none"/><rect x="194" y="48" width="40" height="40" rx="9" stroke="none"/><rect x="146" y="96" width="40" height="40" rx="9" stroke="none"/><rect x="194" y="96" width="40" height="40" rx="9" stroke="none"/></g>
   <g fill="#fff4d6"><rect x="146" y="48" width="40" height="40" rx="9" stroke="none"/><rect x="194" y="48" width="40" height="40" rx="9" stroke="none"/><rect x="146" y="96" width="40" height="40" rx="9" stroke="none"/><rect x="194" y="96" width="40" height="40" rx="9" stroke="none"/></g>
   <rect x="194" y="48" width="40" height="40" rx="9" fill="#ffd166"/>
 </svg>
