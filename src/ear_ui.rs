@@ -90,7 +90,18 @@ const PROGS: [(&str, &[(u8, &[u8])], u8); 17] = [
     ("Blues: I7 – IV7 – I7 – V7", &[(0, D7), (5, D7), (0, D7), (7, D7)], 4),
 ];
 
-const KINDS: [&str; 7] = ["Intervals", "Chords", "Scales", "Progressions", "🎤 Sing it", "Notes", "🎤 Match it"];
+const KINDS: [&str; 8] = ["Intervals", "Chords", "Scales", "Progressions", "🎤 Sing it", "Notes", "🎤 Match it", "Phrases"];
+
+/// Phrases: the scales a phrase is made from (major at first; then the session modes)
+const PHRASE_MODES: [(&str, [u8; 7]); 4] = [
+    ("major", [0, 2, 4, 5, 7, 9, 11]),
+    ("minor", [0, 2, 3, 5, 7, 8, 10]),
+    ("Dorian", [0, 2, 3, 5, 7, 9, 10]),
+    ("Mixolydian", [0, 2, 4, 5, 7, 9, 10]),
+];
+/// Phrases at each level: (notes, biggest step in scale degrees, the scales it may use)
+const PHRASE_LV: [(usize, i32, usize); 4] = [(3, 1, 1), (4, 2, 1), (5, 4, 4), (6, 7, 4)];
+const PHRASE_NAMES: [&str; 4] = ["3 notes, steps", "4 notes, small leaps", "5 notes, leaps, modes", "6 notes, any leap"];
 
 /// the twelve notes, for naming one by ear
 const NOTE_NAMES: [&str; 12] = ["C", "C♯ / D♭", "D", "E♭ / D♯", "E", "F", "F♯ / G♭", "G", "A♭ / G♯", "A", "B♭ / A♯", "B"];
@@ -104,7 +115,7 @@ fn notes_at(lv: u8) -> &'static [usize] {
 }
 /// Match it: how close counts, by level (in semitones: 40, 25, 15, 8 cents)
 const MATCH_TOL: [f32; 4] = [0.4, 0.25, 0.15, 0.08];
-const LEVEL_TIPS: [[&str; 4]; 7] = [
+const LEVEL_TIPS: [[&str; 4]; 8] = [
     ["3rds, 5th, octave", "+ 2nds, 4th, 6th", "every interval", "every interval"],
     ["major, minor", "+ dim, aug, sus4", "+ the 7th chords", "+ 6ths, 9th, sus2…"],
     ["major, minor", "+ harmonic minor, pentatonics, blues", "+ the modes, Freygish", "+ double harmonic, Hungarian…"],
@@ -112,6 +123,7 @@ const LEVEL_TIPS: [[&str; 4]; 7] = [
     ["3rds, 5th, octave", "+ 2nds, 4th, 6th", "every interval", "every interval"],
     ["C, E and G", "the white keys", "all twelve", "all twelve, any octave"],
     ["within 40 cents", "within 25 cents", "within 15 cents", "within 8 cents"],
+    ["3 notes by step, major", "4 notes, small leaps", "5 notes, leaps; minor, Dorian, Mixolydian too", "6 notes, any leap in an octave"],
 ];
 
 /// What you've practised, kept between sessions: each thing asked (by drill and name) how
@@ -175,12 +187,16 @@ pub(super) struct Ear {
     opened_mic: bool,
     stats: EarStats,
     show_stats: bool,
+    /// phrases: the notes played back so far, the mode, and from when your playing counts
+    got: Vec<u8>,
+    mode: usize,
+    listen_from: f64,
 }
 
 impl Default for Ear {
     fn default() -> Self {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7) | 1;
-        Ear { q: None, picked: None, right: 0, asked: 0, streak: 0, best: 0, missed: HashMap::new(), play: Arc::new(AtomicU32::new(0)), rng: seed, hold: None, opened_mic: false, stats: EarStats::load(), show_stats: std::env::var_os("NOODLE_EAR_STATS").is_some() }
+        Ear { q: None, picked: None, right: 0, asked: 0, streak: 0, best: 0, missed: HashMap::new(), play: Arc::new(AtomicU32::new(0)), rng: seed, hold: None, opened_mic: false, stats: EarStats::load(), show_stats: std::env::var_os("NOODLE_EAR_STATS").is_some(), got: Vec::new(), mode: 0, listen_from: f64::MAX }
     }
 }
 
@@ -210,6 +226,7 @@ impl App {
             3 => PROGS.iter().enumerate().filter(|(_, x)| x.2 <= lv).map(|(i, x)| (i, x.0, Vec::new())).collect(),
             5 => notes_at(lv).iter().map(|&i| (i, NOTE_NAMES[i], Vec::new())).collect(),
             6 => (0..12).map(|i| (i, NOTE_NAMES[i], Vec::new())).collect(),
+            7 => vec![(lv as usize - 1, PHRASE_NAMES[lv as usize - 1], Vec::new())],
             _ => SCALE_SET
                 .iter()
                 .enumerate()
@@ -245,7 +262,39 @@ impl App {
             4 => 48 + (self.ear.rand() % 10) as u8,
             _ => 55 + (self.ear.rand() % 8) as u8,
         };
+        let lvl = self.ear_level();
+        let phrase = (kind == 7).then(|| {
+            // a walk through the scale: from the key note (level 1) or near it, steps no bigger
+            // than the level allows, kept within about an octave
+            let (n, big, modes) = PHRASE_LV[lvl as usize - 1];
+            let mode = (self.ear.rand() % modes as u64) as usize;
+            self.ear.mode = mode;
+            let tonic = 55 + (self.ear.rand() % 10) as u8;
+            let mut d: i32 = if lvl == 1 { 0 } else { (self.ear.rand() % 5) as i32 };
+            let mut v = Vec::new();
+            for k in 0..n {
+                if k > 0 {
+                    loop {
+                        let s = (self.ear.rand() % (2 * big as u64 + 1)) as i32 - big;
+                        let nd = d + s;
+                        let (lo, hi) = if lvl == 1 { (0, 4) } else { (-3, 9) };
+                        if s != 0 && (lo..=hi).contains(&nd) {
+                            d = nd;
+                            break;
+                        }
+                    }
+                }
+                let st = PHRASE_MODES[mode].1[d.rem_euclid(7) as usize] as i32 + 12 * d.div_euclid(7);
+                v.push((tonic as i32 + st) as u8);
+            }
+            (tonic, v)
+        });
         let notes: Vec<u8> = match kind {
+            // the key note, then the phrase
+            7 => {
+                let (tonic, v) = phrase.clone().unwrap();
+                std::iter::once(tonic).chain(v).collect()
+            }
             // a note to name: the middle octave, or (level 4) any of three
             5 => vec![if self.ear_level() >= 4 { 48 + 12 * (self.ear.rand() % 3) as u8 } else { 60 } + items[pick].0 as u8],
             // a note to match: where most voices reach
@@ -257,7 +306,10 @@ impl App {
         self.ear.q = Some((items[pick].0, notes));
         self.ear.picked = None;
         self.ear.hold = None;
-        if kind == 6 {
+        self.ear.got.clear();
+        if kind == 7 {
+            self.ear_play(None);
+        } else if kind == 6 {
             let n = first;
             self.ear_play_notes(vec![(0, n, true), (1200, n, false)]);
         } else if kind == 4 {
@@ -280,6 +332,21 @@ impl App {
         let keys: Vec<u8> = iv.iter().map(|s| root + s).collect();
         // (ms from now, key, on)
         let mut ev: Vec<(u64, u8, bool)> = Vec::new();
+        if self.s.ear_kind == 7 {
+            // the key note (soft, a moment), then the phrase; you play from when it ends
+            let fast = self.ear_level() >= 3;
+            let gap = if fast { 330 } else { 430 };
+            ev.extend([(0, notes[0], true), (650, notes[0], false)]);
+            let mut t = 900u64;
+            for n in &notes[1..] {
+                ev.push((t, *n, true));
+                ev.push((t + gap - 30, *n, false));
+                t += gap;
+            }
+            self.ear.listen_from = now_s(&self.t0) + t as f64 / 1000.0 - 0.15;
+            self.ear_play_notes(ev);
+            return;
+        }
         if matches!(self.s.ear_kind, 5 | 6) {
             // that note (or the one asked about) in the question's octave; after a C, if asked
             let n = root - root % 12 + item.unwrap_or(ans) as u8;
@@ -455,6 +522,7 @@ impl App {
                     self.ear_new();
                 }
                 let what = match self.s.ear_kind {
+                    7 => "Noodle plays the key note, then a short phrase; play it back (on your keyboard, or tap the notes). How tunes are learnt by ear.",
                     5 => "Noodle plays a note, you name it (\"After a C\": a C first, to measure from).",
                     6 => "Noodle plays a note; sing it (or play it) into the mic and hold it in tune. Levels set how close.",
                     0 => "Noodle plays an interval, you say which.",
@@ -473,6 +541,10 @@ impl App {
                 }
             }
         });
+        if self.s.ear_kind == 7 && self.ear.q.is_some() {
+            self.ear_phrase(ui, now);
+            return;
+        }
         if matches!(self.s.ear_kind, 4 | 6) && self.ear.q.is_some() {
             self.ear_sing(ui, now);
             return;
@@ -536,6 +608,97 @@ impl App {
             if self.ear.picked.is_some() {
                 ui.label(RichText::new("Tap any answer to hear it from the same note.").size(12.0).color(text_dim()));
             }
+        }
+    }
+
+    /// Phrases: play it back. Your keyboard (anything you play after the phrase ends) or the
+    /// note buttons; each note is checked as it comes (any octave), and a wrong one shows the
+    /// phrase written out.
+    fn ear_phrase(&mut self, ui: &mut egui::Ui, now: f64) {
+        let Some((ans, notes)) = self.ear.q.clone() else { return };
+        let phrase = &notes[1..];
+        let tonic = notes[0];
+        // what you played on a keyboard (or the on-screen keys) since the phrase ended
+        let from = self.ear.listen_from;
+        let played: Vec<(f64, u8)> = self.bars.iter().filter(|b| b.src == src::LIVE && b.start > from).map(|b| (b.start, b.key)).collect();
+        let mut tapped: Option<u8> = None;
+        for (t, k) in played {
+            self.ear.listen_from = self.ear.listen_from.max(t);
+            tapped = Some(k);
+            self.ear_phrase_note(k, ans, phrase.len(), now, phrase);
+        }
+        let _ = tapped;
+        ui.add_space(6.0);
+        ui.label(RichText::new(format!("Play it back: {} notes, {} key of {}", phrase.len(), PHRASE_MODES[self.ear.mode].0, NOTE_NAMES[(tonic % 12) as usize].split(" ").next().unwrap_or(""))).size(20.0).strong());
+        // the slots: ✓ for each right so far, the rest to come
+        ui.horizontal(|ui| {
+            for (k, n) in phrase.iter().enumerate() {
+                let (txt, col) = if k < self.ear.got.len() {
+                    (NOTE_NAMES[(*n % 12) as usize].split(' ').next().unwrap_or("").to_string(), GOOD)
+                } else if self.ear.picked.is_some() {
+                    (NOTE_NAMES[(*n % 12) as usize].split(' ').next().unwrap_or("").to_string(), BAD)
+                } else {
+                    ("·".to_string(), text_dim())
+                };
+                ui.add(egui::Button::new(RichText::new(txt).size(22.0).color(Color32::BLACK)).fill(col).min_size(Vec2::new(54.0, 48.0)));
+            }
+        });
+        match self.ear.picked {
+            Some((p, t)) if p == ans => {
+                ui.label(RichText::new("✓ That's it").size(20.0).color(GOOD).strong());
+                if now - t > 1.4 {
+                    self.ear_new();
+                }
+            }
+            Some(_) => {
+                ui.label(RichText::new("✗ Not quite: there it is, written out. Hear it again and try it once more, or go on.").size(16.0).color(BAD));
+                if ui.button("Try it again").clicked() {
+                    self.ear.got.clear();
+                    self.ear.picked = None;
+                    self.ear_play(None);
+                }
+            }
+            None => {}
+        }
+        ui.add_space(8.0);
+        // the twelve notes to tap (they sound, too)
+        let w = ui.available_width();
+        let cols = ((w / 90.0).floor() as usize).clamp(4, 12);
+        let bw = w / cols as f32 - 6.0;
+        egui::Grid::new("ear_phrase_notes").spacing(Vec2::new(6.0, 6.0)).show(ui, |ui| {
+            for pc in 0..12u8 {
+                // in the key's octave, so a tap sounds where the phrase was
+                let key = tonic - tonic % 12 + pc + if pc < tonic % 12 { 12 } else { 0 };
+                let black = [1, 3, 6, 8, 10].contains(&pc);
+                let r = ui.add(egui::Button::new(RichText::new(NOTE_NAMES[pc as usize]).size(15.0).color(if black { Color32::WHITE } else { Color32::BLACK })).fill(if black { Color32::from_gray(40) } else { Color32::from_gray(225) }).min_size(Vec2::new(bw, 52.0)));
+                if r.clicked() {
+                    self.ear_play_notes(vec![(0, key, true), (350, key, false)]);
+                    self.ear_phrase_note(key, ans, phrase.len(), now, phrase);
+                }
+                if (pc as usize + 1) % cols == 0 {
+                    ui.end_row();
+                }
+            }
+        });
+        ui.label(RichText::new("Or play it on your keyboard, any octave.").size(12.0).color(text_dim()));
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
+    }
+
+    /// One note played back: right (the next one), the whole phrase (scored), or wrong (scored).
+    fn ear_phrase_note(&mut self, key: u8, ans: usize, len: usize, now: f64, phrase: &[u8]) {
+        if self.ear.picked.is_some() {
+            return;
+        }
+        let want = phrase[self.ear.got.len()];
+        if key % 12 == want % 12 {
+            self.ear.got.push(key);
+            if self.ear.got.len() == len {
+                self.ear.picked = Some((ans, now));
+                self.ear_score(ans, true);
+            }
+        } else {
+            self.ear.picked = Some((usize::MAX, now));
+            self.ear_score(ans, false);
         }
     }
 
