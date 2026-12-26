@@ -1,0 +1,600 @@
+12-26 12:15:52.303  4482  4482 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:15:52.303  4482  4482 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:15:52.553  1593  1593 I AiAiEcho: EchoSearch: AppFetcherImpl is initialized with [19] apps [time=8, reason=nu.fancybutler.noodle is added]
+12-26 12:15:52.719  1291  2756 E Icing   : Aborting indexing of corpus internal.3p:Alarm_cross_device
+12-26 12:15:52.739  1291  2756 E Icing   : Aborting indexing of corpus internal.3p:Stopwatch_cross_device
+12-26 12:15:53.031  1291  2602 I ModuleSetMgr: Download of container feature multipackage_debug is disabled.
+12-26 12:15:53.032  1291  2602 I ModuleSetMgr: Download of container feature permissions_debug is disabled.
+12-26 12:15:53.032  1291  2602 I ModuleSetMgr: Download of container feature semanticlocation_debug is disabled.
+12-26 12:15:53.050  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.051  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.145   460  1343 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-26 12:15:53.145   460  1343 E RecoverySnapshotStorage: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-26 12:15:53.145   460  1343 E RecoverySnapshotStorage: 	at libcore.io.Linux.open(Native Method)
+12-26 12:15:53.145   460  1343 E RecoverySnapshotStorage: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-26 12:15:53.145   460  1343 E RecoverySnapshotStorage: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-26 12:15:53.145   460  1343 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-26 12:15:53.256  1291  3902 I ModuleSetMgr: Download of container feature multipackage_debug is disabled.
+12-26 12:15:53.256  1291  3902 I ModuleSetMgr: Download of container feature permissions_debug is disabled.
+12-26 12:15:53.256  1291  3902 I ModuleSetMgr: Download of container feature semanticlocation_debug is disabled.
+12-26 12:15:53.308  1741  1741 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-26 12:15:53.308  1741  1741 W SnapshotHandler: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-26 12:15:53.308  1741  1741 W SnapshotHandler: 	at libcore.io.Linux.open(Native Method)
+12-26 12:15:53.308  1741  1741 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-26 12:15:53.308  1741  1741 W SnapshotHandler: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-26 12:15:53.308  1741  1741 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-26 12:15:53.308  1741  1741 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-26 12:15:53.324  2479  4291 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-26 12:15:53.328  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.329  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.330  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.331  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.340  2479  4291 W libc    : Access denied finding property "service.adb.tls.port"
+12-26 12:15:53.368  2690  3251 D StrictMode: 	at libcore.io.BlockGuardOs.stat(BlockGuardOs.java:419)
+12-26 12:15:53.368  2690  3251 D StrictMode: 	at libcore.io.ForwardingOs.stat(ForwardingOs.java:846)
+12-26 12:15:53.373  1741  2520 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-26 12:15:53.373  1741  2520 W SnapshotHandler: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-26 12:15:53.373  1741  2520 W SnapshotHandler: 	at libcore.io.Linux.open(Native Method)
+12-26 12:15:53.373  1741  2520 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-26 12:15:53.373  1741  2520 W SnapshotHandler: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-26 12:15:53.373  1741  2520 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-26 12:15:53.373  1741  2520 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-26 12:15:53.479  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.479  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.479  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.479  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.482  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.482  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.482  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.673  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.673  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.726  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.729  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.971  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:53.972  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:15:54.584  1059  1086 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:15:54.609  1059  1086 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:15:54.639  1059  1086 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:15:54.707  1059  1086 V SettingsSearchProvider: com.android.settings.development.WirelessDebuggingFragment$2@77be20a tried to add an empty non-indexable key
+12-26 12:15:54.707  1059  1086 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:15:54.778  1059  1086 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:15:55.379  1059  1086 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:15:55.398  1059  1086 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:15:55.622  4820  4820 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:15:55.622  4820  4820 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:15:56.307  4716  4751 W IndexDataConverter: Skipping index for null-key item IndexData.Builder {title: Wireless debugging,package: com.android.settings}
+12-26 12:16:01.019  2054  4956 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:01.020  2054  4956 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:01.046  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.046  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.046  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.058  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.058  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.058  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.059  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.074  2054  4964 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:01.076  2054  4964 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:01.084  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.084  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.084  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.084  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.150  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.150  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.150  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.555  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:01.556  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:03.167   460  1518 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-26 12:16:03.167   460  1518 E RecoverySnapshotStorage: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-26 12:16:03.167   460  1518 E RecoverySnapshotStorage: 	at libcore.io.Linux.open(Native Method)
+12-26 12:16:03.167   460  1518 E RecoverySnapshotStorage: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-26 12:16:03.167   460  1518 E RecoverySnapshotStorage: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-26 12:16:03.167   460  1518 E RecoverySnapshotStorage: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-26 12:16:03.437  1059  1086 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:03.471  1291  4989 W libc    : Access denied finding property "ro.hardware.chipname"
+12-26 12:16:03.485  1059  1086 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:03.503  1059  1086 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:03.735  1291  4989 I PeopleInitIntentOp: Not initializing debuggability [CONTEXT service_id=5 ]
+12-26 12:16:03.869  2479  2491 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-26 12:16:03.869  2479  2491 W libc    : Access denied finding property "service.adb.tls.port"
+12-26 12:16:03.906  2479  5004 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-26 12:16:03.907  2479  5004 W libc    : Access denied finding property "service.adb.tls.port"
+12-26 12:16:05.796  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:06.327  4247  4247 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:06.443  5082  5082 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:08.711  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:08.711  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:09.054  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:09.054  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:09.054  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:09.072  5110  5110 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:09.075  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:09.075  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:09.186  5135  5135 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:09.303  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:09.746  5157  5157 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:09.886  5176  5176 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:09.986  5195  5195 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.038  5212  5212 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.089  5229  5229 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.143  5246  5246 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.186  5263  5263 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.230  5280  5280 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.278  5297  5297 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.334  5314  5314 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.384  5331  5331 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.448  5349  5349 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.497  5367  5367 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.556  5385  5385 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:10.961  5429  5429 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:10.962  5429  5429 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:11.293  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:11.932  1012  1012 I ContentCaptureHelper: Setting logging level to DEBUG
+12-26 12:16:12.519  1059  1437 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.536  1059  1071 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.623  1059  1437 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.658  1059  1437 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.668  1059  1437 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.687  1059  1437 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.705  1059  1437 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.723  1059  1071 V SettingsSearchProvider: com.android.settings.development.WirelessDebuggingFragment$2@77be20a tried to add an empty non-indexable key
+12-26 12:16:12.771  1059  1071 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.805  1059  1071 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.815  1059  1071 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.821  1059  1071 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.839  1059  1071 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:12.840  1059  1071 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-26 12:16:13.057  1593  1593 D AugmentedAutofillService: handleOnConnected(): debug=true, verbose=false
+12-26 12:16:14.096  5629  5629 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:14.162  5646  5646 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:14.202  5663  5663 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:14.247  5680  5680 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:14.855  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:16.214  5706  5706 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:16.294  5723  5723 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:16.781  1055  5423 W PhenotypeConfigurationU: Update for unknown DeviceConfig package com.google.android.gms.chimera_debug [CONTEXT service_id=204 ]
+12-26 12:16:16.781  1055  5423 W PhenotypeConfigurationU: bwix: No package exists for config package: com.google.android.gms.chimera_debug
+12-26 12:16:17.667  1291  2916 I GmsDebugLogger: [78] 
+12-26 12:16:17.849  1291  2916 I GmsDebugLogger: [73] 1801
+12-26 12:16:17.851  1291  2916 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[VisionBarcode.optional:231818100800],[MapsCoreDynamite.integ:264320701100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800],[MlkitBarcodeUi.optional:231818100000]
+12-26 12:16:18.012  1291  2916 I GmsDebugLogger: [46] container:2318189190800
+12-26 12:16:18.015  1291  2916 I GmsDebugLogger: [83] 1 []
+12-26 12:16:18.057  1291  3005 I GmsDebugLogger: [73] 1801
+12-26 12:16:18.061  1291  3005 I GmsDebugLogger: [30] [MapsCoreDynamite.integ:264320701100800]
+12-26 12:16:18.067  1291  3005 I GmsDebugLogger: [83] 1 [maps_core]
+12-26 12:16:18.087  1291  3005 I GmsDebugLogger: [73] 1801
+12-26 12:16:18.094  1291  3005 I GmsDebugLogger: [30] [VisionBarcode.optional:231818100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitBarcodeUi.optional:231818100000]
+12-26 12:16:18.101  1291  3005 I GmsDebugLogger: [83] 1 [mlkit.barcode.ui]
+12-26 12:16:18.131  1291  3005 I GmsDebugLogger: [73] 1801
+12-26 12:16:18.135  1291  3005 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-26 12:16:18.142  1291  3005 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-26 12:16:18.170  1291  4994 I GmsDebugLogger: [73] 1801
+12-26 12:16:18.174  1291  4994 I GmsDebugLogger: [30] [MapsCoreDynamite.integ:264320701100800]
+12-26 12:16:18.179  1291  4994 I GmsDebugLogger: [83] 1 [maps_core]
+12-26 12:16:18.199  1291  4994 I GmsDebugLogger: [73] 1801
+12-26 12:16:18.200  1291  4994 I GmsDebugLogger: [30] [VisionBarcode.optional:231818100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitBarcodeUi.optional:231818100000]
+12-26 12:16:18.203  1291  4994 I GmsDebugLogger: [83] 1 [mlkit.barcode.ui]
+12-26 12:16:21.122  2479  2491 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-26 12:16:21.122  2479  2491 W libc    : Access denied finding property "service.adb.tls.port"
+12-26 12:16:21.741  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:21.741  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:21.798  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:22.148  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:22.499  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:22.502  1291  3911 I GmsDebugLogger: [46] container:2318189190800
+12-26 12:16:22.596   460   748 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.clearcut.debug.ClearcutDebugDumpService in 189999ms for start-requested
+12-26 12:16:22.707  5904  5904 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:22.708  5904  5904 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:22.956  5954  5954 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:22.957  5954  5954 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:23.553  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:23.821  5954  6098 I GmsDebugLogger: [73] 1801
+12-26 12:16:23.833  5954  6098 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-26 12:16:23.838  5954  6098 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-26 12:16:23.976   460   587 W InputDispatcher: Not sending touch gesture to e89b01 ActivityRecordInputSink nu.fancybutler.noodle/.MainActivity because it is not responsive
+12-26 12:16:24.460  2479  2491 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-26 12:16:24.460  2479  2491 W libc    : Access denied finding property "service.adb.tls.port"
+12-26 12:16:25.381  4672  4672 I HibernationPolicy: ed_rro_vendor__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.deskclock=Sat Dec 26 12:15:44 UTC 2026, com.android.internal.systemui.navbar.twobutton=Thu Jan 01 00:00:00 UTC 1970, com.google.android.as=Sat Dec 26 12:16:11 UTC 2026, com.google.android.gm=Sat Dec 26 12:15:52 UTC 2026, com.android.internal.systemui.navbar.gestural_extra_wide_back=Thu Jan 01 00:00:00 UTC 1970, com.google.android.permissioncontroller=Sat Dec 26 12:15:55 UTC 2026, com.android.systemui.emulation.pixel_3=Thu Jan 01 00:00:00 UTC 1970, com.android.systemui.emulation.pixel_4=Thu Jan 01 00:00:00 UTC 1970, com.android.systemui.emulation.pixel_5=Thu Jan 01 00:00:00 UTC 1970, com.android.systemui.emulation.pixel_6=Thu Jan 01 00:00:00 UTC 1970, com.android.systemui.emulation.pixel_7=Thu Jan 01 00:00:00 UTC 1970, nu.fancybutler.noodle=Sat Dec 26 12:15:41 UTC 2026, com.google.android.setupwizard=Sat Dec 26 12:15:26 UTC 2026, com.android.emulator.radio.config=Thu Jan 01 00:00:00 UTC 1970, com.google.android.bluetooth=Sat Dec 26 12:15:19 UTC 2026, com.android.providers.settings=Thu Jan 01 00:00:00 UTC 1970, com.android.sharedstoragebackup=Thu Jan 01 00:00:00 UTC 1970, com.android.nfc.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.android.printspooler=Sat Dec 26 12:15:27 UTC 2026, com.android.emergency.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.connectivity.resources.goldfish.overlay=Thu Jan 01 00:00:00 UTC 1970, com.android.dreams.basic=Thu Jan 01 00:00:00 UTC 1970, com.google.android.networkstack.tethering.emulator=Thu Jan 01 00:00:00 UTC 1970, com.android.providers.settings.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.as.oss=Sat Dec 26 12:15:33 UTC 2026, com.android.se=Sat Dec 26 12:15:19 UTC 2026, com.android.inputdevices=Thu Jan 01 00:00:00 UTC 1970, com.android.traceur.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.apps.wellbeing=Sat Dec 26 12:15:55 UTC 2026, com.google.android.dialer=Sat Dec 26 12:15:46 UTC 2026, com.android.bips=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.emulation.pixel_3=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.emulation.pixel_4=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.emulation.pixel_5=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.emulation.pixel_6=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.emulation.pixel_7=Thu Jan 01 00:00:00 UTC 1970, com.google.android.captiveportallogin=Thu Jan 01 00:00:00 UTC 1970, com.android.musicfx=Thu Jan 01 00:00:00 UTC 1970, com.google.android.apps.docs=Sat Dec 26 12:15:44 UTC 2026, com.google.android.modulemetadata=Thu Jan 01 00:00:00 UTC 1970, com.android.internal.display.cutout.emulation.emu01=Thu Jan 01 00:00:00 UTC 1970, com.google.android.markup=Thu Jan 01 00:00:00 UTC 1970, com.android.providers.settings.auto_generated_rro_vendor__=Thu Jan 01 00:00:00 UTC 1970, com.android.cellbroadcastreceiver=Sat Dec 26 12:15:22 UTC 2026, com.google.android.webview=Sat Dec 26 12:15:34 UTC 2026, com.google.android.networkstack=Sat Dec 26 12:15:19 UTC 2026, com.google.android.contacts=Sat Dec 26 12:15:29 UTC 2026, com.android.server.telecom=Sat Dec 26 12:15:18 UTC 2026, com.android.keychain=Sat Dec 26 12:15:29 UTC 2026, com.android.server.telecom.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.overlay.googleconfig=Thu Jan 01 00:00:00 UTC 1970, com.android.chrome=Sat Dec 26 12:15:35 UTC 2026, com.android.bips.auto_generated_rro_product__=Thu Jan 01 00:00:00 UTC 1970, com.google.android.packageinstaller=Thu Jan 01 00:00:00 UTC 1970, com.google.android.apps.customization.pixel=Thu Jan 01 00:00:00 UTC 1970, com.google.android.gms=Sat Dec 26 12:16:23 UTC 2026, com.google.android.gsf=Sat Dec 26 12:15:44 UTC 2026, com.google.android.ims=Sat Dec 26 12:15:44 UTC 2026, com.google.android.tag=Thu Jan 01 00:00:00 UTC 1970, com.google.android.tts=Thu Jan 01 00:00:00 UTC 1970, com.google.android.overlay.permissioncontroller=Thu Jan 01 00:00:00 UTC 1970, com.android
+12-26 12:16:27.008   460   819 I ActivityManager: Force stopping nu.fancybutler.noodle appid=10174 user=0: from pid 6180
+12-26 12:16:27.008   460   819 I ActivityManager: Killing 3428:nu.fancybutler.noodle/u0a174 (adj 0): stop nu.fancybutler.noodle due to from pid 6180
+12-26 12:16:27.013   460   819 W ActivityTaskManager: Force removing ActivityRecord{8fca939 u0 nu.fancybutler.noodle/.MainActivity} t9 f}}: app died, no saved state
+12-26 12:16:27.021   460   819 W WindowManager: Exception thrown during dispatchAppVisibility Window{a3f6dd6 u0 nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity}
+12-26 12:16:27.033   460   819 W InputManager-JNI: Input channel object '14ff18a Splash Screen nu.fancybutler.noodle (client)' was disposed without first being removed with the input manager!
+12-26 12:16:27.034   460   819 W InputManager-JNI: Input channel object 'a3f6dd6 nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity (client)' was disposed without first being removed with the input manager!
+12-26 12:16:27.045   460  1048 V ActivityManager: Got obituary of 3428:nu.fancybutler.noodle
+12-26 12:16:27.095   976   976 D CarrierSvcBindHelper: onHandleForceStop: [nu.fancybutler.noodle]
+12-26 12:16:27.220  1741  1741 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-26 12:16:27.220  1741  1741 W SnapshotHandler: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-26 12:16:27.220  1741  1741 W SnapshotHandler: 	at libcore.io.Linux.open(Native Method)
+12-26 12:16:27.220  1741  1741 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-26 12:16:27.220  1741  1741 W SnapshotHandler: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-26 12:16:27.220  1741  1741 W SnapshotHandler: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-26 12:16:27.220  1741  1741 W SnapshotHandler: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-26 12:16:28.695  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:28.695  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:28.695  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:28.696  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:28.696  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:29.116  1012  1012 I ContentCaptureHelper: Setting logging level to DEBUG
+12-26 12:16:30.897  1012  1090 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{nu.fancybutler.noodle/nu.fancybutler.noodle.StartActivity}
+12-26 12:16:32.925   460  1048 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=nu.fancybutler.noodle/.MainActivity} from uid 2000
+12-26 12:16:32.961  6272  6272 I cybutler.noodle: Using CollectorTypeCC GC.
+12-26 12:16:32.962   460   501 D CoreBackPreview: Window{2e37d4f u0 Splash Screen nu.fancybutler.noodle}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@174c4ba, mPriority=0}
+12-26 12:16:32.963  6272  6272 W cybutler.noodle: Unexpected CPU variant for x86: x86_64.
+12-26 12:16:32.963  6272  6272 W cybutler.noodle: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-26 12:16:32.969   460   516 I ActivityManager: Start proc 6272:nu.fancybutler.noodle/u0a174 for next-top-activity {nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity}
+12-26 12:16:33.014  6272  6272 D nativeloader: Configuring classloader-namespace for other apk /data/app/~~ft-YQusThYuG5AvdhqrTYw==/nu.fancybutler.noodle-ybn8ZUqO_Dq2bhn_QqT2KA==/base.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~ft-YQusThYuG5AvdhqrTYw==/nu.fancybutler.noodle-ybn8ZUqO_Dq2bhn_QqT2KA==/lib/x86_64:/data/app/~~ft-YQusThYuG5AvdhqrTYw==/nu.fancybutler.noodle-ybn8ZUqO_Dq2bhn_QqT2KA==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/nu.fancybutler.noodle
+12-26 12:16:33.030  6272  6272 V GraphicsEnvironment: ANGLE Developer option for 'nu.fancybutler.noodle' set to: 'default'
+12-26 12:16:33.030  6272  6272 V GraphicsEnvironment: ANGLE GameManagerService for nu.fancybutler.noodle: false
+12-26 12:16:33.477  6272  6292 I RustStdoutStderr: noodle: audio host = AAudio
+12-26 12:16:33.544  6272  6292 I RustStdoutStderr: noodle: trying audio device default: 44100 Hz, 2 ch, F32
+12-26 12:16:33.545  6272  6293 D cybutler.noodle: PlayerBase::PlayerBase()
+12-26 12:16:34.503  6272  6292 I RustStdoutStderr: noodle: audio running on default (system buffer, 51 callbacks in 0.6 s)
+12-26 12:16:34.513   460  2018 D CoreBackPreview: Window{77120e7 u0 nu.fancybutler.noodle/nu.fancybutler.noodle.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@f3b8b3d, mPriority=0}
+12-26 12:16:34.542   460   504 I ActivityTaskManager: Displayed nu.fancybutler.noodle/.MainActivity: +1s615ms
+12-26 12:16:34.556  1491  1491 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=nu.fancybutler.noodle fieldId=-1 fieldName=null extras=null}, false)
+12-26 12:16:34.600   460  2214 D CoreBackPreview: Window{2e37d4f u0 Splash Screen nu.fancybutler.noodle EXITING}: Setting back callback null
+12-26 12:16:34.601   460  2214 W InputManager-JNI: Input channel object '2e37d4f Splash Screen nu.fancybutler.noodle (client)' was disposed without first being removed with the input manager!
+12-26 12:16:34.644  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:34.664  6272  6293 I noodle  : egui_glow::painter: egui_glow: OpenGL OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1) · Android Emulator OpenGL ES Translator (Google SwiftShader) · Google (Google Inc.)
+12-26 12:16:34.664  6272  6293 I noodle  : egui_glow::painter: egui_glow: 32-bit indices: true
+12-26 12:16:45.484  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:45.862  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:45.862  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:46.737  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:47.245  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:48.398  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:48.707  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:49.075  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:49.546  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:50.124  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:50.454  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:50.777  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:51.021  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:51.287  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:51.685  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:52.096  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:52.565  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:52.896  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:52.985  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:52.985  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:52.987  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:52.987  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:52.991  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:52.991  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:52.999  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:52.999  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.000  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.000  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.065  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.065  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.159  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.159  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.159  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.159  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.168  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.168  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.168  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.168  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.192  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.192  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.192  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.228  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.228  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.228  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.270  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.270  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.270  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.270  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.389  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.389  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.389  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.389  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.389  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.389  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.389  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.389  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.389  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.389  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.389  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.412  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.412  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.412  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.412  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.412  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.418  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.418  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.418  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.418  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.418  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.430  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.430  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.430  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.430  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.430  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.454  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.454  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.454  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.454  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.506  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.506  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.506  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.506  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.506  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.506  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.546  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.546  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.546  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.546  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.546  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.734  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.734  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.734  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.734  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.734  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.734  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.734  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.734  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.734  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.734  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.734  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.824  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.824  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.824  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.824  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.824  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.824  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.855  5954  6409 I GmsDebugLogger: [73] 1801
+12-26 12:16:53.856  5954  6409 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-26 12:16:53.872  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.872  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.872  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.872  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.872  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.879  6433  6433 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:53.910  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.910  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.910  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.910  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.910  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.910  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.910  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.910  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.910  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.910  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.910  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.934  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.935  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.935  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.935  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.935  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.935  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.935  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.935  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.935  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.950  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.950  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.950  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.950  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.995  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.995  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.995  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.995  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.995  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.995  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.995  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.995  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.995  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.995  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:53.995  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.219  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.220  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.220  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.220  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.220  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.220  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.220  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.220  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.220  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.220  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.278  6461  6461 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:54.295  5954  6409 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-26 12:16:54.395  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.395  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.396  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:54.750  6485  6485 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:54.996  6505  6505 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:16:55.008  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.008  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.008  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.009  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.009  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.064  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.064  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.064  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.064  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.064  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.095  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.095  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.096  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.096  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.096  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.102  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.102  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.103  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.103  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.103  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.116  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.116  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.118  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.118  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.118  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.124  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.124  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.124  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.125  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.125  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.166  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.167  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.170  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.170  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.170  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:55.285  2054  6525 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:55.286  2054  6525 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-26 12:16:56.033  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.034  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.034  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.034  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.034  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.034  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.034  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.090  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.090  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.090  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.295  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.302  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:56.302  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:59.733  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:59.733  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:59.743  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:59.743  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:16:59.743  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.195  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.195  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.195  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.195  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.198  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.198  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.198  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.650  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.650  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.650  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.650  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.651  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.651  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.651  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.898  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.898  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.898  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.898  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.905  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.905  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:00.905  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.296  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.297  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.297  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.392  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.392  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.392  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.495  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.498  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.498  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.625  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.625  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.625  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.641  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.641  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.641  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.693  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.693  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.693  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.696  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.696  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.696  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.697  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.697  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.697  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.704  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.704  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.704  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.706  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.706  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.706  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.708  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.708  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.708  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.710  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.710  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.710  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.711  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.711  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.711  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.712  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.712  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.712  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.736  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.736  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.736  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:03.900  6610  6610 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:17:04.389  6629  6629 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:17:04.657  6647  6647 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:17:04.996  6664  6664 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 12:17:07.505  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:07.505  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:07.505  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:07.505  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:07.505  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:07.505  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:07.505  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.620  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.620  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.620  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.817  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.817  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.817  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.819  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.819  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.819  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.820  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.820  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:08.820  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:09.069  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:09.069  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:09.069  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:09.069  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:09.108  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:09.108  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:09.108  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:09.108  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:09.382  5954  6576 I GmsDebugLogger: [73] 1801
+12-26 12:17:09.396  5954  6576 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-26 12:17:09.613  5954  6576 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-26 12:17:12.562  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:12.562  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:12.562  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:18.205  5954  6524 I GmsDebugLogger: [73] 1801
+12-26 12:17:18.211  5954  6524 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[VisionBarcode.optional:231818100800],[MapsCoreDynamite.integ:264320701100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800],[MlkitBarcodeUi.optional:231818100000]
+12-26 12:17:23.334   460  2473 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=nu.fancybutler.noodle/.MainActivity} from uid 2000
+12-26 12:17:23.417  1491  1491 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=nu.fancybutler.noodle fieldId=-1 fieldName=null extras=null}, false)
+12-26 12:17:23.578  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:23.578  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:23.578  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:23.578  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:23.598  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:23.598  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:23.598  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:27.191  5954  6792 I GmsDebugLogger: [73] 1801
+12-26 12:17:27.206  5954  6792 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-26 12:17:27.225  5954  6792 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-26 12:17:32.011  2479  2534 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-26 12:17:32.013  2479  2534 W libc    : Access denied finding property "service.adb.tls.port"
+12-26 12:17:32.527  6272  6293 I noodle  : camera: asked for (request 4)
+12-26 12:17:32.549  6272  6272 I noodle  : scanner: unavailable (com.google.mlkit.common.MlKitException: Feature not available in the current version of the Google Play services), using the camera
+12-26 12:17:32.594  6272  6272 I noodle  : camera: opening the camera app for content://nu.fancybutler.noodle.shots/page-1798287452566.jpg
+12-26 12:17:32.623  6272  6272 I noodle  : camera: camera app asked
+12-26 12:17:32.678  5954  6064 I GmsDebugLogger: [76] 
+12-26 12:17:32.754  5954  6838 I GmsDebugLogger: [53] +mlkit.docscan.stain:1+mlkit.docscan.ui:1+mlkit.docscan.shadow:1
+12-26 12:17:32.989  5954  6791 I GmsDebugLogger: [73] 1801
+12-26 12:17:32.994  5954  6791 I GmsDebugLogger: [30] [MlkitDocscanUi.optional:231818100000],[MlkitDocscan.optional:231818100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-26 12:17:33.052  4010  4010 V CAM_CameraActivity: Build info: sdk_gphone64_x86_64-userdebug 13 TE1A.240213.009 12342917 dev-keys
+12-26 12:17:34.028  5954  6791 I GmsDebugLogger: [83] 1 [mlkit.docscan.shadow, mlkit.docscan.stain, mlkit.docscan.ui]
+12-26 12:17:37.861  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:37.861  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:44.386  6272  6272 I noodle  : camera: result 0, photo 0 bytes
+12-26 12:17:44.541  1491  1491 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=nu.fancybutler.noodle fieldId=-1 fieldName=null extras=null}, false)
+12-26 12:17:45.968  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:45.968  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:53.327  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:53.336  1741  2228 W SearchServiceCore: Abort, client detached.
+12-26 12:17:53.481  5954  7011 I GmsDebugLogger: [73] 1801
+12-26 12:17:53.485  5954  7011 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitOcrCommon.optional:231818100800]
+12-26 12:17:53.489  5954  7011 I GmsDebugLogger: [83] 1 [vision.ocr]
