@@ -1898,13 +1898,14 @@ impl App {
     /// Load one ABC tune: play it as a song and set the Scale (and so the drones) to its key.
     fn load_abc(&mut self, text: &str) {
         self.last_abc = Some(text.to_string());
-        let opts = crate::abc::Opts { feel: self.s.abc_feel, backing: self.s.abc_backing || self.jam.on, backing_prog: self.s.abc_backing_prog, guess: self.jam.on, drums: self.jam.on && self.s.jam_drums };
+        let opts = crate::abc::Opts { feel: self.s.abc_feel, backing: self.s.abc_backing || self.jam.on, backing_prog: self.s.abc_backing_prog, guess: self.jam.on, drums: self.jam.on && self.s.jam_drums, swing: (self.s.abc_swing >= 0).then(|| self.s.abc_swing as f64 / 100.0) };
         let (b, pg) = if self.s.main.0 >= sounds::SAMPLE_BANK { (0, 0) } else { self.s.main };
         // your own chords for it (saved), or ones that came with it (a shared tune)
         let own = Self::abc_key(text).and_then(|k| Self::arrangements().remove(&k)).or_else(|| crate::abc::noodle_chords(text));
         match crate::abc::to_song_with(text, b, pg, opts, own.as_deref()) {
             Ok((song, info)) => {
                 self.set_song(Some(Arc::new(song)), 0);
+                self.p.tune_bal.set(self.s.abc_balance);
                 self.scale_on = true;
                 self.s.scale_idx = theory::scale_index(info.scale);
                 if let Some(r) = ROOTS.iter().position(|r| r.1 == info.tonic) {
@@ -1924,8 +1925,9 @@ impl App {
     }
 
     fn set_song(&mut self, s: Option<Arc<Song>>, user: u16) {
-        // load_abc sets this again right after for ABC tunes
+        // load_abc sets these again right after for ABC tunes
         self.tune_info = None;
+        self.p.tune_bal.set(0.0);
         self.song_err = None;
         self.song_user = user;
         self.p.song_user.store(user, Relaxed);

@@ -608,7 +608,7 @@ mod jam_probe {
         let l = crate::sounds::load_soundfont(sf, 48000).unwrap();
         tx.send(Cmd::Synths(l.synths)).unwrap();
         let abc = "X:1\nT:t\nM:4/4\nL:1/4\nK:D\nD E F G|A4|\n";
-        let (song, _) = crate::abc::to_song_opts(abc, 0, 0, crate::abc::Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true }).unwrap();
+        let (song, _) = crate::abc::to_song_opts(abc, 0, 0, crate::abc::Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true, swing: None }).unwrap();
         tx.send(Cmd::LoadSong(Some(Arc::new(song)))).unwrap();
         p.song_user.store(1, Relaxed);
         p.song_wait.store(true, Relaxed);
@@ -652,7 +652,7 @@ mod jam_render {
         let abc = abc.as_str();
         let (song, info) = crate::abc::to_song_opts(abc, 0, std::env::var("JAM_PROG").ok().and_then(|x| x.parse().ok()).unwrap_or(78), {
             let band = std::env::var_os("JAM_SOLO").is_none();
-            crate::abc::Opts { feel: true, backing: band, backing_prog: 25, guess: band, drums: band }
+            crate::abc::Opts { feel: true, backing: band, backing_prog: 25, guess: band, drums: band, swing: None }
         }).unwrap();
         eprintln!("{:?}", info.chords);
         let dur = song.dur;

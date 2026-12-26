@@ -537,6 +537,10 @@ pub struct Settings {
     pub abc_feel: bool,
     pub abc_backing: bool,
     pub abc_backing_prog: i32,
+    /// melody against the band, -1..1 (0 even)
+    pub abc_balance: f32,
+    /// swing in percent (0 straight, 100 triplet), or -1: the tune type's own
+    pub abc_swing: i32,
     pub metro_vol: f32,
 }
 
@@ -891,6 +895,8 @@ impl Default for Settings {
             abc_feel: true,
             abc_backing: true,
             abc_backing_prog: 25,
+            abc_balance: 0.0,
+            abc_swing: -1,
             metro_vol: 0.6,
         }
     }

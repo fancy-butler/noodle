@@ -458,11 +458,13 @@ pub struct Opts {
     pub guess: bool,
     /// a hand-drum part that fits the tune type (Jam)
     pub drums: bool,
+    /// your own swing, 0 straight … 1 triplet (None: what the tune type has with `feel`)
+    pub swing: Option<f64>,
 }
 
 impl Default for Opts {
     fn default() -> Self {
-        Opts { feel: true, backing: true, backing_prog: 25, guess: false, drums: false }
+        Opts { feel: true, backing: true, backing_prog: 25, guess: false, drums: false, swing: None }
     }
 }
 
@@ -747,6 +749,18 @@ fn swing_pos(pos: f64, ratio: f64) -> f64 {
     let x = pos - b;
     let h = q / 2.0;
     b + if x < h { x / h * (ratio * q) } else { ratio * q + (x - h) / h * ((1.0 - ratio) * q) }
+}
+
+/// Jig lilt: in each dotted quarter the first of the three eighths gets `first` of it.
+fn swing_pos3(pos: f64, first: f64) -> f64 {
+    if (first - 1.0 / 3.0).abs() < 1e-9 {
+        return pos;
+    }
+    let g = 0.375;
+    let b = (pos / g).floor() * g;
+    let x = pos - b;
+    let e = g / 3.0;
+    b + if x < e { x / e * first * g } else { first * g + (x - e) / (2.0 * e) * (1.0 - first) * g }
 }
 
 /// Parse one tune into a playable song. `bank`/`program` choose the sound.
@@ -1109,7 +1123,15 @@ pub fn to_song_with(text: &str, bank: i32, program: i32, opts: Opts, own: Option
             pos += e.len;
         }
     }
-    let swing = if opts.feel { swing_ratio(&info.rhythm) } else { 0.5 };
+    let compound = den == 8 && num % 3 == 0 && num >= 6;
+    // swing as the long note's share: of each beat's two eighths, or (jigs) the first of three
+    let swing = match opts.swing {
+        Some(s) if compound => 1.0 / 3.0 + s.clamp(0.0, 1.0) * (0.5 - 1.0 / 3.0),
+        Some(s) => 0.5 + s.clamp(0.0, 1.0) * (2.0 / 3.0 - 0.5),
+        None if opts.feel && !compound => swing_ratio(&info.rhythm),
+        None => if compound { 1.0 / 3.0 } else { 0.5 },
+    };
+    let sw = |pos: f64| if compound { swing_pos3(pos, swing) } else { swing_pos(pos, swing) };
 
     // flatten to timed notes, merging ties
     let mut notes: Vec<SongNote> = Vec::new();
@@ -1126,8 +1148,8 @@ pub fn to_song_with(text: &str, bank: i32, program: i32, opts: Opts, own: Option
         }
         // swing moves where notes start and end inside the beat
         let bar_t = t - pos * sec_per_whole;
-        let st = bar_t + swing_pos(pos, swing) * sec_per_whole;
-        let en = bar_t + swing_pos(pos + e.len, swing) * sec_per_whole;
+        let st = bar_t + sw(pos) * sec_per_whole;
+        let en = bar_t + sw(pos + e.len) * sec_per_whole;
         if let Some(c) = &e.chord {
             chords.push((st, c.clone()));
         }
@@ -1208,7 +1230,7 @@ pub fn to_song_with(text: &str, bank: i32, program: i32, opts: Opts, own: Option
                 break;
             }
             for &(x, bass) in &pat {
-                let at = b0 + swing_pos(x, swing) * sec_per_whole;
+                let at = b0 + sw(x) * sec_per_whole;
                 if at >= total - 1e-6 {
                     continue;
                 }
@@ -1247,7 +1269,7 @@ pub fn to_song_with(text: &str, bank: i32, program: i32, opts: Opts, own: Option
                 break;
             }
             for &(x, key, vel) in &pat {
-                let at = b0 + swing_pos(x, swing) * sec_per_whole;
+                let at = b0 + sw(x) * sec_per_whole;
                 if at >= total - 1e-6 {
                     continue;
                 }
@@ -1305,7 +1327,7 @@ mod jam_tests {
     #[test]
     fn chords_are_guessed_for_a_bare_tune() {
         let abc = "X:1\nT:Test reel\nR:reel\nM:4/4\nL:1/8\nK:D\n|:DFAF dFAF|GBdB GBdB|AcecA2ce|d2fd A2FA:|\n";
-        let opts = Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true };
+        let opts = Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true, swing: None };
         let (song, info) = to_song_opts(abc, 0, 0, opts).unwrap();
         assert!(info.chords_guessed);
         let names: Vec<&str> = info.chords.iter().map(|c| c.1.as_str()).collect();
@@ -1330,7 +1352,7 @@ mod jam_tests {
         assert_eq!(drum_pattern("waltz", 3, 4).len(), 3);
         // in a song: channel 9, through the whole tune
         let abc = "X:1\nT:t\nR:jig\nM:6/8\nL:1/8\nK:G\nG3 GAB|A3 ABd|\n";
-        let (s, _) = to_song_opts(abc, 0, 0, Opts { feel: true, backing: true, backing_prog: 25, guess: true, drums: true }).unwrap();
+        let (s, _) = to_song_opts(abc, 0, 0, Opts { feel: true, backing: true, backing_prog: 25, guess: true, drums: true, swing: None }).unwrap();
         assert_eq!(s.notes.iter().filter(|n| n.ch == 9).count(), 12);
         assert!(s.channels & (1 << 9) != 0);
     }
@@ -1339,7 +1361,7 @@ mod jam_tests {
     #[test]
     fn written_chords_win() {
         let abc = "X:1\nT:T\nM:4/4\nL:1/8\nK:G\n\"Em\"GABc dedB|\"D\"A4 A4|\n";
-        let (_, info) = to_song_opts(abc, 0, 0, Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true }).unwrap();
+        let (_, info) = to_song_opts(abc, 0, 0, Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true, swing: None }).unwrap();
         assert!(!info.chords_guessed);
         assert_eq!(info.chords[0].1, "Em");
     }
@@ -1488,6 +1510,31 @@ mod own_chords {
     use super::*;
 
     #[test]
+    fn your_swing_on_reels_and_jigs() {
+        let starts = |abc: &str, s: Option<f64>| {
+            let o = Opts { feel: false, backing: false, swing: s, ..Opts::default() };
+            let (song, _) = to_song_opts(abc, 0, 0, o).unwrap();
+            let mut v: Vec<f64> = song.notes.iter().filter(|n| n.ch == 0).map(|n| n.start).collect();
+            v.sort_by(f64::total_cmp);
+            v
+        };
+        // reel at 120 to the quarter: eighths 0.25 s apart; full swing = triplet, 2/3 of the beat
+        let reel = "X:1\nM:4/4\nL:1/8\nQ:1/4=120\nK:D\nABAB ABAB|\n";
+        let st = starts(reel, Some(0.0));
+        assert!((st[1] - 0.25).abs() < 1e-6);
+        let sw = starts(reel, Some(1.0));
+        assert!((sw[1] - 1.0 / 3.0).abs() < 1e-6, "{:?}", sw);
+        assert!((sw[2] - 0.5).abs() < 1e-6, "beats stay put");
+        // jig at 120 to the dotted quarter: full lilt = the first of three gets half the beat
+        let jig = "X:1\nM:6/8\nL:1/8\nQ:3/8=120\nK:D\nABA BAB|\n";
+        let st = starts(jig, None);
+        assert!((st[1] - 0.5 / 3.0).abs() < 1e-6);
+        let sw = starts(jig, Some(1.0));
+        assert!((sw[1] - 0.25).abs() < 1e-6, "{:?}", sw);
+        assert!((sw[2] - 0.375).abs() < 1e-6 && (sw[3] - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
     fn your_chords_travel_in_the_abc_and_play() {
         let tune = "X:1\nT:t\nM:4/4\nL:1/8\nQ:1/4=120\nK:D\nFAAB AFED|FAAB ABde|fBBA Bcde|fBBA BcdA|\n";
         let mine = vec![(0.0, "D".to_string()), (8.0, "Bm".to_string())];
@@ -1515,7 +1562,7 @@ mod jam_probe {
             "X:2\nT:Drowsy Maggie\nR:reel\nM:4/4\nL:1/8\nK:Edor\n|:E2BE dEBE|E2BE AFDF|E2BE dEBE|1 BABc dAFD:|2 BABc dAFA||\n",
             "X:3\nT:Freylekhs\nM:2/4\nL:1/8\nK:Dphr ^F\n|:DE ^FG|A2 A2|GF ED|E2 D2:|\n",
         ] {
-            let (_, info) = super::to_song_opts(abc, 0, 0, super::Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true }).unwrap();
+            let (_, info) = super::to_song_opts(abc, 0, 0, super::Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true, swing: None }).unwrap();
             let names: Vec<String> = info.chords.iter().map(|c| format!("{:.2}:{}", c.0, c.1)).collect();
             eprintln!("{} [{}] {}", info.title, info.key_label, names.join(" "));
         }

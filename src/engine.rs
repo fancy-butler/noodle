@@ -286,6 +286,8 @@ pub struct Params {
     pub song_mine: AtomicU16,
     pub song_wait: AtomicBool,
     pub song_vol: AF32,
+    /// a tune's melody against its band (backing and drums): -1 melody only … 0 even … 1 band only
+    pub tune_bal: AF32,
     /// an arrangement's parts, each its own level (by song channel)
     pub part_vol: [AF32; 16],
     // engine → UI
@@ -480,6 +482,7 @@ impl Params {
             song_mine: AtomicU16::new(0),
             song_wait: AtomicBool::new(false),
             song_vol: AF32::new(0.8),
+            tune_bal: AF32::new(0.0),
             part_vol: std::array::from_fn(|_| AF32::new(1.0)),
             drum_step: AtomicU8::new(255),
             loop_state: AtomicU8::new(0),
@@ -3391,6 +3394,19 @@ impl Engine {
             }
             let is_user = bit(user, e.ch as usize);
             let is_note = e.st == 0x90 || e.st == 0x80;
+            let mut e = e;
+            if e.st == 0x90 && e.d2 > 0 && !is_user {
+                // melody/band balance: a note's loudness goes with velocity squared
+                let b = self.p.tune_bal.get().clamp(-1.0, 1.0);
+                if b != 0.0 {
+                    let g = if e.ch == 0 { (1.0 - b).min(1.0) } else { (1.0 + b).min(1.0) };
+                    if g < 0.03 {
+                        self.song_cursor += 1;
+                        continue;
+                    }
+                    e.d2 = ((e.d2 as f32 * g.sqrt()).round() as u8).max(1);
+                }
+            }
             if is_user && wait && e.st == 0x90 && e.d2 > 0 && e.t > self.wait_done_t {
                 // stop here until the player hits every note of this chord
                 let mut j = self.song_cursor;

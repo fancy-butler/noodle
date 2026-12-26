@@ -38,7 +38,7 @@ fn session_index(book: &crate::session::Book) -> Arc<Vec<Vec<i8>>> {
             if t.settings.is_empty() {
                 return vec![];
             }
-            match crate::abc::to_song_opts(&t.abc(0), 0, 0, crate::abc::Opts { feel: false, backing: false, backing_prog: 0, guess: false, drums: false }) {
+            match crate::abc::to_song_opts(&t.abc(0), 0, 0, crate::abc::Opts { feel: false, backing: false, backing_prog: 0, guess: false, drums: false, swing: None }) {
                 Ok((s, _)) => {
                     let keys: Vec<i32> = s.notes.iter().filter(|n| n.ch == 0).map(|n| n.key as i32).collect();
                     crate::transcribe::steps_of(&keys)
@@ -160,7 +160,7 @@ impl App {
                 }
             });
             // chords for it, worked out the same way Jam does
-            if let Ok((_, info)) = crate::abc::to_song_opts(&r.abc, 0, 0, crate::abc::Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: false }) {
+            if let Ok((_, info)) = crate::abc::to_song_opts(&r.abc, 0, 0, crate::abc::Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: false, swing: None }) {
                 let mut seen: Vec<String> = Vec::new();
                 for (_, c) in &info.chords {
                     if !seen.contains(c) {

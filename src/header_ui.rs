@@ -933,6 +933,47 @@ impl App {
     }
 
     /// Tunes page: the tune's controls (transport, key, Feel, ornaments, Arrange, mix, play along).
+    /// Melody against the band, and how much the tune swings.
+    fn tune_mix(&mut self, ui: &mut egui::Ui) {
+        let band = self.song.as_ref().map(|s| s.notes.iter().any(|n| n.ch != 0)).unwrap_or(false);
+        if band {
+            ui.label(RichText::new("Melody").size(12.0).color(text_dim()));
+            let mut b = self.s.abc_balance;
+            let r = ui.add(egui::Slider::new(&mut b, -1.0..=1.0).show_value(false)).on_hover_text(format!(
+                "Melody against the band (chords and drums). Left: melody only · right: band only, to play the tune over it yourself. Now: melody {:.0}% · band {:.0}%. Double-click: even.",
+                (1.0 - b).min(1.0) * 100.0,
+                (1.0 + b).min(1.0) * 100.0
+            ));
+            if r.double_clicked() {
+                b = 0.0;
+            }
+            if b != self.s.abc_balance {
+                self.s.abc_balance = b;
+                self.p.tune_bal.set(b);
+            }
+            ui.label(RichText::new("Band").size(12.0).color(text_dim()));
+        }
+        let auto = self.s.abc_swing < 0;
+        if ui.selectable_label(!auto, "Swing").on_hover_text("Off: the swing the tune type has (a hornpipe swings, a reel doesn't). On: your own, from straight to full triplet; on jigs it leans on the first of each three.").clicked() {
+            self.s.abc_swing = if auto { 30 } else { -1 };
+            self.reload_tune_feel();
+        }
+        if !auto {
+            let mut v = self.s.abc_swing;
+            let r = ui.add(egui::Slider::new(&mut v, 0..=100).suffix("%").integer());
+            self.s.abc_swing = v;
+            if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                self.reload_tune_feel();
+            }
+        }
+    }
+
+    fn reload_tune_feel(&mut self) {
+        if let Some(text) = self.last_abc.clone() {
+            self.reload_keeping_place(&text);
+        }
+    }
+
     pub(super) fn tune_bar(&mut self, ui: &mut egui::Ui) {
         // song bar
         ui.horizontal_wrapped(|ui| {
@@ -1043,6 +1084,7 @@ impl App {
                             }
                             self.set_song_key(k);
                         }
+                        self.tune_mix(ui);
                     }
                     ui.separator();
                 }
