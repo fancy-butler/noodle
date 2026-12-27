@@ -936,6 +936,29 @@ impl App {
     /// Melody against the band, and how much the tune swings.
     fn tune_mix(&mut self, ui: &mut egui::Ui) {
         let band = self.song.as_ref().map(|s| s.notes.iter().any(|n| n.ch != 0)).unwrap_or(false);
+        let has = self.tune_info.as_ref().map(|i| !i.chords.is_empty()).unwrap_or(false);
+        if has && self.s.abc_backing {
+            // how the backing plays, and on what
+            let (mut st, mut pg) = (self.s.abc_style, self.s.abc_backing_prog);
+            let styles = crate::abc::BACKING_STYLES;
+            egui::ComboBox::from_id_salt("back_style").selected_text(styles[(st as usize).min(styles.len() - 1)].0).width(96.0).show_ui(ui, |ui| {
+                for (i, (n, tip)) in styles.iter().enumerate() {
+                    ui.selectable_value(&mut st, i as u8, *n).on_hover_text(*tip);
+                }
+            }).response.on_hover_text("How the backing plays the chords");
+            let sounds = crate::abc::BACKING_SOUNDS;
+            let cur = sounds.iter().find(|s| s.1 == pg).map(|s| s.0).unwrap_or("Guitar");
+            egui::ComboBox::from_id_salt("back_sound").selected_text(cur).width(96.0).show_ui(ui, |ui| {
+                for (n, p) in sounds {
+                    ui.selectable_value(&mut pg, p, n);
+                }
+            }).response.on_hover_text("What the backing plays on");
+            if st != self.s.abc_style || pg != self.s.abc_backing_prog {
+                self.s.abc_style = st;
+                self.s.abc_backing_prog = pg;
+                self.reload_tune_feel();
+            }
+        }
         if band {
             ui.label(RichText::new("Melody").size(12.0).color(text_dim()));
             let mut b = self.s.abc_balance;

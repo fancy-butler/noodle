@@ -1898,7 +1898,7 @@ impl App {
     /// Load one ABC tune: play it as a song and set the Scale (and so the drones) to its key.
     fn load_abc(&mut self, text: &str) {
         self.last_abc = Some(text.to_string());
-        let opts = crate::abc::Opts { feel: self.s.abc_feel, backing: self.s.abc_backing || self.jam.on, backing_prog: self.s.abc_backing_prog, guess: self.jam.on, drums: self.jam.on && self.s.jam_drums, swing: (self.s.abc_swing >= 0).then(|| self.s.abc_swing as f64 / 100.0) };
+        let opts = crate::abc::Opts { feel: self.s.abc_feel, backing: self.s.abc_backing || self.jam.on, backing_prog: self.s.abc_backing_prog, guess: self.jam.on, drums: self.jam.on && self.s.jam_drums, swing: (self.s.abc_swing >= 0).then(|| self.s.abc_swing as f64 / 100.0), style: self.s.abc_style };
         let (b, pg) = if self.s.main.0 >= sounds::SAMPLE_BANK { (0, 0) } else { self.s.main };
         // your own chords for it (saved), or ones that came with it (a shared tune)
         let own = Self::abc_key(text).and_then(|k| Self::arrangements().remove(&k)).or_else(|| crate::abc::noodle_chords(text));

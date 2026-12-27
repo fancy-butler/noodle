@@ -460,11 +460,24 @@ pub struct Opts {
     pub drums: bool,
     /// your own swing, 0 straight … 1 triplet (None: what the tune type has with `feel`)
     pub swing: Option<f64>,
+    /// how the backing plays the chords: see BACKING_STYLES
+    pub style: u8,
 }
+
+/// Backing styles: (name, what it does)
+pub const BACKING_STYLES: [(&str, &str); 4] = [
+    ("Bass & chord", "Oom-pah: bass on the strong beats, the chord on the others (alternating root and fifth)"),
+    ("Strum", "A guitar strum: down on the beats, up on the off-beats (D-DU-UDU; D-U on jigs), each chord spread like a real strum"),
+    ("Picked", "Fingerpicked: the bass, then the chord's notes one at a time, ringing over each other"),
+    ("Held", "Each chord held until the next one — a pad under the tune"),
+];
+
+/// Sounds for the backing: (name, General MIDI program)
+pub const BACKING_SOUNDS: [(&str, i32); 7] = [("Guitar", 25), ("Nylon guitar", 24), ("Piano", 0), ("Accordion", 21), ("Harp", 46), ("Banjo", 105), ("Strings", 48)];
 
 impl Default for Opts {
     fn default() -> Self {
-        Opts { feel: true, backing: true, backing_prog: 25, guess: false, drums: false, swing: None }
+        Opts { feel: true, backing: true, backing_prog: 25, guess: false, drums: false, swing: None, style: 0 }
     }
 }
 
@@ -749,6 +762,111 @@ fn swing_pos(pos: f64, ratio: f64) -> f64 {
     let x = pos - b;
     let h = q / 2.0;
     b + if x < h { x / h * (ratio * q) } else { ratio * q + (x - h) / h * ((1.0 - ratio) * q) }
+}
+
+/// The bass note and the chord's upper notes (G3..F#4, rising) for a chord name.
+fn voicing(name: &str) -> Option<(u8, Vec<u8>)> {
+    let (root, iv, slash) = parse_chord(name)?;
+    let pc = slash.unwrap_or(root);
+    let bass = 36 + ((pc as i32 + 12 - 4) % 12 + 4) as u8; // E2..D#3
+    let mut up: Vec<u8> = iv.iter().map(|i| {
+        let pc = (root as i32 + *i as i32) % 12;
+        (55 + ((pc - 55i32.rem_euclid(12)).rem_euclid(12))) as u8
+    }).collect();
+    up.sort();
+    up.dedup();
+    Some((bass, up))
+}
+
+/// Strum, picked and held backings. Positions are in whole notes inside the bar.
+#[allow(clippy::too_many_arguments)]
+fn styled_backing(style: u8, chords: &[(f64, String)], pos_in_bar: &[f64], total: f64, bar_len: f64, spw: f64, compound: bool, sw: &dyn Fn(f64) -> f64) -> Vec<SongNote> {
+    let mut out = Vec::new();
+    let chord_at = |at: f64| chords.iter().rev().find(|(ct, _)| *ct <= at + 1e-6).map(|c| c.1.as_str());
+    let pickup = pos_in_bar.first().copied().unwrap_or(0.0);
+    let first_bar_t = if pickup > 0.0 { (bar_len - pickup) * spw } else { 0.0 };
+    let n_bars = (((total - first_bar_t) / (bar_len * spw)) - 1e-6).ceil().max(0.0) as u32;
+    let push = |out: &mut Vec<SongNote>, st: f64, en: f64, key: u8, vel: u8| {
+        let en = en.min(total);
+        if st < total - 1e-6 && en > st {
+            out.push(SongNote { start: st, end: en, key, vel, ch: 1 });
+        }
+    };
+    match style {
+        // strum: (position, down?, how hard)
+        1 => {
+            let pat: Vec<(f64, bool, u8)> = if compound {
+                (0..((bar_len / 0.375).round() as u32)).flat_map(|g| {
+                    let x = g as f64 * 0.375;
+                    [(x, true, if g == 0 { 80 } else { 70 }), (x + 0.25, false, 52)]
+                }).collect()
+            } else {
+                [(0.0, true, 80), (0.25, true, 68), (0.375, false, 50), (0.625, false, 50), (0.75, true, 72), (0.875, false, 52)].into_iter().filter(|p| p.0 < bar_len - 1e-9).collect()
+            };
+            for b in 0..n_bars {
+                let b0 = first_bar_t + b as f64 * bar_len * spw;
+                for (i, &(x, down, vel)) in pat.iter().enumerate() {
+                    let at = b0 + sw(x) * spw;
+                    let next = pat.get(i + 1).map(|p| p.0).unwrap_or(bar_len);
+                    let end = b0 + sw(next) * spw - 0.02;
+                    let Some((bass, up)) = chord_at(at).and_then(voicing) else { continue };
+                    // a down strum takes the bass and every string, low to high; an up strum the top strings, high to low
+                    let mut keys: Vec<u8> = if down { std::iter::once(bass).chain(up.iter().copied()).chain(up.first().map(|k| k + 12)).collect() } else { up.iter().copied().chain(up.first().map(|k| k + 12)).collect() };
+                    if !down {
+                        keys.reverse();
+                        keys.truncate(3);
+                    }
+                    for (j, k) in keys.iter().enumerate() {
+                        let st = at + j as f64 * 0.011;
+                        push(&mut out, st, end.max(st + 0.05), *k, vel.saturating_sub(j as u8 * 2));
+                    }
+                }
+            }
+        }
+        // picked: one note per eighth — bass, then up and down the chord, the bass again mid-bar
+        2 => {
+            let n8 = (bar_len / 0.125).round() as u32;
+            let group = if compound { 3 } else { 4 };
+            for b in 0..n_bars {
+                let b0 = first_bar_t + b as f64 * bar_len * spw;
+                let mut alt = false;
+                for i in 0..n8 {
+                    let x = i as f64 * 0.125;
+                    let at = b0 + sw(x) * spw;
+                    let Some((bass, up)) = chord_at(at).and_then(voicing) else { continue };
+                    let k = i % group;
+                    let (key, vel) = if k == 0 {
+                        // the bass on each beat group, the fifth below on the second (if the chord has one)
+                        let fifth = up.iter().find(|u| (**u as i32 - bass as i32).rem_euclid(12) == 7).map(|u| { let mut f = *u; while f > bass + 7 { f -= 12; } f });
+                        let key = if alt { fifth.unwrap_or(bass) } else { bass };
+                        alt = !alt;
+                        (key, 78)
+                    } else {
+                        let seq: Vec<u8> = up.iter().copied().chain(up.first().map(|k| k + 12)).collect();
+                        let order = [0usize, 1, 2, 1];
+                        let idx = if compound { [0usize, 1, 2][k as usize] } else { order[k as usize] };
+                        (seq[(idx + 1).min(seq.len() - 1)], 58)
+                    };
+                    push(&mut out, at, at + 0.25 * spw, key, vel);
+                }
+            }
+        }
+        // held: each chord from where it starts (or the bar it's still in) to the next change
+        _ => {
+            let mut starts: Vec<f64> = chords.iter().map(|c| c.0).collect();
+            starts.sort_by(f64::total_cmp);
+            starts.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+            for (i, &st) in starts.iter().enumerate() {
+                let en = starts.get(i + 1).copied().unwrap_or(total) - 0.02;
+                let Some((bass, up)) = chord_at(st).and_then(voicing) else { continue };
+                push(&mut out, st, en, bass, 60);
+                for k in up {
+                    push(&mut out, st, en, k, 50);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Jig lilt: in each dotted quarter the first of the three eighths gets `first` of it.
@@ -1203,7 +1321,9 @@ pub fn to_song_with(text: &str, bank: i32, program: i32, opts: Opts, own: Option
     }
     // backing from the chord symbols: bass on the strong beats, chords on the others
     let mut backing: Vec<SongNote> = Vec::new();
-    if opts.backing && !chords.is_empty() {
+    if opts.backing && !chords.is_empty() && opts.style > 0 {
+        backing = styled_backing(opts.style, &chords, &pos_in_bar, t, bar_len, sec_per_whole, compound, &sw);
+    } else if opts.backing && !chords.is_empty() {
         let total = t;
         // the pattern inside one bar: (position, is_bass)
         let pat: Vec<(f64, bool)> = if den == 8 && num % 3 == 0 && num >= 6 {
@@ -1327,7 +1447,7 @@ mod jam_tests {
     #[test]
     fn chords_are_guessed_for_a_bare_tune() {
         let abc = "X:1\nT:Test reel\nR:reel\nM:4/4\nL:1/8\nK:D\n|:DFAF dFAF|GBdB GBdB|AcecA2ce|d2fd A2FA:|\n";
-        let opts = Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true, swing: None };
+        let opts = Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true, swing: None, style: 0 };
         let (song, info) = to_song_opts(abc, 0, 0, opts).unwrap();
         assert!(info.chords_guessed);
         let names: Vec<&str> = info.chords.iter().map(|c| c.1.as_str()).collect();
@@ -1352,7 +1472,7 @@ mod jam_tests {
         assert_eq!(drum_pattern("waltz", 3, 4).len(), 3);
         // in a song: channel 9, through the whole tune
         let abc = "X:1\nT:t\nR:jig\nM:6/8\nL:1/8\nK:G\nG3 GAB|A3 ABd|\n";
-        let (s, _) = to_song_opts(abc, 0, 0, Opts { feel: true, backing: true, backing_prog: 25, guess: true, drums: true, swing: None }).unwrap();
+        let (s, _) = to_song_opts(abc, 0, 0, Opts { feel: true, backing: true, backing_prog: 25, guess: true, drums: true, swing: None, style: 0 }).unwrap();
         assert_eq!(s.notes.iter().filter(|n| n.ch == 9).count(), 12);
         assert!(s.channels & (1 << 9) != 0);
     }
@@ -1361,7 +1481,7 @@ mod jam_tests {
     #[test]
     fn written_chords_win() {
         let abc = "X:1\nT:T\nM:4/4\nL:1/8\nK:G\n\"Em\"GABc dedB|\"D\"A4 A4|\n";
-        let (_, info) = to_song_opts(abc, 0, 0, Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true, swing: None }).unwrap();
+        let (_, info) = to_song_opts(abc, 0, 0, Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true, swing: None, style: 0 }).unwrap();
         assert!(!info.chords_guessed);
         assert_eq!(info.chords[0].1, "Em");
     }
@@ -1510,6 +1630,41 @@ mod own_chords {
     use super::*;
 
     #[test]
+    fn backing_styles() {
+        let reel = "X:1\nM:4/4\nL:1/8\nQ:1/4=120\nK:D\n\"D\"ABAB ABAB|\"G\"ABAB \"A\"ABAB|\n";
+        let jig = "X:1\nM:6/8\nL:1/8\nQ:3/8=120\nK:D\n\"D\"ABA BAB|\"G\"ABA \"A\"BAB|\n";
+        let back = |abc: &str, style: u8| {
+            let o = Opts { feel: false, style, ..Opts::default() };
+            let (s, _) = to_song_opts(abc, 0, 0, o).unwrap();
+            let mut v: Vec<SongNote> = s.notes.into_iter().filter(|n| n.ch == 1).collect();
+            v.sort_by(|a, b| a.start.total_cmp(&b.start));
+            v
+        };
+        for abc in [reel, jig] {
+            for st in 0..4u8 {
+                let b = back(abc, st);
+                assert!(!b.is_empty(), "style {st}");
+                assert!(b.iter().all(|n| n.end > n.start && n.vel > 0), "style {st}");
+                // the second bar is G: every backing note there is G, B or D
+                let bar2 = if abc == reel { 2.0..3.0 } else { 1.0..1.25 };
+                assert!(b.iter().filter(|n| bar2.contains(&n.start)).all(|n| [7, 11, 2].contains(&(n.key % 12))), "style {st}");
+            }
+        }
+        // strum: a down strum's notes rise and are spread out in time
+        let s = back(reel, 1);
+        let first: Vec<&SongNote> = s.iter().filter(|n| n.start < 0.06).collect();
+        assert!(first.len() >= 4 && first.windows(2).all(|w| w[1].key > w[0].key && w[1].start > w[0].start));
+        // picked: one note at a time, on the eighths
+        let p = back(reel, 2);
+        assert_eq!(p.iter().filter(|n| n.start < 2.0 - 1e-6).count(), 8);
+        // held: one chord per change, three of them
+        let h = back(reel, 3);
+        let mut starts: Vec<f64> = h.iter().map(|n| (n.start * 1000.0).round()).collect();
+        starts.dedup();
+        assert_eq!(starts.len(), 3);
+    }
+
+    #[test]
     fn your_swing_on_reels_and_jigs() {
         let starts = |abc: &str, s: Option<f64>| {
             let o = Opts { feel: false, backing: false, swing: s, ..Opts::default() };
@@ -1562,7 +1717,7 @@ mod jam_probe {
             "X:2\nT:Drowsy Maggie\nR:reel\nM:4/4\nL:1/8\nK:Edor\n|:E2BE dEBE|E2BE AFDF|E2BE dEBE|1 BABc dAFD:|2 BABc dAFA||\n",
             "X:3\nT:Freylekhs\nM:2/4\nL:1/8\nK:Dphr ^F\n|:DE ^FG|A2 A2|GF ED|E2 D2:|\n",
         ] {
-            let (_, info) = super::to_song_opts(abc, 0, 0, super::Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true, swing: None }).unwrap();
+            let (_, info) = super::to_song_opts(abc, 0, 0, super::Opts { feel: false, backing: true, backing_prog: 25, guess: true, drums: true, swing: None, style: 0 }).unwrap();
             let names: Vec<String> = info.chords.iter().map(|c| format!("{:.2}:{}", c.0, c.1)).collect();
             eprintln!("{} [{}] {}", info.title, info.key_label, names.join(" "));
         }

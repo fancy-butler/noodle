@@ -541,6 +541,8 @@ pub struct Settings {
     pub abc_balance: f32,
     /// swing in percent (0 straight, 100 triplet), or -1: the tune type's own
     pub abc_swing: i32,
+    /// backing style (abc::BACKING_STYLES)
+    pub abc_style: u8,
     pub metro_vol: f32,
 }
 
@@ -897,6 +899,7 @@ impl Default for Settings {
             abc_backing_prog: 25,
             abc_balance: 0.0,
             abc_swing: -1,
+            abc_style: 0,
             metro_vol: 0.6,
         }
     }

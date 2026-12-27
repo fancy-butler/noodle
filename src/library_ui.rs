@@ -481,7 +481,7 @@ impl App {
                 changed |= ui.toggle_value(&mut self.s.abc_feel, "♩ Feel").on_hover_text("Accents and swing that fit the tune type: jig lilt, reel drive, hornpipe swing, waltz one, mazurka two").changed();
                 changed |= ui.toggle_value(&mut self.s.abc_backing, "🎸 Backing").on_hover_text("Play the tune's chord symbols as an accompaniment, in the style of its time signature").changed();
                 if self.s.abc_backing {
-                    const BACK: [(&str, i32); 7] = [("Guitar", 25), ("Nylon guitar", 24), ("Piano", 0), ("Accordion", 21), ("Harp", 46), ("Banjo", 105), ("Strings", 48)];
+                    const BACK: [(&str, i32); 7] = crate::abc::BACKING_SOUNDS;
                     let cur = BACK.iter().find(|b| b.1 == self.s.abc_backing_prog).map(|b| b.0).unwrap_or("Guitar");
                     egui::ComboBox::from_id_salt("backing_prog").selected_text(cur).width(110.0).show_ui(ui, |ui| {
                         for (n, p) in BACK {
