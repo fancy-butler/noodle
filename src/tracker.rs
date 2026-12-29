@@ -104,6 +104,36 @@ pub struct Song {
     pub system: u8,
     #[serde(deserialize_with = "pad")]
     pub kind: [Kind; MAX_CHANS],
+    /// each channel's macros (empty: none)
+    pub macros: Vec<Macro>,
+}
+
+/// A channel's macros, stepped once a tick from the start of each note (as in Furnace): a volume
+/// shape (0..=15 a tick) and an arpeggio (semitones a tick). Each holds its last step at the end,
+/// or loops.
+#[derive(Clone, Serialize, Deserialize, PartialEq, Default, Debug)]
+#[serde(default)]
+pub struct Macro {
+    pub vol: Vec<u8>,
+    pub vol_loop: bool,
+    pub arp: Vec<i8>,
+    pub arp_loop: bool,
+}
+
+impl Macro {
+    fn at<T: Copy>(v: &[T], looped: bool, t: u32) -> Option<T> {
+        if v.is_empty() {
+            return None;
+        }
+        let i = t as usize;
+        Some(if looped { v[i % v.len()] } else { v[i.min(v.len() - 1)] })
+    }
+    pub fn vol_at(&self, t: u32) -> Option<u8> {
+        Self::at(&self.vol, self.vol_loop, t)
+    }
+    pub fn arp_at(&self, t: u32) -> Option<i8> {
+        Self::at(&self.arp, self.arp_loop, t)
+    }
 }
 
 /// A system a song can be for: (name, its channels' names, what plays each, what it's like).
@@ -152,7 +182,7 @@ impl Song {
     pub fn four(patterns: Vec<Pattern>, order: Vec<u8>, inst4: [usize; CHANS]) -> Song {
         let mut inst = [0usize; MAX_CHANS];
         inst[..CHANS].copy_from_slice(&inst4);
-        Song { patterns, order, inst, speed: 6, mute: [false; MAX_CHANS], chan_order: Vec::new(), chans: CHANS as u8, system: 0, kind: [Kind::Chip; MAX_CHANS] }
+        Song { patterns, order, inst, speed: 6, mute: [false; MAX_CHANS], chan_order: Vec::new(), chans: CHANS as u8, system: 0, kind: [Kind::Chip; MAX_CHANS], macros: Vec::new() }
     }
 
     /// Make it a song for system `i`: its channels, names and sounds (the patterns stay).
@@ -228,6 +258,10 @@ struct Chan {
     vib: f32,
     /// the offset last sent to the voice (a sample voice's bend is only sent when it moves)
     applied: f32,
+    /// the row's volume (0..=127), the volume last sent, and the ticks since the note began (macros)
+    base: u8,
+    sent_vol: u8,
+    mt: u32,
 }
 
 /// A tracker channel's voice: a chip player, or its own little SoundFont synth with the system's
@@ -542,7 +576,7 @@ impl Seq {
                 let muted = self.song.mute[c];
                 let p = &mut self.players[c];
                 if cell.vol != NO_VOL {
-                    p.cc(11, (cell.vol.min(15) as u32 * 127 / 15) as u8);
+                    self.ch[c].base = (cell.vol.min(15) as u32 * 127 / 15) as u8;
                 }
                 if cell.fx == 0xF + 1 {
                     self.speed = cell.param.clamp(1, 31);
@@ -556,11 +590,17 @@ impl Seq {
                     }
                 } else if cell.note > 0 && !muted {
                     if cell.vol == NO_VOL {
-                        p.cc(11, 127);
+                        ch.base = 127;
                     }
                     let old = ch.note.replace(cell.note);
                     ch.offset = 0.0;
                     ch.vib = 0.0;
+                    ch.mt = 0;
+                    // the volume goes out before the note starts (macros shape it from here)
+                    let mv = song.macros.get(c).and_then(|m| m.vol_at(0)).map(|v| v.min(15) as u32).unwrap_or(15);
+                    let v = (ch.base as u32 * mv / 15) as u8;
+                    p.cc(11, v);
+                    ch.sent_vol = v;
                     p.set_offset(0.0);
                     p.note_on(cell.note, 100);
                     if let Some(o) = old {
@@ -601,6 +641,22 @@ impl Seq {
                 }
                 _ => ch.offset,
             };
+            // the macros: the volume shape, and the arpeggio on top of the effects
+            let ch = &mut self.ch[c];
+            let (mut off, mut vol) = (off, ch.base as u32);
+            if let Some(m) = song.macros.get(c) {
+                if let Some(a) = m.arp_at(ch.mt) {
+                    off += a as f32;
+                }
+                if let Some(v) = m.vol_at(ch.mt) {
+                    vol = vol * v.min(15) as u32 / 15;
+                }
+            }
+            ch.mt = ch.mt.saturating_add(1);
+            if vol as u8 != ch.sent_vol {
+                ch.sent_vol = vol as u8;
+                self.players[c].cc(11, vol as u8);
+            }
             if (off - self.ch[c].applied).abs() > 1e-4 {
                 self.ch[c].applied = off;
                 self.players[c].set_offset(off.clamp(-48.0, 48.0));
@@ -746,6 +802,31 @@ pub fn demo() -> Song {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A channel's macros: the arpeggio steps a tick at a time (looping), the volume follows its shape.
+    #[test]
+    fn macros_step_every_tick() {
+        let mut p = Pattern::new(16);
+        p.rows[0][0].note = 60;
+        let mut song = Song::four(vec![p], vec![0], [1, 2, 3, 4]);
+        song.macros = vec![Macro { vol: vec![15, 8, 4], vol_loop: false, arp: vec![0, 4, 7], arp_loop: true }];
+        let mut s = Seq::new(48000.0);
+        s.msg(Msg::Song(std::sync::Arc::new(song)));
+        s.msg(Msg::Play { order: 0, row: 0, one: false });
+        let mut seen = Vec::new();
+        let mut vols = Vec::new();
+        let tick = 0.25 / 6.0;
+        let mut b = 0.0;
+        for _ in 0..6 {
+            s.advance(b, b + tick * 0.999, None);
+            b += tick;
+            seen.push(s.ch[0].applied.round() as i32);
+            vols.push(s.ch[0].sent_vol);
+        }
+        assert_eq!(seen, vec![0, 4, 7, 0, 4, 7], "the arpeggio loops");
+        assert_eq!(vols[0], 127);
+        assert!(vols[1] < vols[0] && vols[2] < vols[1] && vols[5] == vols[2], "the volume falls, then holds: {vols:?}");
+    }
 
     /// A song saved with four channels (before ten) loads, padded, as the NES song it was.
     #[test]

@@ -15,12 +15,7 @@ Rules that don't change: no paywalls, no ads, no accounts; features on the phone
 ## Tracker, after Furnace (github.com/tildearrow/furnace, GPL — fits Noodle's GPL-3.0)
 
 Ideas from Furnace and the SID tracker view:
-- a **scope for each channel**, drawn in its header, with the note now playing on it
-- **colours by channel** through the scopes, the note columns and the playing row
 - **Follow orders** and **Follow pattern** toggles, octave and step at the top
-- an **instrument list** with a small tag for each instrument's kind, and an instrument editor with **macros** drawn as bars (volume, arpeggio, duty, pitch)
-- **effect columns** shown in their own colour, with a hover hint for what each effect does
-- a **piano under the pattern** showing which channel plays which key (numbered by channel)
 - a **dockable layout**: orders, instruments, the pattern and the editor as panels you can move, close and reopen
 
 
@@ -54,6 +49,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.139.0: tracker macros (volume and arpeggio, drawn as bars, with presets), effect hints on hover, a piano under the pattern numbered by channel
 - 0.138.0: tracker systems (NES, Game Boy, Master System, C64, Genesis 9 ch, SNES 8 ch with echo, Amiga 4 ch hard-panned); General MIDI samples on any channel; Windows 3-finger touch fix button
 - 0.137.0: the tracker's orders matrix (a pattern per channel at each place); Hex's All 12 button and a guide to its layouts and tunings
 - 0.136.0: full screen for laptops and touchscreens: F11 / Ctrl+F / ⛶ cycle normal → just play (the instrument alone) → the phone layout

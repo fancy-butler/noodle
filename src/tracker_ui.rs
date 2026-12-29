@@ -39,6 +39,8 @@ pub(super) struct TrkUi {
     gen_scale: usize,
     /// leave the tempo alone (when jamming with the drums)
     gen_keep_tempo: bool,
+    /// the Macros panel is open
+    macro_open: bool,
 }
 
 const KEYS: [&str; 12] = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
@@ -386,6 +388,119 @@ impl App {
         card(ui, "TRACKER", 640.0, |ui| self.tracker_body(ui, false));
     }
 
+    /// The cursor channel's macros: a volume shape and an arpeggio, as bars to draw on (drag
+    /// across them), with their length, loop, and a few to start from.
+    fn trk_macros(&mut self, ui: &mut egui::Ui, k: f32) {
+        let c = self.trk.ch;
+        let nch = (self.s.tracker.chans as usize).clamp(1, MAX_CHANS);
+        if self.s.tracker.macros.len() < nch {
+            self.s.tracker.macros.resize(nch, crate::tracker::Macro::default());
+        }
+        let name = self.s.tracker.chan_name(c);
+        let col = CH_COL[c];
+        let mut changed = false;
+        egui::Frame::new().fill(Color32::from_rgb(0x0c, 0x10, 0x15)).corner_radius(6.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+            ui.label(RichText::new(format!("MACROS · {name}  (click a channel in the pattern or the matrix for another)")).size(11.0 * k).color(col));
+            for which in 0..2 {
+                let (label, lo, hi) = if which == 0 { ("Volume", 0i32, 15i32) } else { ("Arpeggio", -12, 12) };
+                ui.horizontal(|ui| {
+                    let m = &mut self.s.tracker.macros[c];
+                    ui.add_sized(Vec2::new(70.0 * k, 18.0), egui::Label::new(RichText::new(label).size(12.0 * k).strong()));
+                    let len = if which == 0 { m.vol.len() } else { m.arp.len() };
+                    if ui.small_button("−").on_hover_text("One step shorter").clicked() && len > 0 {
+                        if which == 0 {
+                            m.vol.pop();
+                        } else {
+                            m.arp.pop();
+                        }
+                        changed = true;
+                    }
+                    ui.label(RichText::new(format!("{len}")).monospace().size(11.5));
+                    if ui.small_button("+").on_hover_text("One step longer").clicked() && len < 64 {
+                        if which == 0 {
+                            let v = m.vol.last().copied().unwrap_or(15);
+                            m.vol.push(v);
+                        } else {
+                            let v = m.arp.last().copied().unwrap_or(0);
+                            m.arp.push(v);
+                        }
+                        changed = true;
+                    }
+                    let lp = if which == 0 { &mut m.vol_loop } else { &mut m.arp_loop };
+                    changed |= ui.checkbox(lp, RichText::new("loop").size(11.5)).on_hover_text("Off: hold the last step to the end of the note. On: go round again").changed();
+                    let presets: &[(&str, &[i8], bool)] = if which == 0 {
+                        &[("Pluck", &[15, 12, 9, 7, 5, 4, 3, 2, 1, 0], false), ("Swell", &[2, 4, 6, 8, 10, 12, 14, 15], false), ("Tremolo", &[15, 9, 15, 9], true), ("Echo", &[15, 6, 2, 0, 9, 3, 1, 0, 4, 1, 0], false)]
+                    } else {
+                        &[("Major", &[0, 4, 7], true), ("Minor", &[0, 3, 7], true), ("Octave", &[0, 12], true), ("Power", &[0, 7], true), ("Trill", &[0, 2], true)]
+                    };
+                    for (n, v, l) in presets {
+                        if ui.small_button(*n).clicked() {
+                            if which == 0 {
+                                m.vol = v.iter().map(|x| *x as u8).collect();
+                                m.vol_loop = *l;
+                            } else {
+                                m.arp = v.to_vec();
+                                m.arp_loop = *l;
+                            }
+                            changed = true;
+                        }
+                    }
+                    if ui.small_button("Off").clicked() {
+                        if which == 0 {
+                            m.vol.clear();
+                        } else {
+                            m.arp.clear();
+                        }
+                        changed = true;
+                    }
+                });
+                // the bars: drag across them to draw
+                let m = &self.s.tracker.macros[c];
+                let vals: Vec<i32> = if which == 0 { m.vol.iter().map(|v| *v as i32).collect() } else { m.arp.iter().map(|v| *v as i32).collect() };
+                let w = ui.available_width().min(720.0);
+                let h = 64.0 * k;
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click_and_drag());
+                let pa = ui.painter_at(r);
+                pa.rect_filled(r, 4.0, Color32::from_rgb(0x06, 0x09, 0x0d));
+                let bw = r.width() / vals.len().max(16) as f32;
+                let y_of = |v: i32| r.bottom() - (v - lo) as f32 / (hi - lo) as f32 * r.height();
+                let zero = if which == 1 { y_of(0) } else { r.bottom() };
+                if which == 1 {
+                    pa.line_segment([Pos2::new(r.left(), zero), Pos2::new(r.right(), zero)], Stroke::new(1.0_f32, Color32::from_gray(50)));
+                }
+                for (i, v) in vals.iter().enumerate() {
+                    let x0 = r.left() + i as f32 * bw + 1.0;
+                    let y = y_of(*v);
+                    let (top, bot) = (y.min(zero), y.max(zero));
+                    let bar = Rect::from_x_y_ranges(x0..=x0 + bw - 2.0, top..=bot.max(top + 2.0));
+                    pa.rect_filled(bar, 2.0, col.gamma_multiply(0.85));
+                    if bw > 14.0 {
+                        pa.text(Pos2::new(x0 + bw / 2.0 - 1.0, r.top() + 7.0), Align2::CENTER_CENTER, if which == 0 { format!("{v:X}") } else { format!("{v:+}") }, FontId::monospace(9.0), Color32::from_gray(150));
+                    }
+                }
+                if vals.is_empty() {
+                    pa.text(r.center(), Align2::CENTER_CENTER, "off: press + or a preset, then drag on the bars", FontId::proportional(12.0), Color32::from_gray(110));
+                }
+                if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.clicked()) {
+                    let i = ((pos.x - r.left()) / bw).floor() as i32;
+                    if i >= 0 && (i as usize) < vals.len() {
+                        let v = (lo as f32 + (r.bottom() - pos.y) / r.height() * (hi - lo) as f32).round().clamp(lo as f32, hi as f32) as i32;
+                        let m = &mut self.s.tracker.macros[c];
+                        if which == 0 {
+                            m.vol[i as usize] = v as u8;
+                        } else {
+                            m.arp[i as usize] = v as i8;
+                        }
+                        changed = true;
+                    }
+                }
+            }
+        });
+        if changed {
+            self.trk_send();
+        }
+    }
+
     /// The orders matrix: down the side, the places in the song; across, each channel's pattern
     /// there (in its colour). Click a cell to go there; scroll on it, or − / +, to change it.
     fn trk_orders(&mut self, ui: &mut egui::Ui, k: f32, big: bool, playing: bool, pord: usize) {
@@ -667,6 +782,9 @@ impl App {
                     self.trk.ord = 0;
                     self.trk_send();
                 }
+                if ui.selectable_label(self.trk.macro_open, RichText::new("∿ Macros").size(12.0)).on_hover_text("The channel's macros: a volume shape and an arpeggio, drawn as bars, played on every note (as in Furnace)").clicked() {
+                    self.trk.macro_open = !self.trk.macro_open;
+                }
                 if ui.selectable_label(self.trk.gen_open, RichText::new("⚄ Generate").size(12.0)).on_hover_text("Roll a chiptune song: pick a style and let the dice write it").clicked() {
                     self.trk.gen_open = !self.trk.gen_open;
                 }
@@ -678,6 +796,9 @@ impl App {
                 self.trk_gen_panel(ui, k);
             }
 
+            if self.trk.macro_open {
+                self.trk_macros(ui, k);
+            }
             // the grid
             // a wide rack: the text grows a little and the channels spread across the row
             // the width from the last frame (the first frame, before the rack has settled,
@@ -852,6 +973,74 @@ impl App {
                 }
             } else if ui.input(|i| i.pointer.any_click()) && !resp.hovered() {
                 self.trk.focus = false;
+            }
+            // what an effect or a volume under the pointer does
+            if let Some(pos) = resp.hover_pos() {
+                let r = first + ((pos.y - rect.top() - 3.0) / rh).floor().max(0.0) as usize;
+                let cx = pos.x - rect.left() - numw;
+                if cx >= 0.0 && r < pat_len {
+                    let c = ((cx / chan_w) as usize).min(nch - 1);
+                    let within = (cx - c as f32 * chan_w) / chw;
+                    let song = &self.s.tracker;
+                    let cell = song.patterns[song.pat_of(self.trk.ord, c).min(song.patterns.len() - 1)].rows.get(r).map(|x| x[c]).unwrap_or_default();
+                    let tip = if within >= 5.5 && cell.fx != 0 {
+                        let (x, y) = (cell.param >> 4, cell.param & 15);
+                        Some(match cell.fx - 1 {
+                            0 => format!("0{:02X}: arpeggio: the note, then +{x} and +{y} semitones, a tick each (a chord on one channel)", cell.param),
+                            1 => format!("1{:02X}: slide up, {}/16 of a semitone a tick", cell.param, cell.param),
+                            2 => format!("2{:02X}: slide down, {}/16 of a semitone a tick", cell.param, cell.param),
+                            4 => format!("4{:02X}: vibrato, speed {x}, depth {y}/8 of a semitone", cell.param),
+                            0xF => format!("F{:02X}: speed, {} ticks a row from here", cell.param, cell.param.clamp(1, 31)),
+                            n => format!("{n:X}{:02X}: not an effect Noodle plays (0 arpeggio · 1 up · 2 down · 4 vibrato · F speed)", cell.param),
+                        })
+                    } else if (3.5..5.5).contains(&within) && cell.vol != NO_VOL {
+                        Some(format!("Volume {:X} of F", cell.vol))
+                    } else {
+                        None
+                    };
+                    if let Some(tip) = tip {
+                        resp.clone().on_hover_text_at_pointer(tip);
+                    }
+                }
+            }
+            // the keys each channel is playing, on a piano under the pattern (numbered by channel)
+            {
+                let ph = if big { 64.0 } else { 44.0 } * k;
+                let (pr, _) = ui.allocate_exact_size(Vec2::new(w, ph), Sense::hover());
+                let pa = ui.painter_at(pr);
+                let (lo, hi) = (24u8, 108u8);
+                let whites: Vec<u8> = (lo..=hi).filter(|n| !matches!(n % 12, 1 | 3 | 6 | 8 | 10)).collect();
+                let ww = pr.width() / whites.len() as f32;
+                let playing_on: Vec<(usize, u8)> = (0..nch)
+                    .filter_map(|c| {
+                        let n = p.trk_note[c].load(Relaxed);
+                        (n > 0 && !self.s.tracker.mute[c]).then_some((c, n))
+                    })
+                    .collect();
+                for (i, wn) in whites.iter().enumerate() {
+                    let r = Rect::from_min_size(Pos2::new(pr.left() + i as f32 * ww, pr.top()), Vec2::new(ww - 1.0, ph));
+                    let on = playing_on.iter().find(|x| x.1 == *wn);
+                    pa.rect_filled(r, 2.0, on.map(|x| CH_COL[x.0]).unwrap_or(Color32::from_gray(225)));
+                    if let Some((c, _)) = on {
+                        pa.text(Pos2::new(r.center().x, r.bottom() - 9.0), Align2::CENTER_CENTER, format!("{}", c + 1), FontId::monospace(10.0 * k), Color32::BLACK);
+                    } else if wn % 12 == 0 {
+                        pa.text(Pos2::new(r.center().x, r.bottom() - 9.0), Align2::CENTER_CENTER, format!("C{}", wn / 12 - 1), FontId::monospace(8.0 * k), Color32::from_gray(90));
+                    }
+                }
+                for n in lo..=hi {
+                    if !matches!(n % 12, 1 | 3 | 6 | 8 | 10) {
+                        continue;
+                    }
+                    // a black key sits on the line between the white keys either side of it
+                    let wi = whites.iter().position(|w| *w > n).unwrap_or(whites.len() - 1);
+                    let x = pr.left() + wi as f32 * ww;
+                    let r = Rect::from_min_size(Pos2::new(x - ww * 0.32, pr.top()), Vec2::new(ww * 0.64, ph * 0.6));
+                    let on = playing_on.iter().find(|x| x.1 == n);
+                    pa.rect_filled(r, 1.5, on.map(|x| CH_COL[x.0]).unwrap_or(Color32::from_gray(30)));
+                    if let Some((c, _)) = on {
+                        pa.text(Pos2::new(r.center().x, r.bottom() - 7.0), Align2::CENTER_CENTER, format!("{}", c + 1), FontId::monospace(9.0 * k), Color32::BLACK);
+                    }
+                }
             }
             if playing || self.trk.focus {
                 ui.ctx().request_repaint();
