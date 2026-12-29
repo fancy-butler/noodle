@@ -11,11 +11,12 @@ use crate::tracker::Msg as TMsg;
 
 impl App {
     fn groove_running(&self) -> bool {
-        self.p.drums_on.load(Relaxed) || self.p.trk_playing.load(Relaxed) || matches!(self.p.loop_state.load(Relaxed), lstate::PLAY | lstate::DUB)
+        self.p.drums_on.load(Relaxed) || self.p.trk_playing.load(Relaxed) || self.p.count_in_left.load(Relaxed) > 0 || matches!(self.p.loop_state.load(Relaxed), lstate::PLAY | lstate::DUB)
     }
 
     /// Everything that keeps time stops: drums, tracker, looper (the loop is kept).
     pub(super) fn groove_stop(&mut self) {
+        let _ = self.tx.send(Cmd::Transport { count_in: false, drums: false, tracker: false, looper: false });
         self.p.drums_on.store(false, Relaxed);
         if self.p.trk_playing.load(Relaxed) {
             let _ = self.tx.send(Cmd::Tracker(TMsg::Stop));
@@ -35,18 +36,21 @@ impl App {
                 ui.spacing_mut().item_spacing.x = 8.0 * k;
                 // play / stop all: the drums start, the tracker follows their bar
                 let running = self.groove_running();
-                if big_toggle(ui, running, if running { "■ STOP ALL" } else { "▶ PLAY" }, GOOD, Vec2::new(120.0, 34.0) * k)
-                    .on_hover_text("Start the drums (and the tracker with them, if it's switched on below) · stop everything that keeps time")
+                let counting = p.count_in_left.load(Relaxed);
+                let label = if counting > 0 { format!("{counting}…") } else if running { "■ STOP ALL".into() } else { "▶ PLAY".into() };
+                if big_toggle(ui, running, &label, GOOD, Vec2::new(120.0, 34.0) * k)
+                    .on_hover_text("Start the drums, the tracker (if it's lit below) and a stopped loop, all on the same downbeat · stop everything that keeps time")
                     .clicked()
                 {
                     if running {
                         self.groove_stop();
                     } else {
-                        p.drums_on.store(true, Relaxed);
-                        if self.s.groove_trk {
-                            let _ = self.tx.send(Cmd::Tracker(TMsg::Play { order: 0, row: 0, one: false }));
-                        }
+                        let looper = p.loop_state.load(Relaxed) == lstate::STOPPED;
+                        let _ = self.tx.send(Cmd::Transport { count_in: self.s.count_in, drums: true, tracker: self.s.groove_trk, looper });
                     }
+                }
+                if big_toggle(ui, self.s.count_in, "1 2 3 4", YOURS, Vec2::new(70.0, 28.0) * k).on_hover_text("Count-in: ▶ PLAY clicks a bar first, then everything comes in together").clicked() {
+                    self.s.count_in = !self.s.count_in;
                 }
                 self.bpm_lcd(ui);
                 let mut sw = p.swing.get();
@@ -71,8 +75,10 @@ impl App {
                     let col = if lit { if beat { Color32::from_rgb(0xff, 0x4d, 0x5e) } else { Color32::from_rgb(0xff, 0xc0, 0x50) } } else if beat { gray(70) } else { gray(42) };
                     pa.circle_filled(c, cell * if beat { 0.36 } else { 0.28 }, col);
                 }
-                let b = p.beat.get();
-                let bar_txt = if on { format!("{}.{}", (b / 4.0).floor() as i64 % 1000 + 1, (b.floor() as i64).rem_euclid(4) + 1) } else { "—.—".into() };
+                // bar.beat from the shared grid's first downbeat (whatever started it)
+                let (b, o, gb) = (p.beat.get(), p.grid_origin.get(), (p.grid_bar.get() as f64).max(1.0));
+                let on = on || !o.is_nan();
+                let bar_txt = if !o.is_nan() && b >= o { let r = b - o; format!("{}.{}", (r / gb).floor() as i64 % 1000 + 1, (r % gb).floor() as i64 + 1) } else if counting > 0 { format!("-{counting}") } else { "—.—".into() };
                 ui.label(RichText::new(bar_txt).monospace().size(15.0 * k).color(if on { GOOD } else { text_dim() }));
                 ui.separator();
                 // the parts: lit = running; click to bring one in or out

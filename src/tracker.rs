@@ -92,6 +92,8 @@ pub struct Seq {
     /// a previewed note and the beat it stops on
     preview: [Option<(u8, f64)>; CHANS],
     start_pending: Option<(usize, usize, bool)>,
+    /// the beat its first row played on (the grid's downbeat when the tracker went first)
+    pub start_beat: f64,
 }
 
 fn player(i: usize, sr: f32) -> crate::chip::Player {
@@ -117,6 +119,7 @@ impl Seq {
             ch: [Chan::default(); CHANS],
             preview: [None; CHANS],
             start_pending: None,
+            start_beat: 0.0,
         }
     }
 
@@ -164,7 +167,8 @@ impl Seq {
         }
     }
 
-    /// Run the sequencer over the beats [b0, b1). `bar` is when the drum machine's current bar
+    /// Run the sequencer over the beats [b0, b1). `bar` is the shared grid (when its bars began and
+    /// how long they are; None when nothing else is running): a start waits for the next bar
     /// began and how long its bars are (None when it's stopped): a start waits for the next bar
     /// line so the two play together, odd meters included.
     pub fn advance(&mut self, b0: f64, b1: f64, bar: Option<(f64, f64)>) {
@@ -190,9 +194,10 @@ impl Seq {
             self.speed = self.song.speed.clamp(1, 31);
             self.ch = [Chan::default(); CHANS];
             self.next = match bar {
-                Some((o, len)) if len > 0.0 => o + ((b0 - o) / len).ceil() * len,
+                Some((o, len)) if len > 0.0 => o + ((b0 - o) / len - 1e-9).ceil() * len,
                 _ => b0,
             };
+            self.start_beat = self.next;
         }
         if !self.playing {
             return;

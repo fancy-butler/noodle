@@ -262,7 +262,7 @@ impl App {
         let mut changed = false;
         let mut started = false;
         let mut sh = self.s.shape;
-        // the creature beside the sliders
+        // the sound, as a spectrum, beside the sliders
         let pic = Vec2::new((ui.available_width() * 0.28).clamp(140.0, 260.0), 150.0);
         let left = ui.available_width() - pic.x - 12.0;
         let mut col = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(ui.cursor().min, Vec2::new(left, 1000.0))).layout(egui::Layout::top_down(egui::Align::Min)));
@@ -376,125 +376,134 @@ impl App {
 }
 
 impl App {
-    /// The sound as a little creature (the OP-1's cartoons): Fat makes it wide, Bright lights it
-    /// up and makes it sparkle, Punchy opens its eyes and makes it jump harder, Long gives it a
-    /// tail; Movement is how it moves (shivers, sways, talks, throbs, changes colour). It sings
-    /// when you play.
+    /// The sound as a spectrum: bars rise at the harmonics of the notes you play. Bright tilts it
+    /// up and warms the colours (deep blue to pink and gold), Fat thickens the lows and widens the
+    /// peaks, Punchy makes the bars jump on each note, Long is how slowly they fall (with caps
+    /// that hang on); Movement shimmers, sways, sweeps a wah peak across, throbs or slides the
+    /// colours. With nothing playing it breathes, showing the sound's outline.
     pub(super) fn shape_cartoon(&mut self, ui: &mut egui::Ui, size: Vec2) {
+        const N: usize = 48;
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         let p = ui.painter_at(rect);
         let t = now_s(&self.t0) as f32;
+        let dt = (t - self.spec_t).clamp(0.0, 0.1);
+        self.spec_t = t;
+        if self.spec.len() != N {
+            self.spec = vec![0.0; N];
+            self.spec_cap = vec![0.0; N];
+        }
         let sh = self.s.shape;
-        let notes = self.held.first().map(|h| h.iter().filter(|v| **v > 0).count()).unwrap_or(0);
-        // a note just started: remember when, for the jump
-        let playing = notes > 0;
+        let keys: Vec<u8> = (0..128u8).filter(|k| self.held[0][*k as usize] > 0).collect();
+        let playing = !keys.is_empty();
         if playing && !self.cartoon_was {
             self.cartoon_hit = t;
         }
         self.cartoon_was = playing;
         let since = t - self.cartoon_hit;
+        let (bright, fat, punch, long) = ((sh.bright + 1.0) / 2.0, (sh.fat + 1.0) / 2.0, (sh.punch + 1.0) / 2.0, (sh.long + 1.0) / 2.0);
         let rate = 0.6 + sh.speed * 6.0;
         let ph = t * rate * std::f32::consts::TAU;
-        p.rect_filled(rect, 12.0, Color32::from_rgb(0x12, 0x14, 0x1a));
-        // ---- how it moves ----
-        let (mut dx, mut tilt, mut throb, mut talk, mut hue) = (0.0f32, 0.0f32, 1.0f32, 0.0f32, 0.0f32);
+        // how it moves
+        let (mut shimmer, mut sway, mut wah, mut throb, mut slide) = (0.0f32, 1.0f32, -1.0f32, 1.0f32, 0.0f32);
         match sh.movement {
-            2 => dx = (ph * 3.0).sin() * 2.5,           // vibrato: a shiver
-            3 => tilt = ph.sin() * 0.25,                // wobble: a sway
-            4 => talk = ph.sin() * 0.5 + 0.5,           // wah: its mouth goes wah-wah
-            5 => throb = 1.0 + (ph.sin() * 0.5 + 0.5) * 0.12, // pulse
-            6 => hue = (ph * 0.25).sin() * 0.5 + 0.5,   // sweep: its colour slides
+            2 => shimmer = 0.5,                                    // vibrato: the peaks shimmer
+            3 => sway = 0.8 + 0.2 * ph.sin(),                      // wobble: the whole spectrum sways
+            4 => wah = 0.25 + 0.5 * (ph.sin() * 0.5 + 0.5),        // wah: a peak sweeping across
+            5 => throb = 0.75 + 0.25 * (ph.sin() * 0.5 + 0.5),     // pulse: it throbs
+            6 => slide = ph * 0.04,                                // sweep: the colours slide
             _ => {}
         }
-        // a jump when a note starts, harder with Punchy; a gentle breath otherwise
-        let punch = (sh.punch + 1.0) / 2.0;
-        let jump = if since < 0.5 { (since / 0.5 * std::f32::consts::PI).sin() * (8.0 + punch * 26.0) } else { 0.0 };
-        let squash = if since < 0.08 { 1.0 - punch * 0.25 * (1.0 - since / 0.08) } else { 1.0 };
-        let breathe = if sh.movement == 1 { 0.0 } else { (t * 1.6).sin() * 1.5 };
-        let fat = (sh.fat + 1.0) / 2.0;
-        let bright = (sh.bright + 1.0) / 2.0;
-        let long = (sh.long + 1.0) / 2.0;
-        let base_r = rect.height().min(rect.width()) * 0.26;
-        let w = base_r * (0.75 + fat * 0.7) * throb / squash.sqrt();
-        let h = base_r * (1.15 - fat * 0.25) * throb * squash;
-        let c = Pos2::new(rect.center().x + dx + rect.width() * 0.08, rect.bottom() - h - 12.0 - jump + breathe);
-        // its colour: deep blue when dark, hot pink-orange when bright (sweep slides it about)
-        let dark = Color32::from_rgb(0x3b, 0x3f, 0x9e);
-        let lit = Color32::from_rgb(0xff, 0x7a, 0x9c);
-        let gold = Color32::from_rgb(0xff, 0xd2, 0x4a);
-        let mut body = dark.lerp_to_gamma(lit, bright);
-        if hue > 0.0 {
-            body = body.lerp_to_gamma(gold, hue);
-        }
-        // ---- the tail: Long ----
-        if long > 0.05 {
-            let n = (4.0 + long * 14.0) as usize;
-            for i in 0..n {
-                let k = (i + 1) as f32 / n as f32;
-                let at = Pos2::new(c.x - w * 0.8 - k * rect.width() * 0.32 * long, c.y + h * 0.4 + (t * 3.0 - k * 6.0).sin() * 6.0 * k);
-                p.circle_filled(at, (w * 0.32 * (1.0 - k)).max(1.5), body.gamma_multiply(0.85 - k * 0.6));
+        // the axis: 40 Hz .. 12 kHz, log
+        let (f_lo, f_hi) = (40.0f32, 12000.0f32);
+        let pos_of = |f: f32| ((f / f_lo).ln() / (f_hi / f_lo).ln()).clamp(0.0, 1.0);
+        // the sound's outline: Bright tilts it up, Fat lifts the lows
+        let outline = |x: f32| -> f32 {
+            let tilt = (1.0 - x) * (1.6 - bright * 1.3) - 0.3 * x * bright;
+            let low = fat * 0.5 * (-((x - 0.15) / (0.12 + fat * 0.1)).powi(2)).exp();
+            ((-tilt).exp() * 0.55 + low).min(1.2)
+        };
+        // targets: harmonics of what's held (a peak each, wider with Fat), on the outline
+        let mut target = [0.0f32; N];
+        let width = 0.6 + fat * 1.4;
+        for &k in &keys {
+            let f0 = 440.0 * 2f32.powf((k as f32 - 69.0) / 12.0);
+            for h in 1..=16 {
+                let f = f0 * h as f32 * (1.0 + shimmer * 0.004 * (ph * 3.0 + h as f32).sin());
+                if f > f_hi {
+                    break;
+                }
+                let x = pos_of(f);
+                let amp = outline(x) / (h as f32).powf(1.2 - bright * 0.9);
+                let c = x * (N - 1) as f32;
+                for (i, v) in target.iter_mut().enumerate() {
+                    let d = (i as f32 - c) / width;
+                    *v += amp * (-d * d).exp();
+                }
             }
         }
-        // ---- the body ----
-        let shadow_w = w * (1.0 - jump / 80.0).max(0.4);
-        p.add(egui::Shape::ellipse_filled(Pos2::new(c.x, rect.bottom() - 10.0), Vec2::new(shadow_w, 4.0), Color32::from_black_alpha(120)));
-        let pts: Vec<Pos2> = (0..48).map(|i| {
-            let a = i as f32 / 48.0 * std::f32::consts::TAU;
-            // a blob: flatter underneath, wobbling a little
-            let wob = 1.0 + (a * 3.0 + t * 2.0).sin() * 0.02;
-            let v = Vec2::new(a.cos() * w * wob, a.sin() * h * if a.sin() > 0.0 { 0.85 } else { 1.0 });
-            let rot = Vec2::new(v.x * tilt.cos() - v.y * tilt.sin(), v.x * tilt.sin() + v.y * tilt.cos());
-            c + rot
+        if wah >= 0.0 && playing {
+            for (i, v) in target.iter_mut().enumerate() {
+                let d = (i as f32 / (N - 1) as f32 - wah) / 0.08;
+                *v *= 1.0 + 1.6 * (-d * d).exp();
+            }
+        }
+        // Punchy: a burst when a note starts
+        let burst = if since < 0.25 { 1.0 + punch * 0.8 * (1.0 - since / 0.25) } else { 1.0 };
+        // rise fast; fall by Long (0.08 s short .. 1.6 s long)
+        let fall = (dt / (0.08 + long * 1.5)).min(1.0);
+        let idle = if sh.movement == 1 { 0.0 } else { 0.08 + 0.04 * (t * 1.3).sin() };
+        for i in 0..N {
+            let x = i as f32 / (N - 1) as f32;
+            let want = (target[i] * burst * throb * sway).min(1.3).max(if playing { 0.0 } else { outline(x) * idle });
+            let v = &mut self.spec[i];
+            *v = if want > *v { *v + (want - *v) * (dt * 30.0).min(1.0) } else { *v + (want - *v) * fall };
+            let cap = &mut self.spec_cap[i];
+            *cap = if *v > *cap { *v } else { (*cap - dt * (0.9 - long * 0.7)).max(*v) };
+        }
+        // ---- draw ----
+        p.rect_filled(rect, 12.0, Color32::from_rgb(0x12, 0x14, 0x1a));
+        let inner = rect.shrink2(Vec2::new(12.0, 14.0));
+        let bw = inner.width() / N as f32;
+        let base = inner.bottom();
+        // the colours: deep blue (dark) to pink and gold (bright), across the bars
+        let col_at = |x: f32| -> Color32 {
+            // blue → violet → pink, and across the bars on towards red and gold (never through green)
+            let h = (0.6 + bright * 0.32 + x * (0.08 + bright * 0.14) + slide).rem_euclid(1.0);
+            let c = egui::ecolor::Hsva::new(h, 0.55 + bright * 0.35, 0.7 + bright * 0.3, 1.0);
+            Color32::from(c)
+        };
+        // the outline, faint, so the shape shows even in silence
+        let pts: Vec<Pos2> = (0..N).map(|i| {
+            let x = i as f32 / (N - 1) as f32;
+            Pos2::new(inner.left() + bw * (i as f32 + 0.5), base - outline(x).min(1.2) / 1.3 * inner.height())
         }).collect();
-        p.add(egui::Shape::convex_polygon(pts, body, Stroke::new(2.0_f32, body.lerp_to_gamma(Color32::WHITE, 0.3))));
-        // a shine
-        p.circle_filled(c + Vec2::new(-w * 0.45, -h * 0.5), w * 0.12, Color32::from_white_alpha(60));
-        // ---- the face: Punchy opens the eyes and frowns ----
-        let eye_y = c.y - h * 0.22 + tilt * w * 0.4;
-        let blink = ((t * 0.7).sin() > 0.985) as i32 as f32;
-        for side in [-1.0f32, 1.0] {
-            let e = Pos2::new(c.x + side * w * 0.33 + tilt * h * 0.3, eye_y + side * tilt * w * 0.3);
-            let er = (w * 0.16).max(3.0);
-            let open = ((0.25 + punch * 0.75) * (1.0 - blink)).max(0.08);
-            p.add(egui::Shape::ellipse_filled(e, Vec2::new(er, er * open), Color32::WHITE));
-            p.circle_filled(e + Vec2::new(side * er * 0.15, 0.0), er * 0.5 * open.max(0.4), Color32::from_rgb(0x18, 0x18, 0x22));
-            if punch > 0.65 {
-                // determined eyebrows
-                let lift = er * 1.3;
-                p.line_segment([e + Vec2::new(-side * er * 1.1, -lift * 1.05), e + Vec2::new(side * er * 0.9, -lift * 0.7)], Stroke::new(2.5_f32, Color32::from_rgb(0x18, 0x18, 0x22)));
+        p.add(egui::Shape::line(pts, Stroke::new(1.0_f32, Color32::from_white_alpha(28))));
+        for i in 0..N {
+            let x = i as f32 / (N - 1) as f32;
+            let v = (self.spec[i] / 1.3).clamp(0.0, 1.0);
+            let col = col_at(x);
+            let x0 = inner.left() + bw * i as f32 + bw * (0.18 - fat * 0.12);
+            let x1 = inner.left() + bw * (i + 1) as f32 - bw * (0.18 - fat * 0.12);
+            if v > 0.003 {
+                let top = base - v * inner.height();
+                p.rect_filled(Rect::from_min_max(Pos2::new(x0, top), Pos2::new(x1, base)), 2.0, col.gamma_multiply(0.55 + 0.45 * v));
+                // a soft glow over the loud ones
+                if v > 0.5 {
+                    p.rect_filled(Rect::from_min_max(Pos2::new(x0 - 1.0, top - 2.0), Pos2::new(x1 + 1.0, base)), 3.0, col.gamma_multiply(0.12));
+                }
+            }
+            let c = (self.spec_cap[i] / 1.3).clamp(0.0, 1.0);
+            if c > 0.02 {
+                let y = base - c * inner.height() - 2.0;
+                p.line_segment([Pos2::new(x0, y), Pos2::new(x1, y)], Stroke::new(2.0_f32, col));
             }
         }
-        // the mouth: sings with the notes (wider for chords), talks with wah, smiles at rest
-        let sing = if playing { (0.35 + (notes as f32 * 0.15).min(0.5)) * (0.8 + (t * 9.0).sin() * 0.2) } else { 0.0 };
-        let open = sing.max(talk * 0.6);
-        let m = Pos2::new(c.x + tilt * h * 0.2, c.y + h * 0.25);
-        if open > 0.05 {
-            p.add(egui::Shape::ellipse_filled(m, Vec2::new(w * 0.2, h * 0.25 * open), Color32::from_rgb(0x40, 0x10, 0x20)));
-        } else {
-            let pts: Vec<Pos2> = (0..9).map(|i| {
-                let x = (i as f32 / 8.0 - 0.5) * w * 0.4;
-                m + Vec2::new(x, (1.0 - (x / (w * 0.2)).powi(2)) * h * 0.08)
-            }).collect();
-            p.add(egui::Shape::line(pts, Stroke::new(2.5_f32, Color32::from_rgb(0x18, 0x18, 0x22))));
-        }
-        // ---- Bright: sparkles round it ----
-        if bright > 0.55 {
-            let n = ((bright - 0.55) * 18.0) as usize + 1;
-            for i in 0..n {
-                let a = i as f32 * 2.399 + t * 0.6;
-                let r = w * 1.25 + (i as f32 * 7.0) % (rect.height() * 0.2);
-                let s = Pos2::new(c.x + a.cos() * r, c.y + a.sin() * r * 0.7);
-                let tw = ((t * 4.0 + i as f32).sin() * 0.5 + 0.5) * 4.0 + 1.5;
-                p.line_segment([s - Vec2::new(tw, 0.0), s + Vec2::new(tw, 0.0)], Stroke::new(1.5_f32, gold));
-                p.line_segment([s - Vec2::new(0.0, tw), s + Vec2::new(0.0, tw)], Stroke::new(1.5_f32, gold));
-            }
-        }
-        // music notes floating off while it sings
-        if playing {
-            for i in 0..notes.min(3) {
-                let k = ((t * 0.8 + i as f32 * 0.33) % 1.0) as f32;
-                let at = Pos2::new(c.x + w * 0.9 + k * 30.0 + i as f32 * 8.0, c.y - h * 0.6 - k * rect.height() * 0.4);
-                p.text(at, Align2::CENTER_CENTER, "♪", FontId::proportional(16.0), Color32::from_white_alpha((255.0 * (1.0 - k)) as u8));
+        // its reflection
+        for i in 0..N {
+            let v = (self.spec[i] / 1.3).clamp(0.0, 1.0) * 0.18;
+            if v > 0.003 {
+                let x = inner.left() + bw * i as f32 + bw * 0.18;
+                p.rect_filled(Rect::from_min_max(Pos2::new(x, base + 2.0), Pos2::new(x + bw * 0.64, base + 2.0 + v * 30.0)), 1.0, col_at(i as f32 / (N - 1) as f32).gamma_multiply(0.15));
             }
         }
         ui.ctx().request_repaint();

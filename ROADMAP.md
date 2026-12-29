@@ -5,7 +5,7 @@ Rules that don't change: no paywalls, no ads, no accounts; features on the phone
 
 ## Fixes (bugs and things that feel wrong)
 
-- **Synth modules don't stay in sync.** Tracker, drums, arp, looper and cozy should all follow one clock: same tempo, same bar, started and stopped together, with a shared count-in.
+- (none open: add them as they come)
 
 ## Standalone modes
 
@@ -54,6 +54,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.134.0: one bar grid for drums, tracker, looper, arp and metronome (whatever starts first sets the downbeat; the rest join on the next bar), a count-in, bar.beat from the grid; the Shape page's creature became a spectrum
 - 0.133.0: quavers beamed like printed music (four to a beam in reels and hornpipes) and the notes you play beamed as you played them
 - 0.132.0: every sound at about the same level (measured and trimmed); gentler cozy drums
 - 0.131.1: an APK that runs on every phone again, for Obtainium; Learn leaves an arrangement's three staves behind

@@ -368,6 +368,10 @@ pub struct App {
     /// the Shape page's creature: playing last frame, and when the latest note started
     cartoon_was: bool,
     cartoon_hit: f32,
+    /// the Shape page's spectrum: each bar's level and its falling cap, and the last frame's time
+    spec: Vec<f32>,
+    spec_cap: Vec<f32>,
+    spec_t: f32,
     deck: deck_ui::DeckUi,
     /// the latency in the header: (ms shown, when it was set)
     lat_shown: (f32, f64),
@@ -1146,6 +1150,9 @@ impl App {
             tomb: Default::default(),
             cartoon_was: false,
             cartoon_hit: -10.0,
+            spec: Vec::new(),
+            spec_cap: Vec::new(),
+            spec_t: 0.0,
             deck: Default::default(),
             lat_shown: (0.0, -10.0),
             ear: Default::default(),

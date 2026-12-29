@@ -786,3 +786,68 @@ mod stylo_probe {
         assert!(off < on * 0.01, "and stops when lifted");
     }
 }
+
+#[cfg(test)]
+mod grid_probe {
+    use crate::engine::{Cmd, Engine, Params, UiEvt};
+    use std::sync::atomic::Ordering::Relaxed;
+    use std::sync::Arc;
+
+    fn engine() -> Option<(Arc<Params>, crossbeam_channel::Sender<Cmd>, Engine)> {
+        let sf = std::path::Path::new("/usr/share/sounds/sf2/TimGM6mb.sf2");
+        if !sf.exists() {
+            return None;
+        }
+        let p = Arc::new(Params::new());
+        let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
+        let (utx, urx) = crossbeam_channel::bounded::<UiEvt>(1 << 16);
+        std::mem::forget(urx);
+        let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
+        tx.send(Cmd::Synths(crate::sounds::load_soundfont(sf, 48000).unwrap().synths)).unwrap();
+        p.bpm.set(120.0);
+        let (mut a, mut b) = (vec![0.0f32; 480], vec![0.0f32; 480]);
+        eng.process(&mut a, &mut b);
+        Some((p, tx, eng))
+    }
+
+    /// Run until `beat`; the beat the drums' first step lit on, if they did.
+    fn run_to(p: &Params, eng: &mut Engine, beat: f64) -> Option<f64> {
+        let (mut a, mut b) = (vec![0.0f32; 48], vec![0.0f32; 48]);
+        let mut first = None;
+        while p.beat.get() < beat {
+            eng.process(&mut a, &mut b);
+            if first.is_none() && p.drum_step.load(Relaxed) != 255 {
+                first = Some(p.beat.get());
+            }
+        }
+        first
+    }
+
+    /// Whatever starts first sets the downbeat; whatever starts next waits for its next bar.
+    #[test]
+    fn everything_joins_the_same_bar() {
+        let Some((p, tx, mut eng)) = engine() else { return };
+        // the tracker goes first, a little after beat 0
+        run_to(&p, &mut eng, 0.37);
+        tx.send(Cmd::Tracker(crate::tracker::Msg::Play { order: 0, row: 0, one: false })).unwrap();
+        run_to(&p, &mut eng, 1.0);
+        let o = p.grid_origin.get();
+        assert!(o > 0.36 && o < 0.4, "the tracker's start is the downbeat: {o}");
+        // the drums come in partway through the bar: they wait for the next one
+        run_to(&p, &mut eng, 2.2);
+        p.drums_on.store(true, Relaxed);
+        let first = run_to(&p, &mut eng, 6.0).expect("the drums played");
+        assert!((first - (o + 4.0)).abs() < 0.02, "drums came in on the bar at {:.3}, first step at {first:.3}", o + 4.0);
+        // everything stops: the grid goes; a count-in then makes a new one and starts on its downbeat
+        p.drums_on.store(false, Relaxed);
+        tx.send(Cmd::Tracker(crate::tracker::Msg::Stop)).unwrap();
+        run_to(&p, &mut eng, 6.5);
+        assert!(p.grid_origin.get().is_nan(), "no grid once nothing's running");
+        tx.send(Cmd::Transport { count_in: true, drums: true, tracker: false, looper: false }).unwrap();
+        run_to(&p, &mut eng, 7.2);
+        assert!(p.count_in_left.load(Relaxed) > 0, "counting in");
+        assert!(!p.drums_on.load(Relaxed));
+        let first = run_to(&p, &mut eng, 13.0).expect("the drums came in after the count");
+        assert!((first - 11.0).abs() < 0.02, "a bar of clicks from beat 7, then the drums on 11: {first:.3}");
+    }
+}

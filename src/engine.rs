@@ -308,6 +308,12 @@ pub struct Params {
     pub sample_rate: AtomicU32,
     pub synth_ready: AtomicBool,
     pub beat: AF64,
+    /// the shared bar grid everything that keeps time starts on: the beat of its first downbeat
+    /// (NaN when nothing's running) and the beats in a bar
+    pub grid_origin: AF64,
+    pub grid_bar: AF32,
+    /// beats left in a count-in (0: none)
+    pub count_in_left: AtomicU8,
     pub cc_map: [AtomicU8; 128],
     // wind controllers (EWI, Aerophone…): breath → expression
     pub wind_on: AtomicBool,
@@ -503,6 +509,9 @@ impl Params {
             sample_rate: AtomicU32::new(48000),
             synth_ready: AtomicBool::new(false),
             beat: AF64::new(0.0),
+            grid_origin: AF64::new(f64::NAN),
+            grid_bar: AF32::new(4.0),
+            count_in_left: AtomicU8::new(0),
             cc_map: std::array::from_fn(|_| AtomicU8::new(0)),
             wind_on: AtomicBool::new(false),
             wind_bite_cc: AtomicU8::new(0),
@@ -594,6 +603,8 @@ pub enum Cmd {
     DroneLoop(Option<Arc<crate::drone_rec::DroneLoop>>),
     /// a note straight to the main sound, bypassing the keyboard (a sample set's own drones)
     RawNote { key: u8, vel: u8 },
+    /// start things together, on the same downbeat: after a bar of clicks (count-in) or at once
+    Transport { count_in: bool, drums: bool, tracker: bool, looper: bool },
     /// the stylophone's voice (None: free it)
     StyloVoice(Option<Arc<crate::native::InstDef>>),
     /// a stylophone pen note, on its own voice
@@ -927,6 +938,11 @@ pub struct Engine {
     drum_t: f64,
     /// when the current drum bar began, and how long it is (beats)
     drum_bar: (f64, f64),
+    /// the shared bar grid (first downbeat, beats per bar): set by whatever starts first, so
+    /// whatever starts next waits for its next bar; gone when nothing keeps time
+    grid: Option<(f64, f64)>,
+    /// a count-in under way: (its last beat, start the drums, start the tracker, play the loop)
+    count_in: Option<(f64, bool, bool, bool)>,
     drum_bar_k: u64,
     drum_slot: usize,
     /// the beat the current audio block starts on (pad recording quantizes against it)
@@ -1136,6 +1152,8 @@ impl Engine {
             drum_k: 0,
             drum_t: 0.0,
             drum_bar: (0.0, 4.0),
+            grid: None,
+            count_in: None,
             drum_bar_k: 0,
             drum_slot: 0,
             drum_now: 0.0,
@@ -1258,6 +1276,27 @@ impl Engine {
 
     pub fn set_midi_out(&mut self, tx: Sender<[u8; 3]>) {
         self.midi_out = Some(tx);
+    }
+
+    /// The grid's next downbeat at or after `b` (b itself when there's no grid).
+    fn next_bar(&self, b: f64) -> f64 {
+        match self.grid {
+            Some((o, bar)) if bar > 0.0 => o + ((b - o) / bar - 1e-9).ceil() * bar,
+            _ => b,
+        }
+    }
+
+    /// Start what was asked for: each joins the grid's next bar (they all start together).
+    fn transport_go(&mut self, drums: bool, tracker: bool, looper: bool) {
+        if drums {
+            self.p.drums_on.store(true, Relaxed);
+        }
+        if tracker {
+            self.trk.msg(crate::tracker::Msg::Play { order: 0, row: 0, one: false });
+        }
+        if looper && self.lp_state == lstate::STOPPED {
+            self.lp_button();
+        }
     }
 
     fn samples_per_beat(&self) -> f64 {
@@ -2798,11 +2837,9 @@ impl Engine {
         if !self.arp_running {
             self.arp_running = true;
             self.arp_i = 0;
-            self.arp_next = if self.p.drums_on.load(Relaxed) {
-                let rel = b0 - self.drum_origin;
-                self.drum_origin + (rel / rate).ceil() * rate
-            } else {
-                b0
+            self.arp_next = match self.grid {
+                Some((o, _)) => o + ((b0 - o) / rate).ceil() * rate,
+                None => b0,
             };
         }
         while self.arp_next < b1 {
@@ -2982,9 +3019,17 @@ impl Engine {
         self.drum_now = b0;
         let on = self.p.drums_on.load(Relaxed);
         if on && !self.drums_were_on {
-            self.drum_origin = b0;
+            // join the grid's next bar if something's already going; else the drums make the grid
+            let start = self.next_bar(b0);
+            if self.grid.is_none() {
+                let slot = (self.p.drum_cur.load(Relaxed) as usize).min(DRUM_SLOTS - 1);
+                let len = (self.p.drum_bank_len[slot].load(Relaxed) as f64).clamp(1.0, 16.0);
+                let dur = if self.p.drum_eighth[slot].load(Relaxed) { 0.5 } else { 0.25 };
+                self.grid = Some((start, len * dur));
+            }
+            self.drum_origin = start;
             self.drum_k = 0;
-            self.drum_t = b0;
+            self.drum_t = start;
             self.drum_bar_k = 0;
             self.fill_active = false;
             self.crash_next = false;
@@ -3212,11 +3257,17 @@ impl Engine {
                 self.lp_active = [[false; 128]; 16];
                 self.lp_set_pass_programs();
                 self.lp_state = lstate::REC;
+                if self.grid.is_none() {
+                    // the loop is the first thing going: it starts the grid
+                    self.grid = Some((self.beat, self.p.metro_beats.load(Relaxed).clamp(1, 16) as f64));
+                }
             }
             lstate::REC => {
                 let spb = self.samples_per_beat();
                 let beats = self.lp_elapsed as f64 / spb;
-                let q = if beats >= 3.0 { ((beats / 4.0).round().max(1.0)) * 4.0 } else { beats.round().max(1.0) };
+                // whole bars of the grid (so the loop stays on the drums' and tracker's bar)
+                let bar = self.grid.map(|g| g.1).unwrap_or(4.0).max(1.0);
+                let q = if beats >= bar * 0.75 { ((beats / bar).round().max(1.0)) * bar } else { beats.round().max(1.0) };
                 self.lp_len = (q * spb) as u32;
                 self.lp_pos = self.lp_elapsed % self.lp_len;
                 self.p.loop_beats.set(q as f32);
@@ -3610,6 +3661,26 @@ impl Engine {
                         self.msg(MAIN_CH, 0x80, key as i32, 0);
                     }
                 }
+                Cmd::Transport { count_in, drums, tracker, looper } => {
+                    if count_in {
+                        // a bar of clicks from the next beat (on the grid if something's already going)
+                        let b = self.beat;
+                        let first = match self.grid {
+                            Some((o, _)) => o + (b - o).ceil(),
+                            None => b.ceil(),
+                        };
+                        let bar = self.grid.map(|g| g.1).unwrap_or(self.p.metro_beats.load(Relaxed).max(1) as f64);
+                        self.count_in = Some((first + bar, drums, tracker, looper));
+                        if self.grid.is_none() {
+                            self.grid = Some((first, bar));
+                        }
+                    } else {
+                        // (nothing asked for: a stop, which also calls off a count-in)
+                        self.count_in = None;
+                        self.p.count_in_left.store(0, Relaxed);
+                        self.transport_go(drums, tracker, looper);
+                    }
+                }
                 Cmd::StyloVoice(i) => {
                     if let Some(mut old) = self.native[STYLO_CH as usize].take() {
                         old.all_off(true);
@@ -3733,6 +3804,16 @@ impl Engine {
             let bps = self.p.bpm.get().clamp(20.0, 400.0) as f64 / 60.0 / sr as f64;
             let b0 = self.beat;
             let b1 = b0 + len as f64 * bps;
+            // a count-in ends on its downbeat: everything asked for starts there together
+            if let Some((end, d, tk, lp)) = self.count_in {
+                let left = (end - b0).ceil().max(0.0);
+                self.p.count_in_left.store(left.min(255.0) as u8, Relaxed);
+                if b1 >= end {
+                    self.count_in = None;
+                    self.p.count_in_left.store(0, Relaxed);
+                    self.transport_go(d, tk, lp);
+                }
+            }
             self.tick_drums(b0, b1);
             if self.p.bass_on.load(Relaxed) {
                 let k = std::array::from_fn(|i| self.p.bass_knobs[i].get());
@@ -3742,16 +3823,35 @@ impl Engine {
                 self.bass.stop();
                 self.p.bass_pos.store(255, Relaxed);
             }
-            self.trk.advance(b0, b1, if self.p.drums_on.load(Relaxed) { Some(self.drum_bar) } else { None });
+            self.trk.advance(b0, b1, self.grid);
+            if self.trk.playing && self.grid.is_none() {
+                // the tracker started first: its first row is the grid's downbeat (16 rows = a bar)
+                self.grid = Some((self.trk.start_beat, 4.0));
+            }
             self.tick_arp(b0, b1);
             self.tick_looper(len as u32);
             self.tick_song(len);
             self.beat = b1;
+            // nothing keeping time: no grid (the next thing to start makes a new one)
+            let running = self.p.drums_on.load(Relaxed) || self.trk.playing || self.count_in.is_some() || matches!(self.lp_state, lstate::REC | lstate::PLAY | lstate::DUB);
+            if !running {
+                self.grid = None;
+            }
+            match self.grid {
+                Some((o, bar)) => {
+                    self.p.grid_origin.set(o);
+                    self.p.grid_bar.set(bar as f32);
+                }
+                None => self.p.grid_origin.set(f64::NAN),
+            }
 
             // metronome: a click on every beat, higher on the bar
-            if self.p.metro_on.load(Relaxed) && b1.floor() > b0.floor() {
-                let beats = self.p.metro_beats.load(Relaxed).max(1) as i64;
-                let accent = (b1.floor() as i64).rem_euclid(beats) == 0;
+            // on the grid's beats when something's keeping time (always during a count-in)
+            let (go, gbar) = self.grid.unwrap_or((0.0, self.p.metro_beats.load(Relaxed).max(1) as f64));
+            let (r0, r1) = (b0 - go, b1 - go);
+            if (self.p.metro_on.load(Relaxed) || self.count_in.is_some()) && r1.floor() > r0.floor() && r1 >= 0.0 {
+                let beats = (gbar.round() as i64).max(1);
+                let accent = (r1.floor() as i64).rem_euclid(beats) == 0;
                 self.click = (0.0, if accent { 2400.0 } else { 1600.0 }, self.p.metro_vol.get() * if accent { 0.55 } else { 0.38 });
             }
             let synths = self.synths.as_mut().unwrap();
