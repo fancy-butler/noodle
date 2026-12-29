@@ -51,6 +51,8 @@ pub const LAYER_CH: i32 = 1;
 pub const DRUM_CH: i32 = 9;
 /// the accordion (both hands) lives on this otherwise unused channel
 pub const ACC_CH: i32 = 8;
+/// the stylophone's own voice: a channel past the sixteen MIDI ones, so it never takes your sound
+pub const STYLO_CH: i32 = 16;
 /// Each looper overdub pass gets its own channel pair, so every layer of the
 /// loop keeps the instrument it was recorded with.
 pub const PASS_CH: [(u8, u8); 6] = [(2, 3), (4, 5), (6, 7), (10, 11), (12, 13), (14, 15)];
@@ -587,6 +589,10 @@ pub enum Cmd {
     DroneLoop(Option<Arc<crate::drone_rec::DroneLoop>>),
     /// a note straight to the main sound, bypassing the keyboard (a sample set's own drones)
     RawNote { key: u8, vel: u8 },
+    /// the stylophone's voice (None: free it)
+    StyloVoice(Option<Arc<crate::native::InstDef>>),
+    /// a stylophone pen note, on its own voice
+    StyloNote { key: u8, vel: u8 },
     /// a note with its own expression (the Wave keyboard): like a keyboard note, but on MIDI out
     /// it gets a channel of its own (MPE), so its bends and swells stay its own
     ExprNote { key: u8, vel: u8 },
@@ -879,7 +885,7 @@ pub struct Engine {
     layer_prog: (i32, i32),
     main_inst: Option<Arc<crate::native::InstDef>>,
     layer_inst: Option<Arc<crate::native::InstDef>>,
-    native: [Option<crate::native::Native>; 16],
+    native: [Option<crate::native::Native>; 17],
     /// song channels playing on their own sounds (an arrangement's parts)
     parts: [Option<crate::native::Native>; 16],
     nl: Vec<f32>,
@@ -3589,6 +3595,19 @@ impl Engine {
                         self.msg(MAIN_CH, 0x90, key as i32, vel as i32);
                     } else {
                         self.msg(MAIN_CH, 0x80, key as i32, 0);
+                    }
+                }
+                Cmd::StyloVoice(i) => {
+                    if let Some(mut old) = self.native[STYLO_CH as usize].take() {
+                        old.all_off(true);
+                    }
+                    self.native[STYLO_CH as usize] = i.map(|i| crate::native::Native::new(&i, self.sr));
+                }
+                Cmd::StyloNote { key, vel } => {
+                    if vel > 0 {
+                        self.msg(STYLO_CH, 0x90, key as i32, vel as i32);
+                    } else {
+                        self.msg(STYLO_CH, 0x80, key as i32, 0);
                     }
                 }
                 Cmd::SongPart { ch, inst } => {

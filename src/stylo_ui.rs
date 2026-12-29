@@ -2,7 +2,7 @@
 // laid out like a piano (the naturals along the bottom row, the sharps along the top) and
 // numbered the way stylophone songbooks write tunes (A = 1, the sharp above 8 = 8.5). Touch
 // with a pen; one note at a time, on or off like a switch; slide along the bottom row for a
-// glissando on the naturals. A vibrato switch. Its own buzzy voice; yours comes back with one click.
+// glissando on the naturals. A vibrato switch. Its own buzzy voice, on a channel of its own, so your keys keep theirs.
 // Copyright (C) 2026 Fancy Butler. GPL-3.0-or-later.
 //
 // A child module of `ui`.
@@ -30,8 +30,8 @@ const NAMES: [&str; 12] = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G�
 pub(super) struct StyloState {
     /// the tab the pen is on
     note: Option<u8>,
-    /// the sound you had before the pen first touched
-    pub(super) prev: Option<(i32, i32)>,
+    /// the voice loaded on the stylophone's channel
+    voice: Option<(i32, i32)>,
 }
 
 /// One of the stylophone's own voices?
@@ -40,16 +40,16 @@ pub(super) fn is_stylo_voice(bp: (i32, i32)) -> bool {
 }
 
 impl App {
-    /// Off the stylophone: its voice belongs to it, so put back the sound you had before it took
-    /// over (or the newest other sound you've played, or a piano).
+    /// Off the stylophone: the pen's note stops and its voice is let go. Your sound was never touched.
     pub(super) fn stylo_leave(&mut self) {
         self.stylo_off();
-        if self.stylo_on() {
-            let ok = |a: &App, p: (i32, i32)| !is_stylo_voice(p) && a.presets.iter().any(|q| (q.bank, q.prog) == p);
-            let back = self.stylo.prev.filter(|p| ok(self, *p)).or_else(|| self.s.recent.iter().copied().find(|p| ok(self, *p))).unwrap_or((0, 0));
-            self.set_preset(false, back);
+        if self.stylo.voice.take().is_some() {
+            let _ = self.tx.send(Cmd::StyloVoice(None));
         }
-        self.stylo.prev = None;
+    }
+
+    pub(super) fn stylo_loaded(&self) -> bool {
+        self.stylo.voice.is_some()
     }
 
     pub(super) fn stylo_voice(&self) -> (i32, i32) {
@@ -57,25 +57,14 @@ impl App {
         (sounds::SYNTH_BANK, p + self.s.stylo_vib as i32)
     }
 
-    fn stylo_on(&self) -> bool {
-        is_stylo_voice(self.s.main)
-    }
-
-    /// Onto the stylophone: its own voice on the pen, the sound you had waiting to come back.
+    /// Onto the stylophone: its voice on its own channel, so the keys, pads and arp keep yours.
     pub(super) fn stylo_enter(&mut self) {
-        if !self.stylo_on() {
-            if self.stylo.prev.is_none() {
-                self.stylo.prev = Some(self.s.main);
-            }
-            let to = self.stylo_voice();
-            self.set_preset(false, to);
-        } else if self.s.main != self.stylo_voice() {
-            // keep the vibrato switch and the voice picker in step with what's playing
-            let p = self.s.main.1;
-            self.s.stylo_vib = p % 2 == 1;
-            if let Some(i) = VOICES.iter().position(|v| v.2 == p - p % 2) {
-                self.s.stylo_voice = i as u8;
-            }
+        let want = self.stylo_voice();
+        if self.stylo.voice != Some(want) {
+            let bank = crate::analog::BANKS[0];
+            let pt = bank[(want.1 as usize).min(bank.len() - 1)];
+            let _ = self.tx.send(Cmd::StyloVoice(Some(Arc::new(crate::native::InstDef::Analog(pt)))));
+            self.stylo.voice = Some(want);
         }
     }
 
@@ -95,24 +84,21 @@ impl App {
 
     /// Pocket: the controls on a line, and the pads filling the rest of the screen.
     pub(super) fn stylo_pocket(&mut self, ui: &mut egui::Ui) {
-        // the stylophone always plays in a stylophone voice
-        if self.stylo.note.is_none() {
-            self.stylo_enter();
-        }
+        self.stylo_enter();
         self.stylo_controls(ui, 1.0, true);
         ui.add_space(4.0);
         let size = ui.available_size();
         self.stylo_tabs(ui, 1.0, Some(size));
     }
 
-    fn stylo_controls(&mut self, ui: &mut egui::Ui, k: f32, pocket: bool) {
+    fn stylo_controls(&mut self, ui: &mut egui::Ui, k: f32, _pocket: bool) {
             ui.horizontal_wrapped(|ui| {
                 // its voices
                 let cur = (self.s.stylo_voice as usize).min(VOICES.len() - 1);
                 let mut pick = None;
                 egui::ComboBox::from_id_salt("stylo_voice").selected_text(format!("Voice: {}", VOICES[cur].0)).show_ui(ui, |ui| {
                     for (i, v) in VOICES.iter().enumerate() {
-                        if ui.selectable_label(i == cur && self.stylo_on(), v.0).on_hover_text(v.1).clicked() {
+                        if ui.selectable_label(i == cur, v.0).on_hover_text(v.1).clicked() {
                             pick = Some(i);
                         }
                     }
@@ -120,11 +106,7 @@ impl App {
                 if let Some(i) = pick {
                     self.stylo_off();
                     self.s.stylo_voice = i as u8;
-                    let to = self.stylo_voice();
-                    if !self.stylo_on() && self.stylo.prev.is_none() {
-                        self.stylo.prev = Some(self.s.main);
-                    }
-                    self.set_preset(false, to);
+                    self.stylo_enter();
                 }
                 ui.separator();
                 ui.label(RichText::new("Octave").color(text_dim()));
@@ -138,24 +120,10 @@ impl App {
                 let v = self.s.stylo_vib;
                 if big_toggle(ui, v, "VIBRATO", Color32::from_rgb(0xe8, 0xc0, 0x50), Vec2::new(90.0, 24.0) * k.powf(0.8)).on_hover_text("The wobble switch").clicked() {
                     self.s.stylo_vib = !v;
-                    if self.stylo_on() {
-                        let to = self.stylo_voice();
-                        self.set_preset(false, to);
-                    }
+                    self.stylo_enter();
                 }
-                if ui.checkbox(&mut self.s.stylo_arp, "Through the arp").on_hover_text("Off (like a real stylophone): the pen plays plain notes even with the arpeggiator or chords on. On: the pen goes through them like a key.").changed() {
+                if ui.checkbox(&mut self.s.stylo_arp, "Through the arp").on_hover_text("Off (like a real stylophone): the pen plays single notes in the stylophone's voice, whatever the arp and chords are doing. On: the pen plays like a key — through the arp and chords, in your keyboard's sound.").changed() {
                     self.stylo_off();
-                }
-                // on the desktop's panel the pen shares the keyboard's sound: a way back to yours
-                if !pocket && self.stylo_on() {
-                    if let Some(p) = self.stylo.prev {
-                        let name = self.preset_name(p);
-                        if ui.button(format!("↩ Keys back to {name}")).on_hover_text("Put your keyboard's sound back (the pen takes the stylophone's voice again when you touch it)").clicked() {
-                            self.stylo_off();
-                            self.stylo.prev = None;
-                            self.set_preset(false, p);
-                        }
-                    }
                 }
             });
     }
@@ -172,7 +140,7 @@ impl App {
         if self.s.stylo_arp {
             self.send_note(n, on);
         } else {
-            let _ = self.tx.send(Cmd::RawNote { key: n, vel: if on { 100 } else { 0 } });
+            let _ = self.tx.send(Cmd::StyloNote { key: n, vel: if on { 100 } else { 0 } });
         }
     }
 
@@ -226,8 +194,7 @@ impl App {
             Some(i) => {
                 let n = base + i;
                 if self.stylo.note != Some(n) {
-                    if self.stylo.note.is_none() && !self.stylo_on() {
-                        // the pen always plays the stylophone's own voice (yours waits behind ↩)
+                    if self.stylo.note.is_none() {
                         self.stylo_enter();
                     }
                     self.stylo_note(n, true);

@@ -733,3 +733,49 @@ mod key_tune_probe {
         }
     }
 }
+
+#[cfg(test)]
+mod stylo_probe {
+    use crate::engine::{Cmd, Engine, Params, UiEvt};
+    use std::sync::Arc;
+
+    /// The pen sounds on the stylophone's own channel even with no other sound loaded, and
+    /// lifting it stops the sound: your keyboard's instrument isn't involved.
+    #[test]
+    fn the_pen_has_its_own_voice() {
+        let p = Arc::new(Params::new());
+        let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
+        let (utx, _urx) = crossbeam_channel::bounded::<UiEvt>(1 << 14);
+        let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
+        // the engine only plays once it has its sounds
+        let sf = std::path::Path::new("/usr/share/sounds/sf2/FluidR3_GM.sf2");
+        if !sf.exists() {
+            return;
+        }
+        let l = crate::sounds::load_soundfont(sf, 48000).unwrap();
+        tx.send(Cmd::Synths(l.synths)).unwrap();
+        let pt = crate::analog::BANKS[0][12];
+        tx.send(Cmd::StyloVoice(Some(Arc::new(crate::native::InstDef::Analog(pt))))).unwrap();
+        let (mut a, mut b) = (vec![0.0f32; 512], vec![0.0f32; 512]);
+        let mut level = |eng: &mut Engine| {
+            let mut e = 0.0f32;
+            for _ in 0..20 {
+                eng.process(&mut a, &mut b);
+                e += a.iter().map(|x| x * x).sum::<f32>();
+            }
+            e
+        };
+        assert!(level(&mut eng) < 1e-6, "silent before the pen");
+        tx.send(Cmd::StyloNote { key: 57, vel: 100 }).unwrap();
+        let on = level(&mut eng);
+        assert!(on > 1e-3, "the pen sounds");
+        tx.send(Cmd::StyloNote { key: 57, vel: 0 }).unwrap();
+        // the release and the room take a moment; after that, next to nothing
+        for _ in 0..4 {
+            let _ = level(&mut eng);
+        }
+        let off = level(&mut eng);
+        eprintln!("pen on {on:.4}, a second after lifting {off:.6}");
+        assert!(off < on * 0.01, "and stops when lifted");
+    }
+}

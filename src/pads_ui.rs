@@ -10,7 +10,12 @@ use super::*;
 use crate::progressions::{chord_name, chords, parse_numeral, voicing, GENRES};
 
 const KEYS: [&str; 12] = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
-const WHITE: [u8; 8] = [0, 2, 4, 5, 7, 9, 11, 12];
+pub(super) const WHITE: [u8; 8] = [0, 2, 4, 5, 7, 9, 11, 12];
+/// "Keys: none": the pads sit past the top of any keyboard (C8 is 108), so every key plays its
+/// note and the pads play from the screen and the 1–8 keys
+pub(super) const PADS_NO_KEYS: u8 = 113;
+/// the computer keys that play pads 1–8
+pub(super) const PAD_KEYS: [Key; 8] = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8];
 const MAJOR: [&str; 8] = ["I", "ii", "iii", "IV", "V", "vi", "vii°", "♭VII"];
 const MINOR: [&str; 8] = ["i", "ii°", "♭III", "iv", "v", "♭VI", "♭VII", "V7"];
 const MAJOR7: [&str; 8] = ["Imaj7", "ii7", "iii7", "IVmaj7", "V7", "vi7", "viiø7", "♭VII7"];
@@ -74,8 +79,7 @@ impl App {
         let p = &self.p;
         // the pads turn keys into chords only where you can see them: the phone's Pads tab, or
         // the Chord Pads panel on screen (a hidden panel left on made some keys chords, unseen)
-        let shown = if self.pocket_now { self.s.pocket_tab == 1 } else { self.pads_seen.is_some_and(|t| t.elapsed().as_secs_f32() < 0.5) };
-        p.pads_on.store(self.s.pads_on && shown, Relaxed);
+        p.pads_on.store(self.s.pads_on && self.pads_shown(), Relaxed);
         p.pads_zone.store(self.s.pads_zone, Relaxed);
         let pads = self.pad_chords();
         for i in 0..8 {
@@ -83,6 +87,42 @@ impl App {
                 let n = pads.get(i).and_then(|x| x.2.get(j)).copied().unwrap_or(255);
                 p.pad_notes[i][j].store(n, Relaxed);
             }
+        }
+    }
+
+    /// The pads are on screen: the phone's Pads tab, or the Chord Pads panel.
+    pub(super) fn pads_shown(&self) -> bool {
+        if self.pocket_now { self.s.pocket_tab == 1 } else { self.pads_seen.is_some_and(|t| t.elapsed().as_secs_f32() < 0.5) }
+    }
+
+    /// The piano keys the pads are on now, with each one's chord (for the keyboard to show).
+    pub(super) fn pad_keys_now(&self) -> Vec<(u8, String)> {
+        if !self.p.pads_on.load(Relaxed) || self.s.pads_zone >= PADS_NO_KEYS {
+            return Vec::new();
+        }
+        self.pad_chords().into_iter().enumerate().map(|(i, c)| (self.s.pads_zone + WHITE[i], c.0)).collect()
+    }
+
+    /// The 1–8 keys: a pad, pressed or let go (true if the key was a pad's).
+    pub(super) fn pad_key(&mut self, key: Key, pressed: bool, repeat: bool) -> bool {
+        let Some(i) = PAD_KEYS.iter().position(|k| *k == key) else { return false };
+        if pressed {
+            if repeat || !self.pads_shown() {
+                return repeat;
+            }
+            if !self.s.pads_on {
+                self.s.pads_on = true;
+                self.pads_push();
+            }
+            let note = self.s.pads_zone + WHITE[i];
+            self.keys_down.insert(key, note);
+            self.send_note(note, true);
+            true
+        } else if let Some(n) = self.keys_down.remove(&key) {
+            self.send_note(n, false);
+            true
+        } else {
+            false
         }
     }
 
@@ -94,7 +134,7 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 let on = self.s.pads_on;
                 if big_toggle(ui, on, if on { "PADS ON" } else { "PADS OFF" }, purple, Vec2::new(96.0, 28.0) * k)
-                    .on_hover_text("While on, eight white keys on your keyboard (C to C) play the pads; the rest play as usual")
+                    .on_hover_text("While on, the 1–8 keys on your computer play the pads, and so do eight white keys on your keyboard (C to C, lit purple on the keyboard; or none, under Keys); the rest play as usual")
                     .clicked()
                 {
                     self.s.pads_on = !on;
@@ -144,8 +184,9 @@ impl App {
                 }
                 ui.separator();
                 ui.label(RichText::new("Keys").color(text_dim()));
-                for (z, l) in [(36u8, "C2–C3"), (48, "C3–C4"), (60, "C4–C5")] {
-                    if ui.selectable_label(self.s.pads_zone == z, l).on_hover_text("The eight white keys that play the pads").clicked() {
+                for (z, l) in [(36u8, "C2–C3"), (48, "C3–C4"), (60, "C4–C5"), (PADS_NO_KEYS, "None")] {
+                    let tip = if z == PADS_NO_KEYS { "No piano keys play the pads: every key plays its own note, and the pads play from the screen and the 1–8 keys" } else { "The eight white keys that play the pads (lit purple on the keyboard while the pads are on)" };
+                    if ui.selectable_label(self.s.pads_zone == z, l).on_hover_text(tip).clicked() {
                         self.s.pads_zone = z;
                     }
                 }
@@ -153,7 +194,11 @@ impl App {
             ui.add_space(4.0);
             self.pads_row(ui, k, purple);
             ui.label(
-                RichText::new(if self.p.arp_on.load(Relaxed) { "ARP is on: a pad's chord is what it arpeggiates." } else { "Hold a pad for its chord. Turn the ARP on and the pads become arpeggios." })
+                RichText::new(match (self.p.arp_on.load(Relaxed), self.s.pads_zone < PADS_NO_KEYS) {
+                    (true, _) => "ARP is on: a pad's chord is what it arpeggiates. Play pads with the 1–8 keys too.".to_string(),
+                    (false, true) => format!("Hold a pad for its chord — or press 1–8, or the purple keys {}–{} on your keyboard (they play chords while the pads are on; Keys: None gives them back). Turn the ARP on and the pads become arpeggios.", theory::note_name_oct(self.s.pads_zone), theory::note_name_oct(self.s.pads_zone + 12)),
+                    (false, false) => "Hold a pad for its chord, or press 1–8. Every piano key plays its own note. Turn the ARP on and the pads become arpeggios.".to_string(),
+                })
                     .size(11.0)
                     .color(text_dim()),
             );
@@ -180,8 +225,12 @@ impl App {
                 pa.text(r.center() - Vec2::new(0.0, ph * 0.1), Align2::CENTER_CENTER, name, FontId::proportional((pw * 0.2).clamp(15.0, 34.0)), ink);
                 pa.text(Pos2::new(r.center().x, r.bottom() - ph * 0.14), Align2::CENTER_CENTER, num, FontId::proportional((pw * 0.11).clamp(10.0, 16.0)), ink.gamma_multiply(0.75));
             }
-            let key = theory::note_name_oct(self.s.pads_zone + WHITE[i]);
-            pa.text(r.left_top() + Vec2::new(8.0, 6.0), Align2::LEFT_TOP, key, FontId::monospace(10.0 * k), ink.gamma_multiply(0.6));
+            // what plays it: the computer key, and the piano key (if any)
+            pa.text(r.right_top() + Vec2::new(-8.0, 6.0), Align2::RIGHT_TOP, format!("{}", i + 1), FontId::monospace(12.0 * k), ink.gamma_multiply(0.8));
+            if self.s.pads_zone < PADS_NO_KEYS {
+                let key = theory::note_name_oct(self.s.pads_zone + WHITE[i]);
+                pa.text(r.left_top() + Vec2::new(8.0, 6.0), Align2::LEFT_TOP, key, FontId::monospace(10.0 * k), ink.gamma_multiply(0.6));
+            }
         }
         // the mouse plays a pad by sending its key (so it goes the same way a keyboard would)
         if pressed != self.cpads.mouse {

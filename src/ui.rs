@@ -1017,6 +1017,10 @@ impl App {
         let music_font = setup_fonts(&cc.egui_ctx);
         setup_style(&cc.egui_ctx);
         let mut s = Settings::load();
+        if stylo_ui::is_stylo_voice(s.main) {
+            // before 0.131 the stylophone played through your sound: give the keys theirs back
+            s.main = s.recent.iter().copied().find(|p| !stylo_ui::is_stylo_voice(*p)).unwrap_or((0, 0));
+        }
         if !s.stylo_kept {
             // before 0.121.1 the stylophone's voice stayed on whatever you switched to after it
             // and got remembered as that instrument's sound: forget those
@@ -2211,6 +2215,9 @@ impl App {
             if modifiers.ctrl || modifiers.command || modifiers.alt {
                 continue;
             }
+            if self.pad_key(key, pressed, repeat) {
+                continue;
+            }
             if let Some((_, off)) = KEYMAP.iter().find(|(k, _)| *k == key) {
                 if pressed && !repeat {
                     let note = ((self.s.kb_octave + 1) * 12 + *off as i32).clamp(0, 127) as u8;
@@ -2795,7 +2802,7 @@ impl eframe::App for App {
             return;
         }
         let desk_stylo = page == 0 && self.s.play_view == 6 && !self.acc_mode && !self.oc_mode && !self.uil_mode && self.s.desk_surface == 4;
-        if !desk_stylo && !self.s.show_stylo && self.stylo.prev.is_some() {
+        if !desk_stylo && !self.s.show_stylo && self.stylo_loaded() {
             // off the stylophone (and its panel shut): its voice stays with it, yours comes back
             self.stylo_leave();
         }

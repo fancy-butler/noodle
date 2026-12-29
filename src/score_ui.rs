@@ -1133,6 +1133,8 @@ impl App {
         };
         let bh = rect.height() * 0.62;
         let oc = self.inst_range;
+        // the white keys that play chord pads right now: purple, with their chord
+        let pad_keys = self.pad_keys_now();
         for black in [false, true] {
             for k in lo..=hi {
                 let (x, w, b) = key_x(rect, k, lo, hi);
@@ -1184,6 +1186,14 @@ impl App {
                         painter.rect_filled(pill, 6.0, Color32::from_black_alpha(215));
                         painter.text(pill.center(), Align2::CENTER_CENTER, "lowest\nnote", FontId::proportional(9.5), Color32::WHITE);
                     }
+                }
+                if let Some((_, name)) = pad_keys.iter().find(|p| p.0 == k) {
+                    let purple = Color32::from_rgb(0xd0, 0x7c, 0xff);
+                    // under the black keys, where a white key shows its full width
+                    let top = rect.top() + bh + 3.0;
+                    let tag = Rect::from_min_max(Pos2::new(kr.left() + 1.5, top), Pos2::new(kr.right() - 1.5, (top + 18.0).min(kr.bottom() - 16.0)));
+                    painter.rect_filled(tag, 3.0, purple);
+                    painter.text(tag.center(), Align2::CENTER_CENTER, name, FontId::proportional((kr.width() * 0.36).clamp(8.0, 13.0)), Color32::BLACK);
                 }
                 if keys_style && in_scale {
                     // while a key is held its role still shows as a band at the bottom

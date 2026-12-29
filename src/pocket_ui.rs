@@ -778,16 +778,19 @@ impl App {
         // new one's (the pads only take a sound that plays chords)
         let old = self.s.pocket_tab;
         if old != t {
-            if SURFACES.iter().any(|s| s.0 == old) {
+            if old == 4 {
+                self.stylo_leave();
+            }
+            // the stylophone has its own voice on its own channel: it neither keeps nor sets yours
+            if SURFACES.iter().any(|s| s.0 == old) && old != 4 {
                 let m = self.s.main;
                 self.s.surf_sound.retain(|s| s.0 != old);
                 self.s.surf_sound.push((old, m.0, m.1));
             }
-            if SURFACES.iter().any(|s| s.0 == t) {
+            if SURFACES.iter().any(|s| s.0 == t) && t != 4 {
                 let mine = self.s.surf_sound.iter().find(|s| s.0 == t).map(|s| (s.1, s.2));
                 // the omnichord's first time: a bell-ish sound like its strumplate
-                // the stylophone: always one of its own voices
-                let mine = if t == 4 { Some(mine.filter(|bp| stylo_ui::is_stylo_voice(*bp)).unwrap_or_else(|| self.stylo_voice())) } else { mine };
+                let mine = mine.filter(|bp| !stylo_ui::is_stylo_voice(*bp));
                 let mine = mine.or_else(|| if t == 11 { self.presets.iter().find(|p| p.name == "Crystal bells").map(|p| (p.bank, p.prog)) } else { None });
                 let want = match mine {
                     Some(bp) if t != 1 || self.can_chord(bp) => Some(bp),
@@ -795,18 +798,7 @@ impl App {
                     _ => None,
                 };
                 if let Some(bp) = want.filter(|bp| *bp != self.s.main) {
-                    if t == 4 && !stylo_ui::is_stylo_voice(self.s.main) {
-                        // onto the stylophone in its own voice: what to go back to after
-                        self.stylo.prev = Some(self.s.main);
-                    }
                     self.set_preset(false, bp);
-                    if t != 4 {
-                        self.stylo.prev = None;
-                    }
-                } else if t != 4 {
-                    // nothing of its own to bring back: the stylophone's voice stays on the
-                    // stylophone, and the sound you had before it comes back
-                    self.stylo_leave();
                 }
             }
         }
@@ -1078,8 +1070,8 @@ impl App {
             }
             ui.separator();
             ui.label(RichText::new("Octave").size(14.0).color(text_dim()));
-            for (z, l) in [(36u8, "low"), (48, "mid"), (60, "high")] {
-                if ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(self.s.pads_zone == z).min_size(Vec2::new(0.0, 34.0))).clicked() {
+            for (z, l) in [(36u8, "low"), (48, "mid"), (60, "high"), (pads_ui::PADS_NO_KEYS, "keys off")] {
+                if ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(self.s.pads_zone == z).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Which keys on a connected keyboard play the pads (keys off: every key plays its own note)").clicked() {
                     self.s.pads_zone = z;
                 }
             }
