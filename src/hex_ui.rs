@@ -138,13 +138,106 @@ impl App {
                 self.pocket_release_all();
                 self.s.hex_lock = if lock { 0 } else { 1 };
             }
+            // every note, none picked out: the chromatic "scale", Scale only off
+            let chrom = SCALES.iter().position(|s| s.name == "Chromatic").unwrap_or(0);
+            let all = self.s.scale_idx == chrom && !lock;
+            if ui.add(egui::Button::new(RichText::new("All 12").size(14.0)).selected(all).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Fully chromatic: every note there to play and lit the same, no scale (in an equal-steps tuning, every step)").clicked() {
+                self.pocket_release_all();
+                self.s.scale_idx = chrom;
+                self.s.hex_lock = 0;
+            }
+            if ui.add(egui::Button::new(RichText::new("?").size(16.0)).selected(self.hex_guide).min_size(Vec2::new(34.0, 34.0))).on_hover_text("What the layouts and tunings are, with a picture of each").clicked() {
+                self.hex_guide = !self.hex_guide;
+            }
             ui.separator();
             self.pocket_scale_row(ui, false);
         });
+        if self.hex_guide {
+            self.hex_guide_window(ui.ctx());
+        }
         let rect = ui.available_rect_before_wrap();
         ui.allocate_rect(rect, Sense::click_and_drag());
         self.hex_grid(ui, rect);
         self.hex_seen = Some(std::time::Instant::now());
+    }
+
+    /// The guide: each layout as a little patch of buttons (what every neighbour of the middle one
+    /// is worth), and each tuning in plain words. Picking one from here sets it.
+    fn hex_guide_window(&mut self, ctx: &egui::Context) {
+        let mut open = true;
+        egui::Window::new("Hex: layouts and tunings").open(&mut open).default_width(640.0).default_height(560.0).collapsible(false).show(ctx, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                ui.label(RichText::new("An isomorphic keyboard: every interval is the same shape wherever you play it. Learn a chord or a scale once and it works in every key, just moved.").size(14.0));
+                ui.add_space(6.0);
+                ui.label(RichText::new("LAYOUTS: what each button next to another is worth").size(12.0).strong().color(text_dim()));
+                let iv = |s: i32| -> String {
+                    const N: [&str; 12] = ["octave", "semitone", "whole tone", "minor 3rd", "major 3rd", "4th", "tritone", "5th", "minor 6th", "major 6th", "minor 7th", "major 7th"];
+                    let name = if s.abs() == 0 { "same" } else { N[(s.abs() % 12) as usize] };
+                    format!("{}{name}", if s > 0 { "+" } else if s < 0 { "−" } else { "" })
+                };
+                let li_now = (self.s.hex_layout as usize).min(HEX_LAYOUTS.len() - 1);
+                for (i, (name, up, ur, what)) in HEX_LAYOUTS.iter().enumerate() {
+                    ui.horizontal(|ui| {
+                        // the middle button and its six neighbours
+                        let (r, _) = ui.allocate_exact_size(Vec2::new(200.0, 170.0), Sense::hover());
+                        let p = ui.painter_at(r);
+                        let c = r.center();
+                        let (dx, dy) = (42.0f32, 30.0f32);
+                        let nb: [(Vec2, i32); 6] = [
+                            (Vec2::new(0.0, -2.0 * dy), *up),
+                            (Vec2::new(0.0, 2.0 * dy), -*up),
+                            (Vec2::new(dx * 1.5, -dy), *ur),
+                            (Vec2::new(-dx * 1.5, dy), -*ur),
+                            (Vec2::new(dx * 1.5, dy), *ur - *up),
+                            (Vec2::new(-dx * 1.5, -dy), *up - *ur),
+                        ];
+                        p.circle_filled(c, 23.0, Color32::from_rgb(0xff, 0x8c, 0x2a));
+                        p.text(c, Align2::CENTER_CENTER, "C", FontId::proportional(15.0), Color32::BLACK);
+                        for (off, s) in nb {
+                            let at = c + off;
+                            p.circle_filled(at, 23.0, card_hi());
+                            p.circle_stroke(at, 23.0, Stroke::new(1.0_f32, Color32::from_gray(90)));
+                            let note = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"][((60 + s).rem_euclid(12)) as usize];
+                            p.text(at - Vec2::new(0.0, 5.0), Align2::CENTER_CENTER, note, FontId::proportional(13.0), fg());
+                            p.text(at + Vec2::new(0.0, 8.0), Align2::CENTER_CENTER, iv(s), FontId::proportional(9.0), text_dim());
+                        }
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(*name).size(16.0).strong().color(if i == li_now { YOURS } else { fg() }));
+                                if i != li_now && ui.small_button("Use it").clicked() {
+                                    self.pocket_release_all();
+                                    self.s.hex_layout = i as u8;
+                                }
+                            });
+                            ui.label(RichText::new(*what).size(13.0));
+                            ui.label(RichText::new(format!("Up a column: {} · up-right: {}", iv(*up), iv(*ur))).size(12.0).color(text_dim()));
+                        });
+                    });
+                    ui.separator();
+                }
+                ui.label(RichText::new("TUNINGS: how far apart the notes are").size(12.0).strong().color(text_dim()));
+                ui.label(RichText::new("The first five keep twelve notes and nudge each one: the buttons stay the same, the sound gets sweeter in some keys. The \"equal\" ones split the octave into more steps than twelve: more buttons to an octave, notes between the piano's keys. The layouts keep their shapes (a fifth still a fifth).").size(13.0));
+                ui.add_space(4.0);
+                let ti_now = (self.s.hex_tuning as usize).min(HEX_TUNINGS.len() - 1);
+                for (i, (name, _, what)) in HEX_TUNINGS.iter().enumerate() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new(*name).size(14.0).strong().color(if i == ti_now { YOURS } else { fg() }));
+                        if i != ti_now && ui.small_button("Use it").clicked() {
+                            self.pocket_release_all();
+                            self.s.hex_tuning = i as u8;
+                        }
+                    });
+                    ui.label(RichText::new(*what).size(13.0));
+                    ui.add_space(3.0);
+                }
+                ui.separator();
+                ui.label(RichText::new("TIPS").size(12.0).strong().color(text_dim()));
+                ui.label(RichText::new("All 12: every note, none picked out. Scale only: just the scale's notes play (no wrong notes). Root and scale light the notes; − / + moves the octave; S M L is the button size.").size(13.0));
+            });
+        });
+        if !open {
+            self.hex_guide = false;
+        }
     }
 
     /// Play an equal-steps tuning: each button is a pitch, and a press borrows a free key near

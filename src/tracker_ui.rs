@@ -68,13 +68,22 @@ fn note_txt(c: &Cell) -> String {
 
 impl App {
     fn trk_send(&mut self) {
+        self.s.tracker.norm();
         let _ = self.tx.send(Cmd::Tracker(TMsg::Song(Arc::new(self.s.tracker.clone()))));
     }
 
+    /// The cell under the cursor: in the pattern the cursor's channel plays at this place in
+    /// the order (each channel can play its own).
     fn trk_cell(&mut self) -> &mut Cell {
+        self.s.tracker.norm();
+        let len = self.s.tracker.patterns[self.trk.pat].rows.len();
         let t = &mut self.trk;
-        let pat = &mut self.s.tracker.patterns[t.pat];
-        t.row = t.row.min(pat.rows.len() - 1);
+        t.row = t.row.min(len - 1);
+        let pi = self.s.tracker.pat_of(t.ord, t.ch).min(self.s.tracker.patterns.len() - 1);
+        let pat = &mut self.s.tracker.patterns[pi];
+        if pat.rows.len() <= t.row {
+            pat.rows.resize(t.row + 1, [Cell::default(); CHANS]);
+        }
         &mut pat.rows[t.row][t.ch]
     }
 
@@ -134,6 +143,13 @@ impl App {
                 for (a, b) in cur.patterns.iter_mut().zip(&new.patterns) {
                     for (ra, rb) in a.rows.iter_mut().zip(&b.rows) {
                         ra[c] = rb[c];
+                    }
+                }
+                // the new part plays in its own song's order
+                cur.norm();
+                if cur.chan_order.len() == new.order.len() {
+                    for (row, &p) in cur.chan_order.iter_mut().zip(&new.order) {
+                        row[c] = p;
                     }
                 }
                 self.trk_send();
@@ -344,7 +360,7 @@ impl App {
             card(ui, "TRACKER", 640.0, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("The tracker is in its own window.").color(text_dim()));
-                    if ui.button("⧉ Bring it back here").clicked() {
+                    if ui.button("↙ Bring it back here").clicked() {
                         self.s.trk_window = false;
                     }
                 });
@@ -352,6 +368,154 @@ impl App {
             return;
         }
         card(ui, "TRACKER", 640.0, |ui| self.tracker_body(ui, false));
+    }
+
+    /// The orders matrix: down the side, the places in the song; across, each channel's pattern
+    /// there (in its colour). Click a cell to go there; scroll on it, or − / +, to change it.
+    fn trk_orders(&mut self, ui: &mut egui::Ui, k: f32, big: bool, playing: bool, pord: usize) {
+        let n = self.s.tracker.order.len();
+        let fs = 13.0 * k;
+        let rh = fs * 1.5;
+        let cw = fs * 2.6;
+        let numw = fs * 2.4;
+        let vis = if big { 10 } else { 5 }.min(n.max(1));
+        ui.horizontal(|ui| {
+            // the grid
+            let w = numw + cw * CHANS as f32 + 4.0;
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, rh * (vis as f32 + 1.0) + 4.0), Sense::click());
+            let pa = ui.painter_at(rect);
+            pa.rect_filled(rect, 4.0, Color32::from_rgb(0x0a, 0x0e, 0x12));
+            let font = FontId::monospace(fs);
+            pa.text(Pos2::new(rect.left() + 4.0, rect.top() + rh / 2.0), Align2::LEFT_CENTER, "ORD", FontId::monospace(fs * 0.8), text_dim());
+            for c in 0..CHANS {
+                let x = rect.left() + numw + c as f32 * cw + cw / 2.0;
+                pa.text(Pos2::new(x, rect.top() + rh / 2.0), Align2::CENTER_CENTER, ["P1", "P2", "TR", "NO"][c], FontId::monospace(fs * 0.8), CH_COL[c]);
+            }
+            let centre = if playing { pord } else { self.trk.ord };
+            let first = centre.saturating_sub(vis / 2).min(n.saturating_sub(vis));
+            let mut hover_cell = None;
+            for i in 0..vis {
+                let o = first + i;
+                if o >= n {
+                    break;
+                }
+                let y = rect.top() + rh * (i as f32 + 1.0) + 2.0;
+                if playing && o == pord {
+                    pa.rect_filled(Rect::from_min_size(Pos2::new(rect.left(), y), Vec2::new(w, rh)), 0.0, Color32::from_rgb(0x1e, 0x3a, 0x28));
+                }
+                pa.text(Pos2::new(rect.left() + 4.0, y + rh / 2.0), Align2::LEFT_CENTER, format!("{o:02X}"), font.clone(), if o == self.trk.ord { Color32::from_rgb(0xf2, 0xca, 0x48) } else { Color32::from_gray(110) });
+                for c in 0..CHANS {
+                    let cell = Rect::from_min_size(Pos2::new(rect.left() + numw + c as f32 * cw + 2.0, y + 1.0), Vec2::new(cw - 4.0, rh - 2.0));
+                    let sel = o == self.trk.ord && c == self.trk.ch;
+                    if sel {
+                        pa.rect_filled(cell, 3.0, CH_COL[c]);
+                    } else if o == self.trk.ord {
+                        pa.rect_filled(cell, 3.0, CH_COL[c].gamma_multiply(0.22));
+                    }
+                    let p = self.s.tracker.pat_of(o, c);
+                    pa.text(cell.center(), Align2::CENTER_CENTER, format!("{p:02X}"), font.clone(), if sel { Color32::BLACK } else { CH_COL[c].lerp_to_gamma(Color32::WHITE, 0.3) });
+                    if resp.hovered() && ui.input(|inp| inp.pointer.hover_pos()).is_some_and(|h| cell.contains(h)) {
+                        hover_cell = Some((o, c));
+                    }
+                }
+            }
+            if resp.clicked() {
+                if let Some((o, c)) = hover_cell {
+                    self.trk.ord = o;
+                    self.trk.ch = c;
+                }
+            }
+            // scrolling on a cell changes its pattern
+            if let Some((o, c)) = hover_cell {
+                let d = ui.input(|inp| inp.raw_scroll_delta.y);
+                if d.abs() > 0.5 {
+                    self.trk.ord = o;
+                    self.trk.ch = c;
+                    self.trk_cell_pattern(if d > 0.0 { 1 } else { -1 });
+                }
+            }
+            resp.on_hover_text("Each row is a place in the song, each column a channel: the pattern it plays there. Click to go there; scroll on a number (or − +) to change it.");
+            // what you can do with it
+            ui.vertical(|ui| {
+                let o = self.trk.ord;
+                let c = self.trk.ch;
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(format!("{} at {o:02X}:", CHAN_NAMES[c])).size(11.5).color(CH_COL[c]));
+                    if ui.small_button("−").on_hover_text("An earlier pattern for this channel here").clicked() {
+                        self.trk_cell_pattern(-1);
+                    }
+                    if ui.small_button("+").on_hover_text("A later pattern (past the last makes a new, empty one)").clicked() {
+                        self.trk_cell_pattern(1);
+                    }
+                    if ui.small_button("Clone").on_hover_text("Copy this channel's pattern to a new one here, to change without changing it elsewhere").clicked() && self.s.tracker.patterns.len() < 256 {
+                        let src = self.s.tracker.pat_of(o, c);
+                        let cp = self.s.tracker.patterns[src].clone();
+                        self.s.tracker.patterns.push(cp);
+                        self.s.tracker.chan_order[o][c] = (self.s.tracker.patterns.len() - 1) as u8;
+                        self.trk_send();
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Place:").size(11.5).color(text_dim()));
+                    if ui.small_button("+ Row").on_hover_text("A new place after this one (a copy of it)").clicked() && n < 128 {
+                        let row = self.s.tracker.chan_order[o];
+                        self.s.tracker.chan_order.insert(o + 1, row);
+                        self.s.tracker.order.insert(o + 1, row[0]);
+                        self.trk.ord = o + 1;
+                        self.trk_send();
+                    }
+                    if ui.small_button("− Row").on_hover_text("Take this place out").clicked() && n > 1 {
+                        self.s.tracker.chan_order.remove(o);
+                        self.s.tracker.order.remove(o);
+                        self.trk.ord = o.min(n - 2);
+                        self.trk_send();
+                    }
+                    if ui.small_button("↑").on_hover_text("Move this place earlier").clicked() && o > 0 {
+                        self.s.tracker.chan_order.swap(o, o - 1);
+                        self.s.tracker.order.swap(o, o - 1);
+                        self.trk.ord = o - 1;
+                        self.trk_send();
+                    }
+                    if ui.small_button("↓").on_hover_text("Move this place later").clicked() && o + 1 < n {
+                        self.s.tracker.chan_order.swap(o, o + 1);
+                        self.s.tracker.order.swap(o, o + 1);
+                        self.trk.ord = o + 1;
+                        self.trk_send();
+                    }
+                    if ui.small_button("Clone row").on_hover_text("A new place after this one with copies of all its patterns, to vary").clicked() && n < 128 && self.s.tracker.patterns.len() + CHANS <= 256 {
+                        let mut row = self.s.tracker.chan_order[o];
+                        for (cc, p) in row.iter_mut().enumerate() {
+                            let cp = self.s.tracker.patterns[*p as usize].clone();
+                            self.s.tracker.patterns.push(cp);
+                            *p = (self.s.tracker.patterns.len() - 1) as u8;
+                            let _ = cc;
+                        }
+                        self.s.tracker.chan_order.insert(o + 1, row);
+                        self.s.tracker.order.insert(o + 1, row[0]);
+                        self.trk.ord = o + 1;
+                        self.trk_send();
+                    }
+                });
+            });
+        });
+    }
+
+    /// The cursor's channel plays an earlier (−1) or later (+1) pattern at this place; past the
+    /// last makes a new, empty one as long as channel 1's.
+    fn trk_cell_pattern(&mut self, d: i32) {
+        self.s.tracker.norm();
+        let (o, c) = (self.trk.ord.min(self.s.tracker.order.len() - 1), self.trk.ch);
+        let cur = self.s.tracker.chan_order[o][c] as i32;
+        let nx = (cur + d).max(0) as usize;
+        if nx >= self.s.tracker.patterns.len() {
+            if nx >= 256 {
+                return;
+            }
+            let rows = self.s.tracker.patterns[self.s.tracker.pat_of(o, 0)].rows.len();
+            self.s.tracker.patterns.push(Pattern::new(rows));
+        }
+        self.s.tracker.chan_order[o][c] = nx.min(self.s.tracker.patterns.len() - 1) as u8;
+        self.trk_send();
     }
 
     /// The tracker in a window of its own (desktop): it can sit on another screen at any size.
@@ -405,10 +569,12 @@ impl App {
             self.trk.ord = self.trk.ord.min(self.s.tracker.order.len().saturating_sub(1));
             self.trk.pat = self.trk.pat.min(np - 1);
             // follow the song while it plays
+            self.s.tracker.norm();
             if playing && pord < self.s.tracker.order.len() {
                 self.trk.ord = pord;
-                self.trk.pat = (self.s.tracker.order[pord] as usize).min(np - 1);
             }
+            // (the place's length is channel 1's pattern's)
+            self.trk.pat = self.s.tracker.pat_of(self.trk.ord, 0).min(np - 1);
             ui.horizontal_wrapped(|ui| {
                 if big_toggle(ui, playing, if playing { "■ STOP" } else { "▶ SONG" }, GOOD, Vec2::new(78.0, 26.0)).on_hover_text("Play the song from this place in the order (Enter)").clicked() {
                     self.trk_toggle(false);
@@ -445,64 +611,9 @@ impl App {
                     p.trk_vol.set(v);
                 }
             });
-            // the order list: which pattern plays when
+            // the orders matrix: a row per place in the song, a pattern number per channel
+            self.trk_orders(ui, k, big, playing, pord);
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("ORDER").monospace().size(10.5 * k).color(text_dim()));
-                let mut sel = None;
-                for (i, &pi) in self.s.tracker.order.iter().enumerate() {
-                    let here = i == self.trk.ord;
-                    let lit = playing && i == pord;
-                    let b = egui::Button::new(RichText::new(format!("{pi:02X}")).monospace().color(if here { Color32::BLACK } else { fg() }))
-                        .fill(if here { Color32::from_rgb(0x6c, 0xff, 0x8c) } else if lit { Color32::from_rgb(0x2a, 0x6a, 0x3a) } else { card_hi() })
-                        .min_size(Vec2::new(30.0 * k, 22.0 * k));
-                    if ui.add(b).on_hover_text("Click to edit; scroll on it to change which pattern plays here").clicked() {
-                        sel = Some(i);
-                    }
-                    let r = ui.min_rect();
-                    let _ = r;
-                }
-                if let Some(i) = sel {
-                    self.trk.ord = i;
-                    self.trk.pat = self.s.tracker.order[i] as usize;
-                }
-                let o = self.trk.ord;
-                if ui.small_button("◀").on_hover_text("Play an earlier pattern here").clicked() && self.s.tracker.order[o] > 0 {
-                    self.s.tracker.order[o] -= 1;
-                    self.trk.pat = self.s.tracker.order[o] as usize;
-                    self.trk_send();
-                }
-                if ui.small_button("▶").on_hover_text("Play a later pattern here (past the last makes a new one)").clicked() {
-                    let nx = self.s.tracker.order[o] as usize + 1;
-                    if nx >= self.s.tracker.patterns.len() && nx < 256 {
-                        let rows = self.s.tracker.patterns[self.trk.pat].rows.len();
-                        self.s.tracker.patterns.push(Pattern::new(rows));
-                    }
-                    if nx < self.s.tracker.patterns.len() {
-                        self.s.tracker.order[o] = nx as u8;
-                        self.trk.pat = nx;
-                    }
-                    self.trk_send();
-                }
-                if ui.small_button("+").on_hover_text("Add a place to the order (a copy of this one)").clicked() && self.s.tracker.order.len() < 128 {
-                    let v = self.s.tracker.order[o];
-                    self.s.tracker.order.insert(o + 1, v);
-                    self.trk.ord = o + 1;
-                    self.trk_send();
-                }
-                if ui.small_button("-").on_hover_text("Take this place out of the order").clicked() && self.s.tracker.order.len() > 1 {
-                    self.s.tracker.order.remove(o);
-                    self.trk.ord = o.min(self.s.tracker.order.len() - 1);
-                    self.trk.pat = self.s.tracker.order[self.trk.ord] as usize;
-                    self.trk_send();
-                }
-                if ui.small_button("⧉ Clone").on_hover_text("Copy this pattern to a new one and edit that").clicked() && self.s.tracker.patterns.len() < 256 {
-                    let c = self.s.tracker.patterns[self.trk.pat].clone();
-                    self.s.tracker.patterns.push(c);
-                    let ni = (self.s.tracker.patterns.len() - 1) as u8;
-                    self.s.tracker.order[o] = ni;
-                    self.trk.pat = ni as usize;
-                    self.trk_send();
-                }
                 let rows = self.s.tracker.patterns[self.trk.pat].rows.len();
                 ui.label(RichText::new("Rows").size(11.5).color(text_dim()));
                 // a row is a 16th: 14 rows make a bar of 7/8, 18 of 9/8, 22 of 11/8
@@ -526,7 +637,7 @@ impl App {
                 if ui.selectable_label(self.trk.gen_open, RichText::new("⚄ Generate").size(12.0)).on_hover_text("Roll a chiptune song: pick a style and let the dice write it").clicked() {
                     self.trk.gen_open = !self.trk.gen_open;
                 }
-                if !big && !self.pocket_now && ui.button(RichText::new("⧉ Own window").size(12.0)).on_hover_text("Take the tracker out of the rack into a window of its own (put it on another screen, make it big)").clicked() {
+                if !big && !self.pocket_now && ui.button(RichText::new("↗ Own window").size(12.0)).on_hover_text("Take the tracker out of the rack into a window of its own (put it on another screen, make it big)").clicked() {
                     self.s.trk_window = true;
                 }
             });
@@ -626,12 +737,13 @@ impl App {
             if self.trk.focus {
                 pa.rect_stroke(rect, 4.0, Stroke::new(1.5_f32, Color32::from_rgb(0x6c, 0xff, 0x8c).gamma_multiply(0.7)), StrokeKind::Inside);
             }
-            let show_play = playing && self.s.tracker.order.get(pord).is_some_and(|&x| x as usize == self.trk.pat);
+            let show_play = playing && pord == self.trk.ord;
             // keep the line that matters (the playhead, or the cursor) in the middle
             let centre = if show_play { prow } else { self.trk.row };
             let first = centre.saturating_sub(vis / 2).min(pat_len.saturating_sub(vis));
             let font = FontId::monospace(fs);
-            let pat = &self.s.tracker.patterns[self.trk.pat];
+            let song = &self.s.tracker;
+            let chan_pat: [usize; CHANS] = std::array::from_fn(|c| song.pat_of(self.trk.ord, c).min(song.patterns.len() - 1));
             for i in 0..vis.min(pat_len) {
                 let r = first + i;
                 let y = rect.top() + 3.0 + i as f32 * rh;
@@ -654,7 +766,7 @@ impl App {
                 for c in 0..CHANS {
                     let x0 = rect.left() + numw + c as f32 * chan_w;
                     pa.line_segment([Pos2::new(x0 - 4.0, y), Pos2::new(x0 - 4.0, y + rh)], Stroke::new(1.0_f32, Color32::from_gray(40)));
-                    let cell = pat.rows[r][c];
+                    let cell = song.patterns[chan_pat[c]].rows.get(r).map(|x| x[c]).unwrap_or_default();
                     let muted = self.s.tracker.mute[c];
                     let parts = [
                         (note_txt(&cell), 0.0, if cell.note == 0 { Color32::from_gray(70) } else if cell.note == crate::tracker::OFF { Color32::from_gray(150) } else { CH_COL[c].lerp_to_gamma(Color32::WHITE, 0.25) }),

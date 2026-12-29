@@ -47,6 +47,34 @@ pub struct Song {
     /// ticks per row (rows are 16ths of the tempo)
     pub speed: u8,
     pub mute: [bool; CHANS],
+    /// the orders matrix: at each place in the order, which pattern each channel plays (its own
+    /// column of it). Songs from before it have none: every channel plays `order`'s pattern.
+    pub chan_order: Vec<[u8; CHANS]>,
+}
+
+impl Song {
+    /// The matrix the same length as the order (filled from it), and `order` kept as channel 1's
+    /// pattern (it sets how long each place lasts).
+    pub fn norm(&mut self) {
+        let n = self.order.len();
+        self.chan_order.truncate(n);
+        while self.chan_order.len() < n {
+            let p = self.order[self.chan_order.len()];
+            self.chan_order.push([p; CHANS]);
+        }
+        let np = self.patterns.len().max(1) as u8;
+        for (o, row) in self.chan_order.iter_mut().enumerate() {
+            for p in row.iter_mut() {
+                *p = (*p).min(np - 1);
+            }
+            self.order[o] = row[0];
+        }
+    }
+
+    /// The pattern channel `c` plays at place `o` in the order.
+    pub fn pat_of(&self, o: usize, c: usize) -> usize {
+        self.chan_order.get(o).map(|r| r[c] as usize).or_else(|| self.order.get(o).map(|p| *p as usize)).unwrap_or(0)
+    }
 }
 
 impl Default for Song {
@@ -110,7 +138,7 @@ fn player(i: usize, sr: f32) -> crate::chip::Player {
 
 impl Seq {
     pub fn new(sr: f32) -> Self {
-        let song = std::sync::Arc::new(Song { patterns: vec![Pattern::new(16)], order: vec![0], inst: [1, 2, 3, 4], speed: 6, mute: [false; CHANS] });
+        let song = std::sync::Arc::new(Song { patterns: vec![Pattern::new(16)], order: vec![0], inst: [1, 2, 3, 4], speed: 6, mute: [false; CHANS], chan_order: Vec::new() });
         let insts = song.inst;
         Seq {
             players: insts.iter().map(|&i| player(i, sr)).collect(),
@@ -222,7 +250,8 @@ impl Seq {
     fn do_tick(&mut self) {
         // a second handle on the song (no copying on the audio thread)
         let song = self.song.clone();
-        let Some(pat) = song.order.get(self.order).and_then(|&p| song.patterns.get(p as usize)) else {
+        // place `order` lasts as long as channel 1's pattern there; each channel reads its own
+        let Some(pat) = song.order.get(self.order).and_then(|_| song.patterns.get(song.pat_of(self.order, 0))) else {
             self.playing = false;
             return;
         };
@@ -230,9 +259,8 @@ impl Seq {
             self.row = 0;
         }
         if self.tick == 0 {
-            let cells = pat.rows[self.row];
             for c in 0..CHANS {
-                let cell = cells[c];
+                let cell = song.patterns.get(song.pat_of(self.order, c)).and_then(|p| p.rows.get(self.row)).map(|r| r[c]).unwrap_or_default();
                 let muted = self.song.mute[c];
                 let p = &mut self.players[c];
                 if cell.vol != NO_VOL {
@@ -411,12 +439,34 @@ pub fn demo() -> Song {
             }
         }
     }
-    Song { patterns: vec![a, b], order: vec![0, 0, 1, 0], inst: [1, 2, 3, 4], speed: 6, mute: [false; CHANS] }
+    Song { patterns: vec![a, b], order: vec![0, 0, 1, 0], inst: [1, 2, 3, 4], speed: 6, mute: [false; CHANS], chan_order: Vec::new() }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each channel plays its own pattern at a place in the order; a song from before the
+    /// matrix plays as it always did.
+    #[test]
+    fn each_channel_plays_its_own_pattern() {
+        let mut a = Pattern::new(16);
+        let mut b = Pattern::new(16);
+        a.rows[0][0].note = 60; // channel 1 in pattern 0
+        a.rows[0][1].note = 62; // channel 2 in pattern 0 (not played: channel 2 plays pattern 1)
+        b.rows[0][1].note = 67; // channel 2 in pattern 1
+        let mut song = Song { patterns: vec![a, b], order: vec![0], inst: [1, 2, 3, 4], speed: 6, mute: [false; CHANS], chan_order: Vec::new() };
+        song.norm();
+        assert_eq!(song.chan_order, vec![[0, 0, 0, 0]], "an old song: every channel on the order's pattern");
+        song.chan_order[0][1] = 1;
+        song.norm();
+        assert_eq!((song.pat_of(0, 0), song.pat_of(0, 1)), (0, 1));
+        let mut s = Seq::new(48000.0);
+        s.msg(Msg::Song(std::sync::Arc::new(song)));
+        s.msg(Msg::Play { order: 0, row: 0, one: false });
+        s.advance(0.0, 0.01, None);
+        assert_eq!((s.sounding(0), s.sounding(1)), (60, 67), "channel 2 played pattern 1's note");
+    }
 
     #[test]
     fn the_demo_plays_and_loops() {

@@ -354,6 +354,8 @@ pub struct App {
     /// when Hex was last on screen, and the tuning last sent for it ((tuning, key root); None =
     /// plain equal temperament): its tuning only holds while Hex is being played
     hex_seen: Option<std::time::Instant>,
+    /// Hex's guide to its layouts and tunings is open
+    hex_guide: bool,
     hex_tune_sent: Option<(u8, u8)>,
     /// Hex's held buttons in an equal-steps tuning: (step, the key lent to it), and when each
     /// key was last let go (a key just released is still ringing at its old pitch)
@@ -1143,6 +1145,7 @@ impl App {
             stage: 0,
             pads_seen: None,
             hex_seen: None,
+            hex_guide: false,
             hex_tune_sent: None,
             hex_down: Vec::new(),
             tunes_sheets: false,

@@ -17,12 +17,13 @@ Rules that don't change: no paywalls, no ads, no accounts; features on the phone
 Ideas from Furnace and the SID tracker view:
 - a **scope for each channel**, drawn in its header, with the note now playing on it
 - **colours by channel** through the scopes, the note columns and the playing row
-- an **orders matrix** (patterns per channel per position) with add, clone, move up and move down
 - **Follow orders** and **Follow pattern** toggles, octave and step at the top
 - an **instrument list** with a small tag for each instrument's kind, and an instrument editor with **macros** drawn as bars (volume, arpeggio, duty, pitch)
 - **effect columns** shown in their own colour, with a hover hint for what each effect does
 - a **piano under the pattern** showing which channel plays which key (numbered by channel)
 - a **dockable layout**: orders, instruments, the pattern and the editor as panels you can move, close and reopen
+
+- **16-bit systems.** Pick a whole system for a tracker song, with its own channels and character: SNES (8 sample channels and its echo), Sega Genesis / Mega Drive (6 FM channels plus the square-wave chip), Amiga (4 sample channels panned hard left and right), next to the NES / Game Boy four. Needs the tracker to go past four channels.
 
 ## Learn modes
 
@@ -54,6 +55,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.137.0: the tracker's orders matrix (a pattern per channel at each place); Hex's All 12 button and a guide to its layouts and tunings
 - 0.136.0: full screen for laptops and touchscreens: F11 / Ctrl+F / ⛶ cycle normal → just play (the instrument alone) → the phone layout
 - 0.135.0: the tracker in its own window (phone: its own tab), a scope and note badge per channel, channel colours
 - 0.134.0: one bar grid for drums, tracker, looper, arp and metronome (whatever starts first sets the downbeat; the rest join on the next bar), a count-in, bar.beat from the grid; the Shape page's creature became a spectrum
