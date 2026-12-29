@@ -1154,6 +1154,12 @@ impl App {
                     self.s.desk_surface = t;
                 }
             }
+            if cfg!(windows) {
+                ui.add_space(8.0);
+                if ui.button(RichText::new("✋ Chords with 3+ fingers").size(13.0)).on_hover_text("Windows 11 takes three- and four-finger touches for itself (they switch or minimise windows), so chords can throw Noodle off the screen. This opens Settings › Bluetooth & devices › Touch: switch off \"Three- and four-finger touch gestures\" and every finger plays.").clicked() {
+                    crate::platform::open_touch_settings();
+                }
+            }
         });
         ui.add_space(4.0);
         }

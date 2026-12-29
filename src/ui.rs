@@ -2177,6 +2177,7 @@ impl App {
                         self.sf_paths.insert(0, l.path);
                     }
                     let _ = self.tx.send(Cmd::Synths(l.synths));
+                    let _ = self.tx.send(Cmd::Tracker(crate::tracker::Msg::SoundFont(l.sf.clone())));
                     // new synths start with every controller at rest: send the wheels and the
                     // glide again so they match what the screen shows
                     self.porta_sent = None;

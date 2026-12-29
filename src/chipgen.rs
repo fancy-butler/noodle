@@ -623,7 +623,7 @@ pub fn generate(o: &Opts) -> Song {
         _ => (vec![a2], vec![0]),
     };
     // a speed that keeps the 0xy arpeggios chippy at any tempo
-    Song { patterns, order, inst: st.inst, speed: 6, mute: [false; CHANS], chan_order: Vec::new() }
+    Song::four(patterns, order, st.inst)
 }
 
 /// The tempo the style wants, nudged a little by the seed.

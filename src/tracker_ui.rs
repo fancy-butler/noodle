@@ -5,7 +5,7 @@
 // A child module of `ui`.
 
 use super::*;
-use crate::tracker::{Cell, Msg as TMsg, Pattern, CHANS, CHAN_NAMES, NO_VOL, OFF};
+use crate::tracker::{Cell, Kind, Msg as TMsg, Pattern, CHANS, MAX_CHANS, NO_VOL, OFF, SYSTEMS};
 
 const NOTE_NAMES: [&str; 12] = ["C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"];
 /// tracker keys: the bottom row is one octave, the top row the next, the number row the black keys
@@ -51,12 +51,27 @@ fn fresh_seed() -> u64 {
 }
 
 /// each channel's colour, through its scope, its notes and the playing row
-const CH_COL: [Color32; CHANS] = [
-    Color32::from_rgb(0xff, 0x4d, 0x6a), // pulse 1: red
-    Color32::from_rgb(0x2e, 0xd5, 0x8a), // pulse 2: green
-    Color32::from_rgb(0x4d, 0x9b, 0xff), // triangle: blue
-    Color32::from_rgb(0xf5, 0xa5, 0x24), // noise: amber
+const CH_COL: [Color32; MAX_CHANS] = [
+    Color32::from_rgb(0xff, 0x4d, 0x6a), // red
+    Color32::from_rgb(0x2e, 0xd5, 0x8a), // green
+    Color32::from_rgb(0x4d, 0x9b, 0xff), // blue
+    Color32::from_rgb(0xf5, 0xa5, 0x24), // amber
+    Color32::from_rgb(0xc0, 0x6c, 0xff), // violet
+    Color32::from_rgb(0x2c, 0xd3, 0xe1), // cyan
+    Color32::from_rgb(0xff, 0x7a, 0xc8), // pink
+    Color32::from_rgb(0xb8, 0xe0, 0x4a), // lime
+    Color32::from_rgb(0xff, 0x9a, 0x6a), // coral
+    Color32::from_rgb(0xa0, 0xa8, 0xff), // periwinkle
 ];
+
+/// a channel's name in two letters, for the orders matrix (PULSE 1 → P1, TRIANGLE → TR)
+fn abbr(name: &str) -> String {
+    let first = name.chars().next().unwrap_or('?');
+    match name.chars().last().filter(|c| c.is_ascii_digit()) {
+        Some(d) => format!("{first}{d}"),
+        None => name.chars().take(2).collect(),
+    }
+}
 
 fn note_txt(c: &Cell) -> String {
     match c.note {
@@ -82,7 +97,7 @@ impl App {
         let pi = self.s.tracker.pat_of(t.ord, t.ch).min(self.s.tracker.patterns.len() - 1);
         let pat = &mut self.s.tracker.patterns[pi];
         if pat.rows.len() <= t.row {
-            pat.rows.resize(t.row + 1, [Cell::default(); CHANS]);
+            pat.rows.resize(t.row + 1, [Cell::default(); MAX_CHANS]);
         }
         &mut pat.rows[t.row][t.ch]
     }
@@ -240,6 +255,7 @@ impl App {
     pub(super) fn tracker_keys(&mut self, ctx: &egui::Context) {
         let events = ctx.input(|i| i.events.clone());
         let mut changed = false;
+        let nch = (self.s.tracker.chans as usize).clamp(1, MAX_CHANS);
         for ev in events {
             let egui::Event::Key { key, pressed: true, modifiers, .. } = ev else { continue };
             if modifiers.command && key == Key::Z {
@@ -269,19 +285,19 @@ impl App {
                     self.trk.col += 1;
                     if self.trk.col > 3 {
                         self.trk.col = 0;
-                        self.trk.ch = (self.trk.ch + 1) % CHANS;
+                        self.trk.ch = (self.trk.ch + 1) % nch;
                     }
                 }
                 Key::ArrowLeft => {
                     if self.trk.col == 0 {
                         self.trk.col = 3;
-                        self.trk.ch = (self.trk.ch + CHANS - 1) % CHANS;
+                        self.trk.ch = (self.trk.ch + nch - 1) % nch;
                     } else {
                         self.trk.col -= 1;
                     }
                 }
                 Key::Tab => {
-                    self.trk.ch = if modifiers.shift { (self.trk.ch + CHANS - 1) % CHANS } else { (self.trk.ch + 1) % CHANS };
+                    self.trk.ch = if modifiers.shift { (self.trk.ch + nch - 1) % nch } else { (self.trk.ch + 1) % nch };
                     self.trk.col = 0;
                 }
                 Key::Space => self.trk_toggle(true),
@@ -381,15 +397,16 @@ impl App {
         let vis = if big { 10 } else { 5 }.min(n.max(1));
         ui.horizontal(|ui| {
             // the grid
-            let w = numw + cw * CHANS as f32 + 4.0;
+            let nch = (self.s.tracker.chans as usize).clamp(1, MAX_CHANS);
+            let w = numw + cw * nch as f32 + 4.0;
             let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, rh * (vis as f32 + 1.0) + 4.0), Sense::click());
             let pa = ui.painter_at(rect);
             pa.rect_filled(rect, 4.0, Color32::from_rgb(0x0a, 0x0e, 0x12));
             let font = FontId::monospace(fs);
             pa.text(Pos2::new(rect.left() + 4.0, rect.top() + rh / 2.0), Align2::LEFT_CENTER, "ORD", FontId::monospace(fs * 0.8), text_dim());
-            for c in 0..CHANS {
+            for c in 0..nch {
                 let x = rect.left() + numw + c as f32 * cw + cw / 2.0;
-                pa.text(Pos2::new(x, rect.top() + rh / 2.0), Align2::CENTER_CENTER, ["P1", "P2", "TR", "NO"][c], FontId::monospace(fs * 0.8), CH_COL[c]);
+                pa.text(Pos2::new(x, rect.top() + rh / 2.0), Align2::CENTER_CENTER, abbr(&self.s.tracker.chan_name(c)), FontId::monospace(fs * 0.8), CH_COL[c]);
             }
             let centre = if playing { pord } else { self.trk.ord };
             let first = centre.saturating_sub(vis / 2).min(n.saturating_sub(vis));
@@ -404,7 +421,7 @@ impl App {
                     pa.rect_filled(Rect::from_min_size(Pos2::new(rect.left(), y), Vec2::new(w, rh)), 0.0, Color32::from_rgb(0x1e, 0x3a, 0x28));
                 }
                 pa.text(Pos2::new(rect.left() + 4.0, y + rh / 2.0), Align2::LEFT_CENTER, format!("{o:02X}"), font.clone(), if o == self.trk.ord { Color32::from_rgb(0xf2, 0xca, 0x48) } else { Color32::from_gray(110) });
-                for c in 0..CHANS {
+                for c in 0..nch {
                     let cell = Rect::from_min_size(Pos2::new(rect.left() + numw + c as f32 * cw + 2.0, y + 1.0), Vec2::new(cw - 4.0, rh - 2.0));
                     let sel = o == self.trk.ord && c == self.trk.ch;
                     if sel {
@@ -440,7 +457,7 @@ impl App {
                 let o = self.trk.ord;
                 let c = self.trk.ch;
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("{} at {o:02X}:", CHAN_NAMES[c])).size(11.5).color(CH_COL[c]));
+                    ui.label(RichText::new(format!("{} at {o:02X}:", self.s.tracker.chan_name(c))).size(11.5).color(CH_COL[c]));
                     if ui.small_button("−").on_hover_text("An earlier pattern for this channel here").clicked() {
                         self.trk_cell_pattern(-1);
                     }
@@ -482,7 +499,7 @@ impl App {
                         self.trk.ord = o + 1;
                         self.trk_send();
                     }
-                    if ui.small_button("Clone row").on_hover_text("A new place after this one with copies of all its patterns, to vary").clicked() && n < 128 && self.s.tracker.patterns.len() + CHANS <= 256 {
+                    if ui.small_button("Clone row").on_hover_text("A new place after this one with copies of all its patterns, to vary").clicked() && n < 128 && self.s.tracker.patterns.len() + MAX_CHANS <= 256 {
                         let mut row = self.s.tracker.chan_order[o];
                         for (cc, p) in row.iter_mut().enumerate() {
                             let cp = self.s.tracker.patterns[*p as usize].clone();
@@ -583,6 +600,22 @@ impl App {
                     self.trk_toggle(true);
                 }
                 ui.add_space(6.0);
+                // which machine the song is for: its channels and their sounds
+                let si = (self.s.tracker.system as usize).min(SYSTEMS.len() - 1);
+                let mut pick = None;
+                egui::ComboBox::from_id_salt("trk_system").selected_text(RichText::new(SYSTEMS[si].name).size(12.5)).width(130.0).show_ui(ui, |ui| {
+                    for (i, s) in SYSTEMS.iter().enumerate() {
+                        if ui.selectable_label(i == si, format!("{} · {} ch", s.name, s.chans.len())).on_hover_text(s.about).clicked() {
+                            pick = Some(i);
+                        }
+                    }
+                })
+                .response
+                .on_hover_text(format!("The system the song is for: {}", SYSTEMS[si].about));
+                if let Some(i) = pick {
+                    self.s.tracker.set_system(i);
+                    self.trk_send();
+                }
                 ui.label(RichText::new("Speed").size(11.5).color(text_dim()));
                 let mut sp = self.s.tracker.speed as i32;
                 if ui.add(egui::DragValue::new(&mut sp).range(1..=31)).on_hover_text("Ticks per row: effects step this often. 6 is standard; a row is a 16th of the tempo").changed() {
@@ -619,7 +652,7 @@ impl App {
                 // a row is a 16th: 14 rows make a bar of 7/8, 18 of 9/8, 22 of 11/8
                 for (n, label) in [(16usize, "16"), (32, "32"), (64, "64"), (14, "7/8"), (18, "9/8"), (22, "11/8")] {
                     if ui.selectable_label(rows == n, RichText::new(label).size(11.5)).on_hover_text(format!("{n} rows")).clicked() {
-                        self.s.tracker.patterns[self.trk.pat].rows.resize(n, [Cell::default(); CHANS]);
+                        self.s.tracker.patterns[self.trk.pat].rows.resize(n, [Cell::default(); MAX_CHANS]);
                         self.trk_send();
                     }
                 }
@@ -661,8 +694,10 @@ impl App {
             let rh = fs * 1.35;
             let numw = chw * 3.5;
             // (room kept for a scrollbar that may turn up next frame)
-            let chan_w = ((avail - numw - 60.0) / CHANS as f32).clamp(chw * 11.5, chw * 38.0);
-            let w = numw + chan_w * CHANS as f32;
+            let nch = (self.s.tracker.chans as usize).clamp(1, MAX_CHANS);
+            self.trk.ch = self.trk.ch.min(nch - 1);
+            let chan_w = ((avail - numw - 60.0) / nch as f32).clamp(chw * 10.5, chw * 38.0);
+            let w = numw + chan_w * nch as f32;
             // in its own window: as many rows as fit (less the line of help under it)
             let vis = if big { (((ui.available_height() - 22.0 * k - 40.0) / rh).floor() as usize).clamp(8, 64) } else { 20usize };
             let pat_len = self.s.tracker.patterns[self.trk.pat].rows.len();
@@ -671,7 +706,7 @@ impl App {
                 let sh = if big { 78.0 } else { 46.0 } * k;
                 let (sr, _) = ui.allocate_exact_size(Vec2::new(w, sh), Sense::hover());
                 let pa = ui.painter_at(sr);
-                for c in 0..CHANS {
+                for c in 0..nch {
                     let col = CH_COL[c];
                     let muted = self.s.tracker.mute[c];
                     let r = Rect::from_min_size(Pos2::new(sr.left() + numw + c as f32 * chan_w, sr.top()), Vec2::new(chan_w - 8.0, sh)).shrink(1.0);
@@ -703,7 +738,8 @@ impl App {
             ui.horizontal(|ui| {
                 ui.add_space(numw);
                 ui.spacing_mut().item_spacing.x = 0.0;
-                for c in 0..CHANS {
+                let gm: Vec<(i32, String)> = self.presets.iter().filter(|p| p.bank == 0 && p.prog < 128).map(|p| (p.prog, p.name.clone())).collect();
+                for c in 0..nch {
                     ui.allocate_ui_with_layout(Vec2::new(chan_w, 22.0 * k), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         ui.set_width(chan_w);
                         let m = self.s.tracker.mute[c];
@@ -711,20 +747,36 @@ impl App {
                             self.s.tracker.mute[c] = !m;
                             self.trk_send();
                         }
-                        let cur = self.s.tracker.inst[c];
-                        let pname = crate::chip::PATCHES[cur.min(crate::chip::PATCHES.len() - 1)].name;
-                        let mut pick = None;
-                        egui::ComboBox::from_id_salt(("trk_inst", c)).selected_text(RichText::new(CHAN_NAMES[c]).monospace().size(10.5 * k).color(CH_COL[c])).width(chan_w - 26.0 * k).show_ui(ui, |ui| {
-                            ui.label(RichText::new(pname).size(11.0).color(text_dim()));
+                        let (kind, cur) = (self.s.tracker.kind[c], self.s.tracker.inst[c]);
+                        let pname = match kind {
+                            Kind::Chip => crate::chip::PATCHES[cur.min(crate::chip::PATCHES.len() - 1)].name.to_string(),
+                            Kind::Sample => gm.iter().find(|g| g.0 as usize == cur).map(|g| g.1.clone()).unwrap_or_else(|| format!("GM {cur}")),
+                            Kind::Kit => "Drum kit".to_string(),
+                        };
+                        let name = self.s.tracker.chan_name(c);
+                        let mut pick: Option<(Kind, usize)> = None;
+                        egui::ComboBox::from_id_salt(("trk_inst", c)).selected_text(RichText::new(&name).monospace().size(10.5 * k).color(CH_COL[c])).width(chan_w - 26.0 * k).height(420.0).show_ui(ui, |ui| {
+                            ui.label(RichText::new(&pname).size(11.0).color(text_dim()));
+                            ui.label(RichText::new("CHIP SOUNDS").size(10.0).strong().color(text_dim()));
                             for (i, pt) in crate::chip::PATCHES.iter().enumerate() {
-                                if ui.selectable_label(i == cur, pt.name).clicked() {
-                                    pick = Some(i);
+                                if ui.selectable_label(kind == Kind::Chip && i == cur, pt.name).clicked() {
+                                    pick = Some((Kind::Chip, i));
+                                }
+                            }
+                            ui.label(RichText::new("SAMPLES (your sound bank, through the system's character)").size(10.0).strong().color(text_dim()));
+                            if ui.selectable_label(kind == Kind::Kit, "Drum kit").clicked() {
+                                pick = Some((Kind::Kit, 0));
+                            }
+                            for (prog, n) in &gm {
+                                if ui.selectable_label(kind == Kind::Sample && *prog as usize == cur, n).clicked() {
+                                    pick = Some((Kind::Sample, *prog as usize));
                                 }
                             }
                         })
                         .response
-                        .on_hover_text(format!("{} plays: {pname}", CHAN_NAMES[c]));
-                        if let Some(i) = pick {
+                        .on_hover_text(format!("{name} plays: {pname}"));
+                        if let Some((kd, i)) = pick {
+                            self.s.tracker.kind[c] = kd;
                             self.s.tracker.inst[c] = i;
                             self.trk_send();
                         }
@@ -743,7 +795,7 @@ impl App {
             let first = centre.saturating_sub(vis / 2).min(pat_len.saturating_sub(vis));
             let font = FontId::monospace(fs);
             let song = &self.s.tracker;
-            let chan_pat: [usize; CHANS] = std::array::from_fn(|c| song.pat_of(self.trk.ord, c).min(song.patterns.len() - 1));
+            let chan_pat: [usize; MAX_CHANS] = std::array::from_fn(|c| song.pat_of(self.trk.ord, c).min(song.patterns.len() - 1));
             for i in 0..vis.min(pat_len) {
                 let r = first + i;
                 let y = rect.top() + 3.0 + i as f32 * rh;
@@ -754,7 +806,7 @@ impl App {
                 if show_play && r == prow {
                     // the playing row, each channel's part in its colour
                     pa.rect_filled(Rect::from_min_size(row_rect.min, Vec2::new(numw - 6.0, rh)), 0.0, Color32::from_gray(60));
-                    for c in 0..CHANS {
+                    for c in 0..nch {
                         let x0 = rect.left() + numw + c as f32 * chan_w - 4.0;
                         pa.rect_filled(Rect::from_min_size(Pos2::new(x0, y), Vec2::new(chan_w, rh)), 0.0, CH_COL[c].gamma_multiply(if self.s.tracker.mute[c] { 0.15 } else { 0.42 }));
                     }
@@ -763,7 +815,7 @@ impl App {
                     pa.rect_filled(row_rect, 0.0, Color32::from_rgba_unmultiplied(0x40, 0x60, 0xa0, 60));
                 }
                 pa.text(Pos2::new(rect.left() + 6.0, y + rh / 2.0), Align2::LEFT_CENTER, format!("{r:02X}"), font.clone(), if r % 4 == 0 { Color32::from_rgb(0xf2, 0xca, 0x48) } else { Color32::from_gray(110) });
-                for c in 0..CHANS {
+                for c in 0..nch {
                     let x0 = rect.left() + numw + c as f32 * chan_w;
                     pa.line_segment([Pos2::new(x0 - 4.0, y), Pos2::new(x0 - 4.0, y + rh)], Stroke::new(1.0_f32, Color32::from_gray(40)));
                     let cell = song.patterns[chan_pat[c]].rows.get(r).map(|x| x[c]).unwrap_or_default();
@@ -793,7 +845,7 @@ impl App {
                     self.trk.row = r.min(pat_len - 1);
                     let cx = pos.x - rect.left() - numw;
                     if cx >= 0.0 {
-                        self.trk.ch = ((cx / chan_w) as usize).min(CHANS - 1);
+                        self.trk.ch = ((cx / chan_w) as usize).min(nch - 1);
                         let within = (cx - self.trk.ch as f32 * chan_w) / chw;
                         self.trk.col = if within < 3.5 { 0 } else if within < 5.5 { 1 } else if within < 6.8 { 2 } else { 3 };
                     }

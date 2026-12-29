@@ -23,7 +23,6 @@ Ideas from Furnace and the SID tracker view:
 - a **piano under the pattern** showing which channel plays which key (numbered by channel)
 - a **dockable layout**: orders, instruments, the pattern and the editor as panels you can move, close and reopen
 
-- **16-bit systems.** Pick a whole system for a tracker song, with its own channels and character: SNES (8 sample channels and its echo), Sega Genesis / Mega Drive (6 FM channels plus the square-wave chip), Amiga (4 sample channels panned hard left and right), next to the NES / Game Boy four. Needs the tracker to go past four channels.
 
 ## Learn modes
 
@@ -55,6 +54,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.138.0: tracker systems (NES, Game Boy, Master System, C64, Genesis 9 ch, SNES 8 ch with echo, Amiga 4 ch hard-panned); General MIDI samples on any channel; Windows 3-finger touch fix button
 - 0.137.0: the tracker's orders matrix (a pattern per channel at each place); Hex's All 12 button and a guide to its layouts and tunings
 - 0.136.0: full screen for laptops and touchscreens: F11 / Ctrl+F / ⛶ cycle normal → just play (the instrument alone) → the phone layout
 - 0.135.0: the tracker in its own window (phone: its own tab), a scope and note badge per channel, channel colours

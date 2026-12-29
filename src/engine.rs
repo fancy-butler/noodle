@@ -225,8 +225,8 @@ pub struct Params {
     /// the tracker: where it is (order << 16 | row), whether it's playing, its level
     pub trk_pos: AtomicU32,
     /// the tracker's channels for the scopes: each one's latest wave, and the note it's on
-    pub trk_scope: [[AF32; crate::tracker::SCOPE_PTS]; crate::tracker::CHANS],
-    pub trk_note: [AtomicU8; crate::tracker::CHANS],
+    pub trk_scope: [[AF32; crate::tracker::SCOPE_PTS]; crate::tracker::MAX_CHANS],
+    pub trk_note: [AtomicU8; crate::tracker::MAX_CHANS],
     pub trk_playing: AtomicBool,
     /// the practice player: where it is (s), playing, its level
     pub prac_pos: AF32,
@@ -3895,7 +3895,7 @@ impl Engine {
                 if self.scope_n as f32 > self.sr / 60.0 {
                     self.scope_n = 0;
                     let mut pts = [0.0f32; crate::tracker::SCOPE_PTS];
-                    for c in 0..crate::tracker::CHANS {
+                    for c in 0..crate::tracker::MAX_CHANS {
                         self.trk.scope(c, &mut pts);
                         for (a, v) in self.p.trk_scope[c].iter().zip(pts.iter()) {
                             a.set(*v);

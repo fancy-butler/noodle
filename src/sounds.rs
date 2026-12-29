@@ -267,6 +267,8 @@ pub struct Loaded {
     pub rate: u32,
     pub presets: Vec<PresetInfo>,
     pub synths: Box<SynthPair>,
+    /// the bank itself (the tracker's sample channels make their own synths from it)
+    pub sf: Arc<SoundFont>,
 }
 
 pub fn load_soundfont(path: &Path, sample_rate: u32) -> Result<Loaded, String> {
@@ -287,5 +289,5 @@ pub fn load_soundfont(path: &Path, sample_rate: u32) -> Result<Loaded, String> {
     let mut ds = SynthesizerSettings::new(sample_rate as i32);
     ds.maximum_polyphony = 48;
     let drums = Synthesizer::new(&sf, &ds).map_err(|e| format!("{e:?}"))?;
-    Ok(Loaded { path: path.to_path_buf(), rate: sample_rate, presets, synths: Box::new(SynthPair { main, song, drums }) })
+    Ok(Loaded { path: path.to_path_buf(), rate: sample_rate, presets, synths: Box::new(SynthPair { main, song, drums }), sf })
 }

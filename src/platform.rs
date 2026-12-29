@@ -266,6 +266,16 @@ pub fn notes_take() -> Vec<String> {
 
 pub const HAS_CAMERA: bool = cfg!(target_os = "android");
 
+/// Windows 11 takes three- and four-finger touches for itself (switching, minimising windows)
+/// unless its "Three- and four-finger touch gestures" switch is off: open that settings page,
+/// as Microsoft recommends apps do (ms-settings:devices-touch). Elsewhere: nothing.
+pub fn open_touch_settings() {
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("explorer").arg("ms-settings:devices-touch").spawn();
+    }
+}
+
 /// Open a web page (or a download) in the phone's browser.
 #[cfg(target_os = "android")]
 pub fn open_url(url: &str) {
