@@ -77,7 +77,7 @@ jobs:
         with: { name: noodle-windows-x86_64, path: noodle-windows-x86_64.zip }
 
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15
     # GitHub's Mac runners are sometimes at capacity: a missing Mac build mustn't fail the release
     continue-on-error: true
     needs: [linux]
