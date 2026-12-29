@@ -499,8 +499,61 @@ impl App {
         resp.on_hover_text(if charging { format!("Battery {pct}%, charging") } else { format!("Battery {pct}%") });
     }
 
+    /// F11 or Ctrl+F, wherever the keyboard is: the next full-screen stage.
+    pub(super) fn stage_keys(&mut self, ctx: &egui::Context) {
+        let hit = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } if *key == egui::Key::F11 || (*key == egui::Key::F && modifiers.command))));
+        if hit {
+            self.set_stage((self.stage + 1) % 3, ctx);
+        }
+    }
+
+    /// Normal (0), just play (1: full screen, the instrument alone) or the phone layout (2: full
+    /// screen, touch-first). The phone has no window to fill, so it only toggles 0 and 2's look.
+    pub(super) fn set_stage(&mut self, st: u8, ctx: &egui::Context) {
+        if st == self.stage {
+            return;
+        }
+        if self.stage == 2 || st == 2 {
+            // between layouts: let go of anything held on the one being left
+            self.pocket_release_all();
+        }
+        self.stage = st;
+        if !cfg!(target_os = "android") {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(st > 0));
+        }
+    }
+
+    /// Just play's floating bar (top right): the sound, the next stage, and out.
+    pub(super) fn stage_bar(&mut self, ctx: &egui::Context) {
+        egui::Area::new(egui::Id::new("stage_bar")).anchor(Align2::RIGHT_TOP, Vec2::new(-10.0, 8.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+            egui::Frame::new().fill(panel().gamma_multiply(0.92)).corner_radius(8.0).inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let b = |s: &str| egui::Button::new(RichText::new(s).size(16.0)).min_size(Vec2::new(40.0, 36.0));
+                    if ui.add(b("◀")).on_hover_text("The sound before").clicked() {
+                        self.step_preset(false, -1);
+                    }
+                    ui.label(RichText::new(self.preset_name(self.s.main)).size(15.0).color(YOURS));
+                    if ui.add(b("▶")).on_hover_text("The next sound").clicked() {
+                        self.step_preset(false, 1);
+                    }
+                    ui.separator();
+                    if ui.add(b("📱")).on_hover_text("The phone layout, full screen (F11 / Ctrl+F)").clicked() {
+                        self.set_stage(2, ui.ctx());
+                    }
+                    if ui.add(b("✕")).on_hover_text("Out of full screen (F11 / Ctrl+F cycles: normal → just play → phone layout)").clicked() {
+                        self.set_stage(0, ui.ctx());
+                    }
+                });
+            });
+        });
+    }
+
     pub(super) fn header_status(&mut self, ui: &mut egui::Ui) {
         self.battery_badge(ui);
+        let ctx = ui.ctx().clone();
+        if !self.pocket_now && ui.button("⛶").on_hover_text("Full screen, just play: the instrument alone (F11 or Ctrl+F; again for the phone layout, again to come back)").clicked() {
+            self.set_stage(1, &ctx);
+        }
         ui.menu_button("▦ Panels", |ui| {
             ui.checkbox(&mut self.s.show_groove, "Groove (play all · tempo)");
             ui.checkbox(&mut self.s.show_bass, "Bass sequencer");

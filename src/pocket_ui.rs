@@ -271,6 +271,9 @@ pub(super) struct Pocket {
 impl App {
     /// Is Pocket the screen right now? Auto: on a phone-sized screen (Android).
     pub(super) fn pocket_on(&self, ctx: &egui::Context) -> bool {
+        if self.stage == 2 {
+            return true;
+        }
         match self.s.pocket {
             1 => true,
             2 => false,
@@ -377,6 +380,12 @@ impl App {
         if !acc_full {
         egui::TopBottomPanel::top("pocket_top").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin::symmetric(8, 6))).show(ctx, |ui| {
             ui.horizontal(|ui| {
+                if self.stage == 2 {
+                    // the phone layout, full screen on a computer: the way back
+                    if ui.add(egui::Button::new(RichText::new("✕").size(16.0)).min_size(Vec2::new(40.0, 34.0))).on_hover_text("Out of full screen (F11 / Ctrl+F cycles: normal → just play → phone layout)").clicked() {
+                        self.set_stage(0, ui.ctx());
+                    }
+                }
                 ui.label(RichText::new("NOODLE").size(18.0).color(Color32::from_rgb(0xff, 0x8c, 0x2a)).strong());
                 let name = self.preset_name(self.s.main);
                 if ui.add(egui::Button::new(RichText::new(format!("{name}  ▾")).size(16.0)).min_size(Vec2::new(170.0, 34.0))).on_hover_text("Pick a sound").clicked() {
@@ -407,6 +416,10 @@ impl App {
                         self.pocket_release_all();
                         if self.acc_mode {
                             self.exit_accordion();
+                        }
+                        if self.stage == 2 {
+                            // (the phone layout full screen on a computer: back to the whole app, windowed)
+                            self.set_stage(0, ui.ctx());
                         }
                         self.s.pocket = 2;
                     }
@@ -1122,6 +1135,8 @@ impl App {
     /// Tombola, Stylophone) filling the window, with their pictures to switch between them.
     pub(super) fn desk_touch(&mut self, ui: &mut egui::Ui) {
         let cur = if DESK_SURFACES.contains(&self.s.desk_surface) { self.s.desk_surface } else { 6 };
+        // (just play: no picker row, all the room to the surface)
+        if self.stage != 1 {
         ui.horizontal(|ui| {
             for t in DESK_SURFACES {
                 let on = t == cur;
@@ -1141,6 +1156,7 @@ impl App {
             }
         });
         ui.add_space(4.0);
+        }
         match cur {
             9 => self.pocket_wave(ui),
             10 => self.pocket_harpejji(ui),

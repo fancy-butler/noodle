@@ -9,7 +9,7 @@ Rules that don't change: no paywalls, no ads, no accounts; features on the phone
 
 ## Standalone modes
 
-- **Breakaway modules.** Any Synth-rack module can pop out into its own full window/screen (and its own phone tab), starting with the **tracker**. The rack stays for people who like everything at once; a module that's broken away isn't drawn in the rack.
+- **Breakaway modules.** Any Synth-rack module can pop out into its own full window/screen (and its own phone tab). The **tracker** does (0.135.0); the others next. The rack stays for people who like everything at once; a module that's broken away isn't drawn in the rack.
 - **Cozy as its own mode.** A lo-fi screen with everything it needs in one place: keys, chord pads, the groove (softer drums, vinyl and tape), a chord progression picker, the swing and wobble controls, and record/loop. On the phone too.
 
 ## Tracker, after Furnace (github.com/tildearrow/furnace, GPL — fits Noodle's GPL-3.0)
@@ -54,6 +54,8 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.136.0: full screen for laptops and touchscreens: F11 / Ctrl+F / ⛶ cycle normal → just play (the instrument alone) → the phone layout
+- 0.135.0: the tracker in its own window (phone: its own tab), a scope and note badge per channel, channel colours
 - 0.134.0: one bar grid for drums, tracker, looper, arp and metronome (whatever starts first sets the downbeat; the rest join on the next bar), a count-in, bar.beat from the grid; the Shape page's creature became a spectrum
 - 0.133.0: quavers beamed like printed music (four to a beam in reels and hornpipes) and the notes you play beamed as you played them
 - 0.132.0: every sound at about the same level (measured and trimmed); gentler cozy drums

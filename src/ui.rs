@@ -347,6 +347,8 @@ pub struct App {
     pocket: pocket_ui::Pocket,
     /// drawing Pocket this frame (screens shared with Full Noodle lay out for a phone)
     pocket_now: bool,
+    /// full screen: 0 normal, 1 just play (the instrument alone), 2 the phone layout (F11 / Ctrl+F cycle)
+    stage: u8,
     /// when the Chord Pads panel was last on screen: its PADS ON only works while you can see it
     pads_seen: Option<std::time::Instant>,
     /// when Hex was last on screen, and the tuning last sent for it ((tuning, key root); None =
@@ -1138,6 +1140,7 @@ impl App {
             touch_force: Default::default(),
             pocket: Default::default(),
             pocket_now: false,
+            stage: 0,
             pads_seen: None,
             hex_seen: None,
             hex_tune_sent: None,
@@ -2721,6 +2724,7 @@ impl eframe::App for App {
         self.poll_pick(ctx);
         self.update_window(ctx);
         self.pump();
+        self.stage_keys(ctx);
         self.keyboard_input(ctx);
         self.tracker_window(ctx);
         self.scenes_tick();
@@ -2792,7 +2796,12 @@ impl eframe::App for App {
         }
         self.dock = None;
         let acc_full = page == 0 && self.acc_mode && self.s.acc_full;
-        if !acc_full {
+        // just play (full screen): the instrument alone, a small bar floating over it
+        let bare = self.stage == 1 && page == 0 && !self.pocket_now;
+        if bare {
+            self.stage_bar(ctx);
+        }
+        if !acc_full && !bare {
         egui::TopBottomPanel::top("header").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin::symmetric(10, 8))).show(ctx, |ui| {
             self.header(ui);
             if page == 0 && !self.acc_mode && !self.oc_mode && !self.uil_mode && self.s.play_view != 5 {
@@ -2807,7 +2816,7 @@ impl eframe::App for App {
         });
         }
         if page == 0 && self.acc_mode {
-            let m = if acc_full { 2 } else { 10 };
+            let m = if acc_full || bare { 2 } else { 10 };
             egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(m, if acc_full { 2 } else { 6 }))).show(ctx, |ui| {
                 let rect = ui.available_rect_before_wrap();
                 ui.allocate_rect(rect, Sense::hover());
@@ -2836,17 +2845,20 @@ impl eframe::App for App {
             ctx.request_repaint();
             return;
         }
-        if page != 3 {
+        if page != 3 && !bare {
             egui::TopBottomPanel::bottom("kbbar").frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 10, right: 10, top: 5, bottom: 0 })).show(ctx, |ui| {
                 self.kb_bar(ui);
             });
+        }
+        if page != 3 {
+            // (just play: a bigger keyboard, for fingers)
             egui::TopBottomPanel::bottom("piano")
-                .exact_height(if self.s.kb_size <= 37 { 170.0 } else { 140.0 })
+                .exact_height(if bare { (ctx.content_rect().height() * 0.34).clamp(170.0, 320.0) } else if self.s.kb_size <= 37 { 170.0 } else { 140.0 })
                 .frame(egui::Frame::new().fill(panel()).inner_margin(egui::Margin { left: 10, right: 10, top: 4, bottom: 8 }))
                 .show(ctx, |ui| self.piano(ui));
         }
         let synth_rack = page == 0 && self.s.play_view == 5 && !self.oc_mode && !self.uil_mode && !self.acc_mode;
-        if page == 0 && !self.s.hide_modules && !self.oc_mode && !self.uil_mode && !synth_rack {
+        if page == 0 && !self.s.hide_modules && !self.oc_mode && !self.uil_mode && !synth_rack && !bare {
             // the panels in a rail down the left: they tile into as many columns as the rail is
             // wide, scroll when they don't fit, and the staff keeps its full height
             // room left for the staff: the window less the fingering pane and ~480 px of music
@@ -2884,7 +2896,7 @@ impl eframe::App for App {
         } else if self.s.page != 2 && self.learn_stash.is_some() {
             self.learn_leave();
         }
-        if (page == 0 && !self.oc_mode) || page == 1 || (page == 2 && self.s.learn_tab == 0 && false) {
+        if ((page == 0 && !self.oc_mode) || page == 1 || (page == 2 && self.s.learn_tab == 0 && false)) && !bare {
             self.fingering_pane(ctx);
         }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin { left: 10, right: 10, top: 4, bottom: 0 })).show(ctx, |ui| match page {
