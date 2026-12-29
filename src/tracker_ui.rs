@@ -702,7 +702,7 @@ impl App {
             self.trk.pat = self.trk.pat.min(np - 1);
             // follow the song while it plays
             self.s.tracker.norm();
-            if playing && pord < self.s.tracker.order.len() {
+            if playing && pord < self.s.tracker.order.len() && self.s.trk_follow_ord {
                 self.trk.ord = pord;
             }
             // (the place's length is channel 1's pattern's)
@@ -782,6 +782,15 @@ impl App {
                     self.trk.ord = 0;
                     self.trk_send();
                 }
+                ui.separator();
+                ui.label(RichText::new("Follow").size(11.5).color(text_dim()));
+                if ui.selectable_label(self.s.trk_follow_ord, RichText::new("orders").size(12.0)).on_hover_text("While it plays, go to the place in the song it's at (off: stay where you're editing)").clicked() {
+                    self.s.trk_follow_ord = !self.s.trk_follow_ord;
+                }
+                if ui.selectable_label(self.s.trk_follow_pat, RichText::new("pattern").size(12.0)).on_hover_text("While it plays, keep the playing row in view (off: the pattern stays where you scrolled it)").clicked() {
+                    self.s.trk_follow_pat = !self.s.trk_follow_pat;
+                }
+                ui.separator();
                 if ui.selectable_label(self.trk.macro_open, RichText::new("∿ Macros").size(12.0)).on_hover_text("The channel's macros: a volume shape and an arpeggio, drawn as bars, played on every note (as in Furnace)").clicked() {
                     self.trk.macro_open = !self.trk.macro_open;
                 }
@@ -912,7 +921,7 @@ impl App {
             }
             let show_play = playing && pord == self.trk.ord;
             // keep the line that matters (the playhead, or the cursor) in the middle
-            let centre = if show_play { prow } else { self.trk.row };
+            let centre = if show_play && self.s.trk_follow_pat { prow } else { self.trk.row };
             let first = centre.saturating_sub(vis / 2).min(pat_len.saturating_sub(vis));
             let font = FontId::monospace(fs);
             let song = &self.s.tracker;

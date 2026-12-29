@@ -288,6 +288,9 @@ pub struct Settings {
     pub groove_trk: bool,
     /// the tracker in a window of its own (not in the rack)
     pub trk_window: bool,
+    /// while the song plays: jump to the place it's at (orders) and keep its row in view (pattern)
+    pub trk_follow_ord: bool,
+    pub trk_follow_pat: bool,
     /// the bass sequencer: on, its pattern, length, root key, sound, knobs and level
     pub show_bass: bool,
     /// chord pads: shown, on, where they come from (0 = a key, 1 = a genre's progression), the
@@ -547,6 +550,11 @@ pub struct Settings {
     pub abc_style: u8,
     /// ▶ PLAY counts a bar in first
     pub count_in: bool,
+    /// Cozy: its key, progression, whether the band plays it, and the lo-fi sound
+    pub cozy_key: u8,
+    pub cozy_prog: usize,
+    pub cozy_band: bool,
+    pub cozy_sound: u8,
     pub metro_vol: f32,
 }
 
@@ -732,6 +740,8 @@ impl Default for Settings {
             show_groove: true,
             groove_trk: false,
             trk_window: false,
+            trk_follow_ord: true,
+            trk_follow_pat: true,
             show_bass: true,
             show_pads: true,
             jam_drums: true,
@@ -906,6 +916,10 @@ impl Default for Settings {
             abc_swing: -1,
             abc_style: 0,
             count_in: false,
+            cozy_key: 5,
+            cozy_prog: 0,
+            cozy_band: true,
+            cozy_sound: 0,
             metro_vol: 0.6,
         }
     }

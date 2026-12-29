@@ -137,6 +137,7 @@ impl App {
                 (3, "Ocarina", "A big 12-hole ocarina that shows which holes to cover for every note you play, and the next one in a song"),
                 (4, "Bagpipes", "Bagpipes, all in one place: pick a chanter — Highland, smallpipes, uilleann (with its regulators), Border, Northumbrian, gaitas, gaida… — with its drones and live fingering"),
                 (6, "✋ Touch", "The touch instruments, big on the screen: Hex (Lumatone-style), Wave (Seaboard-style), Harpejji, Omnichord, Tombola, Stylophone. Mouse or touchscreen"),
+                (7, "☕ Cozy", "Lo-fi in one place: soft drums under a worn tape, a lo-fi progression on big chord pads (or the band plays it), keys for the melody, and the looper"),
             ] {
                 let on = cur == i;
                 let b = egui::Button::new(RichText::new(n).size(14.0).color(if on { Color32::BLACK } else { fg() })).fill(if on { LIVE } else { Color32::TRANSPARENT }).min_size(Vec2::new(0.0, 26.0));
@@ -154,6 +155,14 @@ impl App {
     pub(super) fn switch_play_view(&mut self, pick: u8) {
         let cur = self.s.play_view;
         if pick == cur {
+            return;
+        }
+        if cur == 7 {
+            self.cozy_leave();
+        }
+        if pick == 7 {
+            // (Cozy sets itself up when it's first drawn)
+            self.s.play_view = 7;
             return;
         }
         let is_synth = |b: i32| matches!(b, sounds::SYNTH_BANK | sounds::EURO_BANK | sounds::ITALO_BANK | sounds::HOUSE_BANK | sounds::BALKAN_BANK | sounds::LOFI_BANK | sounds::CHIP_BANK | sounds::FM_BANK);

@@ -82,6 +82,8 @@ mod pocket_ui;
 mod link_ui;
 #[path = "hex_ui.rs"]
 mod hex_ui;
+#[path = "cozy_ui.rs"]
+mod cozy_ui;
 #[path = "harpejji_ui.rs"]
 mod harpejji_ui;
 #[path = "omnichord_ui.rs"]
@@ -356,6 +358,12 @@ pub struct App {
     hex_seen: Option<std::time::Instant>,
     /// Hex's guide to its layouts and tunings is open
     hex_guide: bool,
+    /// Cozy: the chord the band is holding (its notes, the bar it began), and a pad held down
+    cozy_band_notes: Vec<u8>,
+    cozy_band_at: i64,
+    cozy_pad: Option<(usize, Vec<u8>)>,
+    /// the phone's Cozy tab has set its groove up
+    cozy_ready: bool,
     hex_tune_sent: Option<(u8, u8)>,
     /// Hex's held buttons in an equal-steps tuning: (step, the key lent to it), and when each
     /// key was last let go (a key just released is still ringing at its old pitch)
@@ -1146,6 +1154,10 @@ impl App {
             pads_seen: None,
             hex_seen: None,
             hex_guide: false,
+            cozy_band_notes: Vec::new(),
+            cozy_band_at: -1,
+            cozy_pad: None,
+            cozy_ready: false,
             hex_tune_sent: None,
             hex_down: Vec::new(),
             tunes_sheets: false,
@@ -2837,6 +2849,15 @@ impl eframe::App for App {
         if !desk_stylo && !self.s.show_stylo && self.stylo_loaded() {
             // off the stylophone (and its panel shut): its voice stays with it, yours comes back
             self.stylo_leave();
+        }
+        if page == 0 && self.s.play_view == 7 && !self.acc_mode && !self.oc_mode && !self.uil_mode {
+            // Cozy: lo-fi in one place
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::symmetric(12, 8))).show(ctx, |ui| self.cozy_screen(ui));
+            self.help(ctx);
+            self.sound_browser(ctx);
+            let now = now_s(&self.t0);
+            self.autosave(now);
+            return;
         }
         if page == 0 && self.s.play_view == 6 && !self.acc_mode && !self.oc_mode && !self.uil_mode {
             // the Touch view: a touch instrument fills the window (no piano or panels under it)

@@ -21,7 +21,7 @@ pub(super) const SURFACES: [(u8, &str, &str); 10] = [
     (12, "Tombola", "Notes bounce in a spinning shape"),
 ];
 /// Everything else, on the right of the bar: (tab, name)
-const PLACES: [(u8, &str); 5] = [(13, "Synth"), (14, "Tracker"), (5, "Record"), (7, "Tunes"), (8, "Ear")];
+const PLACES: [(u8, &str); 6] = [(13, "Synth"), (14, "Tracker"), (15, "Cozy"), (5, "Record"), (7, "Tunes"), (8, "Ear")];
 
 fn surface_name(tab: u8) -> &'static str {
     SURFACES.iter().find(|s| s.0 == tab).map(|s| s.1).unwrap_or("Keys")
@@ -545,6 +545,9 @@ impl App {
             14 => {
                 egui::ScrollArea::both().show(ui, |ui| self.tracker_body(ui, true));
             }
+            15 => {
+                egui::ScrollArea::vertical().show(ui, |ui| self.cozy_screen(ui));
+            }
             8 => {
                 egui::ScrollArea::vertical().show(ui, |ui| self.ear_page(ui));
             }
@@ -1005,7 +1008,7 @@ impl App {
     }
 
     /// A keyboard to play with fingers: one row, or two (the top an octave up).
-    fn pocket_keys(&mut self, ui: &mut egui::Ui, rect: Rect, rows: u8) {
+    pub(super) fn pocket_keys(&mut self, ui: &mut egui::Ui, rect: Rect, rows: u8) {
         ui.allocate_rect(rect, Sense::click_and_drag());
         let rows = rows.clamp(1, 2) as usize;
         let gap = 6.0;
@@ -1042,6 +1045,8 @@ impl App {
         }
         let pressed = self.touch_play(ui, "keys", &zones);
         let p = ui.painter_at(rect);
+        // the scale's notes (when one is on): a band along the bottom of each
+        let mask = if self.scale_on { self.scale_mask() } else { 0 };
         for (r, k, black) in draws {
             let on = pressed.contains(&k) || self.held[0][k as usize] > 0 || self.held[1][k as usize] > 0 || self.held[2][k as usize] > 0;
             let (fill, ink) = match (black, on) {
@@ -1050,6 +1055,11 @@ impl App {
                 (_, true) => (YOURS, Color32::BLACK),
             };
             p.rect_filled(r, 6.0, fill);
+            if mask & (1 << (k % 12)) != 0 && !on {
+                let band = Rect::from_min_max(Pos2::new(r.left() + 3.0, r.bottom() - (if black { 10.0 } else { 8.0 }) - 2.0), Pos2::new(r.right() - 3.0, r.bottom() - 3.0));
+                let root = self.s.scale_root as u8 % 12 == k % 12;
+                p.rect_filled(band, 3.0, if root { Color32::from_rgb(0xff, 0x8c, 0x2a) } else { Color32::from_rgb(0xe8, 0xb8, 0x6a) });
+            }
             if !black {
                 p.rect_stroke(r, 6.0, Stroke::new(1.0_f32, Color32::from_gray(60)), StrokeKind::Inside);
                 if k % 12 == 0 || r.width() > 40.0 {

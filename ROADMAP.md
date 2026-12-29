@@ -10,12 +10,10 @@ Rules that don't change: no paywalls, no ads, no accounts; features on the phone
 ## Standalone modes
 
 - **Breakaway modules.** Any Synth-rack module can pop out into its own full window/screen (and its own phone tab). The **tracker** does (0.135.0); the others next. The rack stays for people who like everything at once; a module that's broken away isn't drawn in the rack.
-- **Cozy as its own mode.** A lo-fi screen with everything it needs in one place: keys, chord pads, the groove (softer drums, vinyl and tape), a chord progression picker, the swing and wobble controls, and record/loop. On the phone too.
 
 ## Tracker, after Furnace (github.com/tildearrow/furnace, GPL — fits Noodle's GPL-3.0)
 
 Ideas from Furnace and the SID tracker view:
-- **Follow orders** and **Follow pattern** toggles, octave and step at the top
 - a **dockable layout**: orders, instruments, the pattern and the editor as panels you can move, close and reopen
 
 
@@ -49,6 +47,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.140.0: ☕ Cozy as its own mode (desktop tab and phone tab); tracker Follow toggles; tools/build-mac.sh
 - 0.139.0: tracker macros (volume and arpeggio, drawn as bars, with presets), effect hints on hover, a piano under the pattern numbered by channel
 - 0.138.0: tracker systems (NES, Game Boy, Master System, C64, Genesis 9 ch, SNES 8 ch with echo, Amiga 4 ch hard-panned); General MIDI samples on any channel; Windows 3-finger touch fix button
 - 0.137.0: the tracker's orders matrix (a pattern per channel at each place); Hex's All 12 button and a guide to its layouts and tunings
