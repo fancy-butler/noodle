@@ -494,6 +494,41 @@ impl App {
                 }
             }
         };
+        // a beamed group (two or more eighths or shorter): one stem direction by the group's
+        // average height (pipe music: always down), the main beam, a second for sixteenths
+        let draw_beamed = |grp: &[(f64, u8, f32, f32, Color32, f32)], tails: bool| {
+            // one stem direction for the group: by its average height (pipe music: always down)
+            let steps: Vec<i32> = grp.iter().map(|v| theory::staff_step(&speller, wk(v.1)).0).collect();
+            let mid = if treble_only || grp[0].1 >= 60 { 6 } else { -6 };
+            let avg = steps.iter().sum::<i32>() as f32 / steps.len() as f32;
+            let up = !pipe_stems && avg < mid as f32;
+            let tip = if up { steps.iter().map(|s| y_of(*s)).fold(f32::MAX, f32::min) - sp * 3.0 } else { steps.iter().map(|s| y_of(*s)).fold(f32::MIN, f32::max) + sp * 3.0 };
+            let mut stems = Vec::new();
+            for v in grp {
+                draw_note(v.1, v.2, v.3, v.4, tails, Some(v.5), Some((up, tip, false)));
+                let hx0 = v.2 - sp * 0.59;
+                stems.push((if up { hx0 + sp * 1.18 - 0.6 } else { hx0 + 0.6 }, value_of(v.5).1, v.4));
+            }
+            let bw = (sp * 0.45).max(2.5);
+            let dir = if up { 1.0 } else { -1.0 };
+            // the main beam, then a second for runs of sixteenths (a stub for a lone one)
+            painter.line_segment([Pos2::new(stems[0].0, tip), Pos2::new(stems[stems.len() - 1].0, tip)], Stroke::new(bw, stems[0].2));
+            let y2 = tip + dir * sp * 0.75;
+            let mut k = 0;
+            while k < stems.len() {
+                if stems[k].1 >= 2 {
+                    let mut e = k;
+                    while e + 1 < stems.len() && stems[e + 1].1 >= 2 {
+                        e += 1;
+                    }
+                    let (x0, x1) = if e > k { (stems[k].0, stems[e].0) } else if k + 1 < stems.len() { (stems[k].0, stems[k].0 + sp * 1.1) } else { (stems[k].0 - sp * 1.1, stems[k].0) };
+                    painter.line_segment([Pos2::new(x0, y2), Pos2::new(x1, y2)], Stroke::new(bw, stems[k].2));
+                    k = e + 1;
+                } else {
+                    k += 1;
+                }
+            }
+        };
 
         let now = now_s(&self.t0);
         if let Some(song) = &song_opt {
@@ -570,12 +605,21 @@ impl App {
             }
             // beam eighths and shorter together a beat at a time (a dotted crotchet in 6/8, 9/8, 12/8),
             // as printed music does; a tune's melody needs no duration bars on top of that
+            // — and in four-beat bars (reels, hornpipes) half a bar at a time, four eighths to a beam
             let compound = song.compound.unwrap_or(false);
-            let unit = if compound { 1.5 } else { 1.0 } * 60.0 / song.qpm.max(1.0) as f64;
+            let beat = 60.0 / song.qpm.max(1.0) as f64;
+            let bar_beats = {
+                let mut d: Vec<f64> = song.bars.windows(2).map(|w| (w[1] - w[0]) / beat).collect();
+                d.sort_by(f64::total_cmp);
+                d.get(d.len() / 2).copied().unwrap_or(0.0)
+            };
+            let unit = beat * if compound { 1.5 } else if (bar_beats - 4.0).abs() < 0.1 { 2.0 } else { 1.0 };
             let group_of = |t: f64| -> (usize, i64) {
+                // a note a hair early (played with feel) still belongs to the beat it's on
+                let t = t + beat * 0.06;
                 let bi = song.bars.partition_point(|b| *b <= t + 1e-6);
                 let b0 = if bi == 0 { 0.0 } else { song.bars[bi - 1] };
-                (bi, ((t - b0 + 1e-4) / unit).floor() as i64)
+                (bi, ((t - b0) / unit).floor() as i64)
             };
             let tails = !melody_only;
             let mut i = 0;
@@ -586,37 +630,7 @@ impl App {
                     j += 1;
                 }
                 if j - i >= 2 {
-                    // one stem direction for the group: by its average height (pipe music: always down)
-                    let steps: Vec<i32> = vis[i..j].iter().map(|v| theory::staff_step(&speller, wk(v.1)).0).collect();
-                    let mid = if treble_only || vis[i].1 >= 60 { 6 } else { -6 };
-                    let avg = steps.iter().sum::<i32>() as f32 / steps.len() as f32;
-                    let up = !pipe_stems && avg < mid as f32;
-                    let tip = if up { steps.iter().map(|s| y_of(*s)).fold(f32::MAX, f32::min) - sp * 3.0 } else { steps.iter().map(|s| y_of(*s)).fold(f32::MIN, f32::max) + sp * 3.0 };
-                    let mut stems = Vec::new();
-                    for v in &vis[i..j] {
-                        draw_note(v.1, v.2, v.3, v.4, tails, Some(v.5), Some((up, tip, false)));
-                        let hx0 = v.2 - sp * 0.59;
-                        stems.push((if up { hx0 + sp * 1.18 - 0.6 } else { hx0 + 0.6 }, value_of(v.5).1, v.4));
-                    }
-                    let bw = (sp * 0.45).max(2.5);
-                    let dir = if up { 1.0 } else { -1.0 };
-                    // the main beam, then a second for runs of sixteenths (a stub for a lone one)
-                    painter.line_segment([Pos2::new(stems[0].0, tip), Pos2::new(stems[stems.len() - 1].0, tip)], Stroke::new(bw, stems[0].2));
-                    let y2 = tip + dir * sp * 0.75;
-                    let mut k = 0;
-                    while k < stems.len() {
-                        if stems[k].1 >= 2 {
-                            let mut e = k;
-                            while e + 1 < stems.len() && stems[e + 1].1 >= 2 {
-                                e += 1;
-                            }
-                            let (x0, x1) = if e > k { (stems[k].0, stems[e].0) } else if k + 1 < stems.len() { (stems[k].0, stems[k].0 + sp * 1.1) } else { (stems[k].0 - sp * 1.1, stems[k].0) };
-                            painter.line_segment([Pos2::new(x0, y2), Pos2::new(x1, y2)], Stroke::new(bw, stems[k].2));
-                            k = e + 1;
-                        } else {
-                            k += 1;
-                        }
-                    }
+                    draw_beamed(&vis[i..j], tails);
                     i = j;
                 } else {
                     let v = vis[i];
@@ -740,6 +754,7 @@ impl App {
         let qpm = self.p.bpm.get().max(30.0);
         let mut order: Vec<usize> = (0..self.bars.len()).collect();
         order.sort_by(|&a, &b| (self.bars[a].src, self.bars[a].start).partial_cmp(&(self.bars[b].src, self.bars[b].start)).unwrap_or(std::cmp::Ordering::Equal));
+        let mut groups: Vec<Vec<&Bar>> = Vec::new();
         let mut i = 0;
         while i < order.len() {
             let first = &self.bars[order[i]];
@@ -747,8 +762,70 @@ impl App {
             while j < order.len() && self.bars[order[j]].src == first.src && self.bars[order[j]].start - first.start < 0.08 {
                 j += 1;
             }
-            let group: Vec<&Bar> = order[i..j].iter().map(|&k| &self.bars[k]).collect();
+            groups.push(order[i..j].iter().map(|&k| &self.bars[k]).collect());
             i = j;
+        }
+        // short notes played close together are beamed, the way they were played: each within about
+        // a beat of the last, no real rest between, the run no longer than half a bar of 4/4
+        let beat_s = 60.0 / qpm as f64;
+        let short = |g: &Vec<&Bar>| -> Option<f32> {
+            let b = g[0];
+            let e = b.end?;
+            let beats = ((e - b.start) as f32 * qpm / 60.0).max(0.01);
+            (g.len() == 1 && value_of(beats).1 > 0).then_some(beats)
+        };
+        let mut beamed = vec![false; groups.len()];
+        let mut gi = 0;
+        while gi < groups.len() {
+            let Some(_) = short(&groups[gi]) else {
+                gi += 1;
+                continue;
+            };
+            let (s0, src0) = (groups[gi][0].start, groups[gi][0].src);
+            let mut gj = gi + 1;
+            while gj < groups.len() && short(&groups[gj]).is_some() {
+                let (prev, next) = (groups[gj - 1][0], groups[gj][0]);
+                let close = next.src == src0 && next.start - prev.start <= beat_s * 1.05 && next.start - prev.end.unwrap_or(next.start) < beat_s * 0.35 && next.start - s0 < beat_s * 1.95;
+                if !close {
+                    break;
+                }
+                gj += 1;
+            }
+            if gj - gi >= 2 {
+                let run: Vec<(f64, u8, f32, f32, Color32, f32)> = groups[gi..gj]
+                    .iter()
+                    .map(|g| {
+                        let b = g[0];
+                        let col = if self.scale_on && b.src == src::LIVE && self.scale_mask() & (1 << (b.key % 12)) == 0 {
+                            if dark { BAD } else { Color32::from_rgb(0xd0, 0x20, 0x30) }
+                        } else {
+                            match (b.src, dark) {
+                                (src::LIVE, false) => Color32::from_rgb(0xd9, 0x5f, 0x0e),
+                                (src::ARP, false) => Color32::from_rgb(0x0a, 0x8c, 0xb0),
+                                (_, false) => Color32::from_rgb(0x6c, 0x45, 0xc8),
+                                (src::LIVE, true) => LIVE,
+                                (src::ARP, true) => ARP,
+                                (_, true) => LOOPC,
+                            }
+                        };
+                        let e = b.end.unwrap_or(now);
+                        (b.start, b.key, now_x - ((now - b.start) * px_per_s) as f32, now_x - ((now - e) * px_per_s) as f32, col, short(g).unwrap_or(0.5))
+                    })
+                    .collect();
+                if run.iter().any(|v| v.3 >= clip_left) {
+                    draw_beamed(&run, false);
+                }
+                for b in beamed.iter_mut().take(gj).skip(gi) {
+                    *b = true;
+                }
+            }
+            gi = gj;
+        }
+        for (gi, group) in groups.into_iter().enumerate() {
+            if beamed[gi] {
+                continue;
+            }
+            let first = group[0];
             let start = first.start;
             let end = group.iter().map(|b| b.end.unwrap_or(now)).fold(start, f64::max);
             let x = now_x - ((now - start) * px_per_s) as f32;

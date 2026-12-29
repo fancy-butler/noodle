@@ -5,10 +5,6 @@ Rules that don't change: no paywalls, no ads, no accounts; features on the phone
 
 ## Fixes (bugs and things that feel wrong)
 
-- **Staff keeps three voices after leaving an arrangement.** Arrange a tune for a trio, then open a Learn mode: the staff still shows three voices. Leaving the arrangement should give Learn its own single-voice staff.
-- **Single-flag quavers look odd.** Eighths and sixteenths should be beamed together by beat, the way they're played: in 2s or 4s in simple time, in 3s in jigs (6/8, 9/8, 12/8), across ties and rests the usual way. Lone flags only where a note really stands alone.
-- **Some voices are much quieter than others.** Measure every built-in sound and SoundFont preset at the same note and velocity, and store a loudness trim for each so every sound plays at about the same level. Then check by ear and against a meter.
-- **Cozy (lo-fi) drums are too harsh and loud.** Softer kit: rounder kick, dusty rim/snare, quieter hats. The drums should sit under the keys, not on top of them. Re-balance with the cozy engine probe.
 - **Synth modules don't stay in sync.** Tracker, drums, arp, looper and cozy should all follow one clock: same tempo, same bar, started and stopped together, with a shared count-in.
 
 ## Standalone modes
@@ -55,6 +51,9 @@ Ideas from Furnace and the SID tracker view:
 - Sharps fused to the clef.
 - Noodle's own scanner without Google Play services.
 
-## Phone (carried over)
 
-- Obtainium: if deleting and re-adding Noodle's entry doesn't fix "unknown [Noodle]", add a universal APK.
+## Done
+
+- 0.133.0: quavers beamed like printed music (four to a beam in reels and hornpipes) and the notes you play beamed as you played them
+- 0.132.0: every sound at about the same level (measured and trimmed); gentler cozy drums
+- 0.131.1: an APK that runs on every phone again, for Obtainium; Learn leaves an arrangement's three staves behind
