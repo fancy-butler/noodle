@@ -19,7 +19,6 @@ Ideas from Furnace and the SID tracker view:
 
 ## Learn modes
 
-- **Every mode explains itself, with a demo.** A short "How this works" card the first time you open each mode (and from a ? button after that), plus **▶ Show me**: Noodle plays a round itself, slowly, highlighting what to watch and what to press, then hands over.
 - Interval references (public-domain songs and session tunes) and a daily practice mix.
 
 ## Controllers
@@ -47,6 +46,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.141.0: Learn explains itself: ear training's How-it-works card with ▶ Show me (a demonstration that answers out loud), and a how-to card on every Learn page
 - 0.140.0: ☕ Cozy as its own mode (desktop tab and phone tab); tracker Follow toggles; tools/build-mac.sh
 - 0.139.0: tracker macros (volume and arpeggio, drawn as bars, with presets), effect hints on hover, a piano under the pattern numbered by channel
 - 0.138.0: tracker systems (NES, Game Boy, Master System, C64, Genesis 9 ch, SNES 8 ch with echo, Amiga 4 ch hard-panned); General MIDI samples on any channel; Windows 3-finger touch fix button

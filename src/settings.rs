@@ -227,6 +227,10 @@ pub struct Settings {
     /// ear training: intervals / chords / scales, the level of each, how it's played
     pub ear_kind: u8,
     pub ear_level: Vec<u8>,
+    /// the Ear kinds whose How-it-works card has been shown (it opens by itself the first time)
+    pub ear_intro_seen: u16,
+    /// the Learn pages whose how-to card was put away
+    pub learn_intro_hidden: u32,
     pub ear_style: u8,
     /// Wave keyboard: lowest note, notes across, how pitch follows a slide (0 free, 1 settles on
     /// notes, 2 scale notes only), and how strongly pressing/sliding up shapes the sound
@@ -701,6 +705,8 @@ impl Default for Settings {
             acc_auto_latch: false,
             ear_kind: 0,
             ear_level: vec![1; 8],
+            ear_intro_seen: 0,
+            learn_intro_hidden: 0,
             ear_style: 0,
             wave_base: 48,
             wave_span: 18,

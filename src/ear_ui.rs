@@ -191,12 +191,30 @@ pub(super) struct Ear {
     got: Vec<u8>,
     mode: usize,
     listen_from: f64,
+    /// the How-it-works card is open
+    guide: bool,
+    /// a demonstration under way: (round, its stage, when the stage began). Its answers aren't scored.
+    demo: Option<(u8, u8, f64)>,
+    /// what the demonstration is saying
+    demo_say: String,
 }
+
+/// How each kind works: three steps, and what to listen for.
+const GUIDES: [(&str, [&str; 3], &str); 8] = [
+    ("Intervals", ["Noodle plays two notes (up, down, or together: your choice).", "Tap the distance between them.", "Right: on to the next. Wrong: hear yours and the right one side by side."], "Hang each on a tune you know: a major 2nd starts \"Frère Jacques\", a major 3rd \"Oh When the Saints\", a 4th \"Here Comes the Bride\", a 5th \"Twinkle Twinkle\", a major 6th \"My Bonnie\", an octave \"Somewhere Over the Rainbow\"."),
+    ("Chords", ["Noodle plays a chord (together, or broken one note at a time).", "Tap what kind of chord it is.", "Missed ones come back more often."], "Major sounds bright and settled, minor darker, diminished tense and squeezed, augmented dreamy and unresolved. A 7th adds a pull towards somewhere else."),
+    ("Scales", ["Noodle plays a scale up (or up and down).", "Tap which scale.", "Tap any answer afterwards to hear it from the same note."], "Listen to the third note first: major or minor? Then for what's different: a raised 4th (Lydian), a flat 7th (Mixolydian, Dorian), a big gap (harmonic minor)."),
+    ("Progressions", ["Noodle plays a chord progression in a random key.", "Tap which one it is.", "Hear it again as often as you like."], "Follow the bass: where does it go after the first chord? Up a 4th (to IV), up a 5th (to V), down to the minor vi?"),
+    ("Sing it", ["Noodle plays a note and names an interval.", "Sing that interval above (or below) it into the mic, or play it on an instrument.", "Hold it in tune until the bar fills."], "Hum the first note to yourself, then think of a tune that starts with that interval."),
+    ("Notes", ["Noodle plays one note.", "Tap its name. (\"After a C\" plays a C first, to measure from: easier.)", "Right ones move you on; wrong ones show where it was."], "Every note has its own colour once you've heard it enough: start with \"After a C\" and count up from there."),
+    ("Match it", ["Noodle plays a note.", "Sing it (or play it) into the mic.", "The needle shows sharp or flat: hold it in the middle. Higher levels want it closer."], "Slide slowly towards the note rather than jumping at it; the needle tells you which way to go."),
+    ("Phrases", ["Noodle plays the key note, then a short phrase.", "Play it back: on your keyboard, or tap the note buttons.", "Each note is checked as you go; a wrong one shows the phrase written out."], "Sing it back in your head first, then find the first note: every other note is a step from the one before."),
+];
 
 impl Default for Ear {
     fn default() -> Self {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7) | 1;
-        Ear { q: None, picked: None, right: 0, asked: 0, streak: 0, best: 0, missed: HashMap::new(), play: Arc::new(AtomicU32::new(0)), rng: seed, hold: None, opened_mic: false, stats: EarStats::load(), show_stats: std::env::var_os("NOODLE_EAR_STATS").is_some(), got: Vec::new(), mode: 0, listen_from: f64::MAX }
+        Ear { q: None, picked: None, right: 0, asked: 0, streak: 0, best: 0, missed: HashMap::new(), play: Arc::new(AtomicU32::new(0)), rng: seed, hold: None, opened_mic: false, stats: EarStats::load(), show_stats: std::env::var_os("NOODLE_EAR_STATS").is_some(), got: Vec::new(), mode: 0, listen_from: f64::MAX, guide: false, demo: None, demo_say: String::new() }
     }
 }
 
@@ -503,10 +521,23 @@ impl App {
             let pct = if self.ear.asked > 0 { format!(" ({:.0}%)", 100.0 * self.ear.right as f32 / self.ear.asked as f32) } else { String::new() };
             ui.label(RichText::new(format!("{} / {}{pct}   streak {}   best {}", self.ear.right, self.ear.asked, self.ear.streak, self.ear.best)).size(14.0));
             ui.separator();
+            if ui.toggle_value(&mut self.ear.guide, RichText::new("? How it works").size(15.0)).on_hover_text("What this drill does and what to listen for, with a demonstration").changed() && !self.ear.guide {
+                self.ear.demo = None;
+            }
             ui.toggle_value(&mut self.ear.show_stats, RichText::new("📊 Stats").size(15.0)).on_hover_text("How you're doing: every interval, chord, note… how often right, time spent, days in a row");
         });
+        // the first time with each kind: how it works, open
+        let kind = (self.s.ear_kind as usize).min(KINDS.len() - 1);
+        if self.s.ear_intro_seen & (1 << kind) == 0 {
+            self.s.ear_intro_seen |= 1 << kind;
+            self.ear.guide = true;
+        }
+        if self.ear.guide {
+            self.ear_guide(ui, kind);
+        }
+        self.ear_demo_tick(ui.input(|i| i.time), kind);
         // time practised: while a question's up (a frame's worth at a time, so a pause doesn't count)
-        if self.ear.q.is_some() {
+        if self.ear.q.is_some() && self.ear.demo.is_none() {
             self.ear.stats.secs += (ui.input(|i| i.stable_dt) as f64).min(0.25);
         }
         if self.ear.show_stats {
@@ -556,8 +587,9 @@ impl App {
             ui.add_space(4.0);
             if p == ans {
                 ui.label(RichText::new(format!("✓ {}", name(ans))).size(20.0).color(GOOD).strong());
-                // right: on to the next by itself
-                if now - t > 1.1 {
+                // right: on to the next by itself (not in a demonstration: it moves on at its own pace)
+                if self.ear.demo.is_some() {
+                } else if now - t > 1.1 {
                     self.ear_new();
                 } else {
                     ui.ctx().request_repaint();
@@ -591,7 +623,12 @@ impl App {
                     };
                     let ink = if self.ear.picked.is_some() && (*i == ans || self.ear.picked.map(|p| p.0) == Some(*i)) { Color32::BLACK } else { fg() };
                     let r = ui.add(egui::Button::new(RichText::new(*n).size(17.0).color(ink)).fill(fill).min_size(Vec2::new(bw, 56.0)));
-                    if r.clicked() {
+                    if r.clicked() && self.ear.demo.is_some() {
+                        // (a tap during a demonstration ends it: your turn)
+                        self.ear.demo = None;
+                        self.ear.q = None;
+                        self.ear.picked = None;
+                    } else if r.clicked() {
                         if self.ear.picked.is_none() {
                             self.ear.picked = Some((*i, now));
                             self.ear_score(ans, *i == ans);
@@ -608,6 +645,85 @@ impl App {
             if self.ear.picked.is_some() {
                 ui.label(RichText::new("Tap any answer to hear it from the same note.").size(12.0).color(text_dim()));
             }
+        }
+    }
+
+    /// How this kind works, and ▶ Show me.
+    fn ear_guide(&mut self, ui: &mut egui::Ui, kind: usize) {
+        let (title, steps, listen) = GUIDES[kind];
+        egui::Frame::new().fill(card_hi()).corner_radius(10.0).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("How {title} works")).size(17.0).strong());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("✕").on_hover_text("Close (? How it works brings it back)").clicked() {
+                        self.ear.guide = false;
+                        self.ear.demo = None;
+                    }
+                    let running = self.ear.demo.is_some();
+                    if ui.add(egui::Button::new(RichText::new(if running { "■ Stop the demonstration" } else { "▶ Show me" }).size(15.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(0.0, 32.0))).on_hover_text("Noodle plays a few rounds itself, answering out loud, so you can see (and hear) what to do. They don't count to your score.").clicked() {
+                        if running {
+                            self.ear.demo = None;
+                            self.ear.q = None;
+                            self.ear.picked = None;
+                        } else {
+                            self.ear.demo = Some((0, 0, 0.0));
+                            self.ear.demo_say = String::new();
+                        }
+                    }
+                });
+            });
+            for (i, s) in steps.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(format!("{}", i + 1)).size(15.0).strong().color(YOURS));
+                    ui.label(RichText::new(*s).size(14.0));
+                });
+            }
+            ui.label(RichText::new(format!("Listen for: {listen}")).size(13.0).color(text_dim()));
+            if !self.ear.demo_say.is_empty() {
+                ui.add_space(4.0);
+                ui.label(RichText::new(&self.ear.demo_say).size(15.0).color(YOURS).strong());
+            }
+        });
+        ui.add_space(6.0);
+    }
+
+    /// The demonstration, a stage at a time: ask, wait, answer out loud, three rounds, then over to you.
+    fn ear_demo_tick(&mut self, now: f64, kind: usize) {
+        let Some((round, stage, t)) = self.ear.demo else { return };
+        let picking = !matches!(kind, 4 | 6 | 7);
+        match stage {
+            0 => {
+                self.ear.picked = None;
+                self.ear_new();
+                self.ear.demo_say = format!("Round {} of 3: listen…", round + 1);
+                self.ear.demo = Some((round, 1, now));
+            }
+            1 if now - t > 2.8 => {
+                if picking {
+                    if let Some((ans, _)) = self.ear.q.clone() {
+                        self.ear.picked = Some((ans, now));
+                        let name = self.ear_items().into_iter().find(|x| x.0 == ans).map(|x| x.1).unwrap_or("?");
+                        self.ear.demo_say = format!("That was {name}. You'd tap it, just like that.");
+                    }
+                } else if kind == 7 {
+                    self.ear_play(None);
+                    self.ear.demo_say = "That's the phrase again: now you'd play it back, note by note.".into();
+                } else {
+                    self.ear.demo_say = "Now you'd sing (or play) it into the mic and hold it until it's in tune.".into();
+                }
+                self.ear.demo = Some((round, 2, now));
+            }
+            2 if now - t > 3.2 => {
+                if round + 1 < 3 {
+                    self.ear.demo = Some((round + 1, 0, now));
+                } else {
+                    self.ear.demo = None;
+                    self.ear.q = None;
+                    self.ear.picked = None;
+                    self.ear.demo_say = "Your turn: press ▶ Start.".into();
+                }
+            }
+            _ => {}
         }
     }
 

@@ -81,6 +81,48 @@ impl App {
         self.views(ui, rect);
     }
 
+    /// What a Learn page is for and how to use it: a card at the top until put away (a small
+    /// "? How this page works" brings it back). Ear training has its own, with a demonstration.
+    fn learn_intro(&mut self, ui: &mut egui::Ui) {
+        let tab = self.s.learn_tab;
+        let text: &str = match tab {
+            0 => "Notes fall towards the keys: play each one as it reaches the line. 🎻 Pick a tune… chooses what to play; Hear the targets plays them for you first; Any octave counts forgives the wrong octave; 🎤 Through the mic lets you play a real instrument instead.",
+            9 => "The building blocks, a topic at a time: note lengths and rests, intervals, keys and the circle of fifths, time signatures, dynamics and the signs you'll meet. Every example can be heard.",
+            4 => "Pick a scale and a key: it's written on the staff, up and down, with its notes and degrees. ▶ plays it, 🔁 Loop keeps it going to play along with, 🎹 Show on keys lights it on the keyboard, 🖐 Piano fingering shows which fingers, 🎮 Drill it quizzes you on it.",
+            5 => "Pick a style and a progression: it's written out in any key you choose. ▶ plays it, 🔁 Loop repeats it to play or improvise over, 🎮 Drill it quizzes you on it.",
+            1 => "The ornaments of traditional music — cuts, taps, rolls, cranns, gracenotes, krekhtsn — each on a staff and slowed right down, so you can hear what the fingers do before you try it.",
+            2 => "Pick an instrument: every note of its fingering chart. Play a note (on your keyboard or in a tune) and its fingering lights up.",
+            8 => "Pick a harmonica, its tuning and key: every hole's blow, draw and bends, lit as you play.",
+            6 => "Pick an instrument and its tuning: every note on the neck, lit as you play, and chord shapes to strum (▶ Strum).",
+            7 => "Play or sing one note into the mic: the needle shows how far off you are, in cents. Pick an instrument for its strings, or check a whole instrument's tuning note by note.",
+            3 => "How a synth makes its sound, an idea at a time: oscillators, the filter, envelopes, the LFO, glide, supersaw, a dance beat. ▶ Try it plays each one; Open the synth → takes you to the real controls.",
+            _ => return,
+        };
+        let bit = 1u32 << (tab as u32).min(31);
+        if self.s.learn_intro_hidden & bit != 0 {
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("? How this page works").clicked() {
+                        self.s.learn_intro_hidden &= !bit;
+                    }
+                });
+            });
+            return;
+        }
+        egui::Frame::new().fill(card_hi()).corner_radius(8.0).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("ℹ").size(18.0).color(YOURS));
+                ui.add(egui::Label::new(RichText::new(text).size(14.0)).wrap());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Got it").clicked() {
+                        self.s.learn_intro_hidden |= bit;
+                    }
+                });
+            });
+        });
+        ui.add_space(4.0);
+    }
+
     pub(super) fn learn_page(&mut self, ui: &mut egui::Ui) {
         if self.s.page != 2 {
             return; // left Learn this very frame (its game mustn't switch back on)
@@ -140,6 +182,7 @@ impl App {
                 self.set_mode(0);
             }
         }
+        self.learn_intro(ui);
         self.learn_sound();
         let r = ui.available_rect_before_wrap();
         ui.allocate_rect(r, Sense::hover());
