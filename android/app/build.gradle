@@ -26,7 +26,8 @@ android {
             enable true
             reset()
             include "arm64-v8a", "armeabi-v7a", "x86_64"
-            universalApk false
+            // plus one for every processor, for Obtainium: it can only pick by itself when one APK matches
+            universalApk true
         }
     }
 

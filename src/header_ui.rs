@@ -30,6 +30,8 @@ impl App {
     /// Into Learn: keep Play's sound and bagpipes for later, stop the pipes and drones, and put
     /// on Learn's own sound.
     pub(super) fn learn_enter(&mut self) {
+        // Learn is one player on one staff: an arrangement (a trio's three staves and parts) ends here
+        self.arr_off();
         if self.learn_stash.is_none() {
             self.learn_stash = Some((self.s.main, self.s.drone_mode));
         }
