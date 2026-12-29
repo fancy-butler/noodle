@@ -2192,6 +2192,13 @@ impl App {
     }
 
     fn keyboard_input(&mut self, ctx: &egui::Context) {
+        if self.trk.focus && (self.s.trk_window || (self.pocket_now && self.s.pocket_tab == 14)) {
+            // (the tracker's own window takes its keys there; the phone tab, here)
+            if self.pocket_now {
+                self.tracker_keys(ctx);
+            }
+            return;
+        }
         if self.trk.focus && self.s.play_view == 5 && self.s.page == 0 {
             self.tracker_keys(ctx);
             return;
@@ -2715,6 +2722,7 @@ impl eframe::App for App {
         self.update_window(ctx);
         self.pump();
         self.keyboard_input(ctx);
+        self.tracker_window(ctx);
         self.scenes_tick();
         self.jam_tick();
         self.groove_push();

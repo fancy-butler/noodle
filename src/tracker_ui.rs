@@ -50,6 +50,14 @@ fn fresh_seed() -> u64 {
     crate::chipgen::Rng::new(t ^ N.fetch_add(0x5851_F42D, Ordering::Relaxed)).next()
 }
 
+/// each channel's colour, through its scope, its notes and the playing row
+const CH_COL: [Color32; CHANS] = [
+    Color32::from_rgb(0xff, 0x4d, 0x6a), // pulse 1: red
+    Color32::from_rgb(0x2e, 0xd5, 0x8a), // pulse 2: green
+    Color32::from_rgb(0x4d, 0x9b, 0xff), // triangle: blue
+    Color32::from_rgb(0xf5, 0xa5, 0x24), // noise: amber
+];
+
 fn note_txt(c: &Cell) -> String {
     match c.note {
         0 => "---".into(),
@@ -332,9 +340,64 @@ impl App {
         }
         // every change to the song, however it was made, is a step to undo
         self.trk.hist.track(&self.s.tracker);
+        if self.s.trk_window {
+            card(ui, "TRACKER", 640.0, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("The tracker is in its own window.").color(text_dim()));
+                    if ui.button("⧉ Bring it back here").clicked() {
+                        self.s.trk_window = false;
+                    }
+                });
+            });
+            return;
+        }
+        card(ui, "TRACKER", 640.0, |ui| self.tracker_body(ui, false));
+    }
+
+    /// The tracker in a window of its own (desktop): it can sit on another screen at any size.
+    /// Closing the window puts it back in the rack.
+    pub(super) fn tracker_window(&mut self, ctx: &egui::Context) {
+        if !self.s.trk_window || self.pocket_now {
+            return;
+        }
+        let id = egui::ViewportId::from_hash_of("noodle_tracker");
+        let vb = egui::ViewportBuilder::default().with_title("Noodle — Tracker").with_inner_size([1180.0, 820.0]).with_min_inner_size([640.0, 420.0]);
+        ctx.show_viewport_immediate(id, vb, |ctx, class| {
+            let mut body = |ui: &mut egui::Ui| {
+                egui::ScrollArea::horizontal().show(ui, |ui| self.tracker_body(ui, true));
+            };
+            if class == egui::ViewportClass::Embedded {
+                // (where there can't be a second window: a window inside this one)
+                let mut open = true;
+                egui::Window::new("Tracker").open(&mut open).default_size([900.0, 600.0]).show(ctx, |ui| body(ui));
+                if !open {
+                    self.s.trk_window = false;
+                }
+            } else {
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::same(12))).show(ctx, |ui| body(ui));
+                if ctx.input(|i| i.viewport().close_requested()) {
+                    self.s.trk_window = false;
+                }
+            }
+            if self.trk.focus {
+                self.tracker_keys(ctx);
+            }
+        });
+    }
+
+    /// The tracker itself: in its rack card, or (`big`) filling its own window or the phone's
+    /// Tracker tab, with as many rows as fit.
+    pub(super) fn tracker_body(&mut self, ui: &mut egui::Ui, big: bool) {
+        if !self.trk.sent {
+            self.trk.sent = true;
+            self.trk.oct = 4;
+            self.trk.step = 1;
+            self.trk_send();
+        }
+        self.trk.hist.track(&self.s.tracker);
         let p = self.p.clone();
         let k = knob_k().powf(0.8);
-        card(ui, "TRACKER", 640.0, |ui| {
+        {
             let playing = p.trk_playing.load(Relaxed);
             let pos = p.trk_pos.load(Relaxed);
             let (pord, prow) = ((pos >> 16) as usize, (pos & 0xFFFF) as usize);
@@ -463,6 +526,9 @@ impl App {
                 if ui.selectable_label(self.trk.gen_open, RichText::new("⚄ Generate").size(12.0)).on_hover_text("Roll a chiptune song: pick a style and let the dice write it").clicked() {
                     self.trk.gen_open = !self.trk.gen_open;
                 }
+                if !big && !self.pocket_now && ui.button(RichText::new("⧉ Own window").size(12.0)).on_hover_text("Take the tracker out of the rack into a window of its own (put it on another screen, make it big)").clicked() {
+                    self.s.trk_window = true;
+                }
             });
             if self.trk.gen_open {
                 self.trk_gen_panel(ui, k);
@@ -486,8 +552,42 @@ impl App {
             // (room kept for a scrollbar that may turn up next frame)
             let chan_w = ((avail - numw - 60.0) / CHANS as f32).clamp(chw * 11.5, chw * 38.0);
             let w = numw + chan_w * CHANS as f32;
-            let vis = 20usize;
+            // in its own window: as many rows as fit (less the line of help under it)
+            let vis = if big { (((ui.available_height() - 22.0 * k - 40.0) / rh).floor() as usize).clamp(8, 64) } else { 20usize };
             let pat_len = self.s.tracker.patterns[self.trk.pat].rows.len();
+            // a scope for each channel, in its colour, with the note it's playing
+            {
+                let sh = if big { 78.0 } else { 46.0 } * k;
+                let (sr, _) = ui.allocate_exact_size(Vec2::new(w, sh), Sense::hover());
+                let pa = ui.painter_at(sr);
+                for c in 0..CHANS {
+                    let col = CH_COL[c];
+                    let muted = self.s.tracker.mute[c];
+                    let r = Rect::from_min_size(Pos2::new(sr.left() + numw + c as f32 * chan_w, sr.top()), Vec2::new(chan_w - 8.0, sh)).shrink(1.0);
+                    pa.rect_filled(r, 6.0, Color32::from_rgb(0x0c, 0x10, 0x15));
+                    pa.rect_stroke(r, 6.0, Stroke::new(1.0_f32, col.gamma_multiply(0.35)), StrokeKind::Inside);
+                    let mid = r.center().y;
+                    let amp = r.height() * 0.36;
+                    let pts: Vec<Pos2> = p.trk_scope[c]
+                        .iter()
+                        .enumerate()
+                        .map(|(i, v)| Pos2::new(r.left() + 4.0 + (r.width() - 8.0) * i as f32 / (crate::tracker::SCOPE_PTS - 1) as f32, mid - v.get().clamp(-1.2, 1.2) * amp))
+                        .collect();
+                    let line = if muted { col.gamma_multiply(0.25) } else { col };
+                    pa.add(egui::Shape::line(pts, Stroke::new(if big { 2.0_f32 } else { 1.6 }, line)));
+                    let n = p.trk_note[c].load(Relaxed);
+                    if n > 0 && !muted {
+                        let txt = note_txt(&Cell { note: n, ..Cell::default() });
+                        let g = pa.layout_no_wrap(txt, FontId::monospace(fs * 0.95), Color32::WHITE);
+                        let badge = Rect::from_min_size(r.left_top() + Vec2::new(5.0, 5.0), g.size() + Vec2::new(10.0, 4.0));
+                        pa.rect_filled(badge, 5.0, col);
+                        pa.galley(badge.min + Vec2::new(5.0, 2.0), g, Color32::WHITE);
+                    }
+                }
+                if playing {
+                    ui.ctx().request_repaint();
+                }
+            }
             // channel headers: name, sound, mute
             ui.horizontal(|ui| {
                 ui.add_space(numw);
@@ -503,7 +603,7 @@ impl App {
                         let cur = self.s.tracker.inst[c];
                         let pname = crate::chip::PATCHES[cur.min(crate::chip::PATCHES.len() - 1)].name;
                         let mut pick = None;
-                        egui::ComboBox::from_id_salt(("trk_inst", c)).selected_text(RichText::new(CHAN_NAMES[c]).monospace().size(10.5 * k)).width(chan_w - 26.0 * k).show_ui(ui, |ui| {
+                        egui::ComboBox::from_id_salt(("trk_inst", c)).selected_text(RichText::new(CHAN_NAMES[c]).monospace().size(10.5 * k).color(CH_COL[c])).width(chan_w - 26.0 * k).show_ui(ui, |ui| {
                             ui.label(RichText::new(pname).size(11.0).color(text_dim()));
                             for (i, pt) in crate::chip::PATCHES.iter().enumerate() {
                                 if ui.selectable_label(i == cur, pt.name).clicked() {
@@ -540,7 +640,12 @@ impl App {
                     pa.rect_filled(row_rect, 0.0, Color32::from_rgb(0x14, 0x1a, 0x20));
                 }
                 if show_play && r == prow {
-                    pa.rect_filled(row_rect, 0.0, Color32::from_rgb(0x1e, 0x4a, 0x2c));
+                    // the playing row, each channel's part in its colour
+                    pa.rect_filled(Rect::from_min_size(row_rect.min, Vec2::new(numw - 6.0, rh)), 0.0, Color32::from_gray(60));
+                    for c in 0..CHANS {
+                        let x0 = rect.left() + numw + c as f32 * chan_w - 4.0;
+                        pa.rect_filled(Rect::from_min_size(Pos2::new(x0, y), Vec2::new(chan_w, rh)), 0.0, CH_COL[c].gamma_multiply(if self.s.tracker.mute[c] { 0.15 } else { 0.42 }));
+                    }
                 }
                 if r == self.trk.row && self.trk.focus {
                     pa.rect_filled(row_rect, 0.0, Color32::from_rgba_unmultiplied(0x40, 0x60, 0xa0, 60));
@@ -552,7 +657,7 @@ impl App {
                     let cell = pat.rows[r][c];
                     let muted = self.s.tracker.mute[c];
                     let parts = [
-                        (note_txt(&cell), 0.0, if cell.note == 0 { Color32::from_gray(70) } else { Color32::from_rgb(0xe8, 0xf4, 0xff) }),
+                        (note_txt(&cell), 0.0, if cell.note == 0 { Color32::from_gray(70) } else if cell.note == crate::tracker::OFF { Color32::from_gray(150) } else { CH_COL[c].lerp_to_gamma(Color32::WHITE, 0.25) }),
                         (if cell.vol == NO_VOL { ".".into() } else { format!("{:X}", cell.vol) }, 4.0, Color32::from_rgb(0x6c, 0xff, 0x8c)),
                         (if cell.fx == 0 { ".".into() } else { format!("{:X}", cell.fx - 1) }, 6.0, Color32::from_rgb(0xff, 0x8c, 0x5a)),
                         (if cell.fx == 0 { "..".into() } else { format!("{:02X}", cell.param) }, 7.0, Color32::from_rgb(0xff, 0xc8, 0x8a)),
@@ -596,6 +701,6 @@ impl App {
                 .size(11.0 * k)
                 .color(text_dim()),
             );
-        });
+        }
     }
 }

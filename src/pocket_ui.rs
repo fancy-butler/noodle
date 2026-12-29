@@ -21,7 +21,7 @@ pub(super) const SURFACES: [(u8, &str, &str); 10] = [
     (12, "Tombola", "Notes bounce in a spinning shape"),
 ];
 /// Everything else, on the right of the bar: (tab, name)
-const PLACES: [(u8, &str); 4] = [(13, "Synth"), (5, "Record"), (7, "Tunes"), (8, "Ear")];
+const PLACES: [(u8, &str); 5] = [(13, "Synth"), (14, "Tracker"), (5, "Record"), (7, "Tunes"), (8, "Ear")];
 
 fn surface_name(tab: u8) -> &'static str {
     SURFACES.iter().find(|s| s.0 == tab).map(|s| s.1).unwrap_or("Keys")
@@ -529,6 +529,9 @@ impl App {
             11 => self.pocket_omnichord(ui),
             12 => self.tombola_view(ui, true),
             13 => self.pocket_synth(ui),
+            14 => {
+                egui::ScrollArea::both().show(ui, |ui| self.tracker_body(ui, true));
+            }
             8 => {
                 egui::ScrollArea::vertical().show(ui, |ui| self.ear_page(ui));
             }

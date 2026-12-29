@@ -286,6 +286,8 @@ pub struct Settings {
     /// the GROOVE strip's ▶ PLAY starts the tracker song too
     #[serde(default)]
     pub groove_trk: bool,
+    /// the tracker in a window of its own (not in the rack)
+    pub trk_window: bool,
     /// the bass sequencer: on, its pattern, length, root key, sound, knobs and level
     pub show_bass: bool,
     /// chord pads: shown, on, where they come from (0 = a key, 1 = a genre's progression), the
@@ -729,6 +731,7 @@ impl Default for Settings {
             show_stylo: true,
             show_groove: true,
             groove_trk: false,
+            trk_window: false,
             show_bass: true,
             show_pads: true,
             jam_drums: true,

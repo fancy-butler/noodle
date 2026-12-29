@@ -57,6 +57,10 @@ impl Default for Song {
 
 pub const CHAN_NAMES: [&str; CHANS] = ["PULSE 1", "PULSE 2", "TRIANGLE", "NOISE"];
 
+/// the samples each channel's scope keeps (the latest ones), and the points it shows
+pub const SCOPE_RING: usize = 1024;
+pub const SCOPE_PTS: usize = 128;
+
 /// Messages from the UI to the sequencer in the audio thread.
 pub enum Msg {
     Song(std::sync::Arc<Song>),
@@ -92,6 +96,10 @@ pub struct Seq {
     /// a previewed note and the beat it stops on
     preview: [Option<(u8, f64)>; CHANS],
     start_pending: Option<(usize, usize, bool)>,
+    /// each channel on its own (for the scopes): a scratch block, and a ring of its latest samples
+    scratch: [Vec<f32>; 2],
+    ring: [[f32; SCOPE_RING]; CHANS],
+    ring_at: usize,
     /// the beat its first row played on (the grid's downbeat when the tracker went first)
     pub start_beat: f64,
 }
@@ -119,6 +127,9 @@ impl Seq {
             ch: [Chan::default(); CHANS],
             preview: [None; CHANS],
             start_pending: None,
+            scratch: [vec![0.0; 4096], vec![0.0; 4096]],
+            ring: [[0.0; SCOPE_RING]; CHANS],
+            ring_at: 0,
             start_beat: 0.0,
         }
     }
@@ -300,9 +311,50 @@ impl Seq {
     }
 
     pub fn render(&mut self, l: &mut [f32], r: &mut [f32]) {
-        for p in self.players.iter_mut() {
-            p.render(l, r);
+        let n = l.len();
+        if self.scratch[0].len() < n {
+            // (only when a bigger block than ever turns up)
+            self.scratch = [vec![0.0; n], vec![0.0; n]];
         }
+        let at = self.ring_at;
+        for (c, p) in self.players.iter_mut().enumerate() {
+            let [sl, sr] = &mut self.scratch;
+            sl[..n].fill(0.0);
+            sr[..n].fill(0.0);
+            p.render(&mut sl[..n], &mut sr[..n]);
+            let ring = &mut self.ring[c];
+            for i in 0..n {
+                l[i] += sl[i];
+                r[i] += sr[i];
+                ring[(at + i) % SCOPE_RING] = 0.5 * (sl[i] + sr[i]);
+            }
+        }
+        self.ring_at = (at + n) % SCOPE_RING;
+    }
+
+    /// A channel's scope: the latest wave, started on a rising zero crossing so it stands still
+    /// (`pts` points over half the ring), scaled -1..1.
+    pub fn scope(&self, c: usize, pts: &mut [f32; SCOPE_PTS]) {
+        let ring = &self.ring[c];
+        let start = self.ring_at + SCOPE_RING / 2; // the oldest half: room to find a crossing
+        let get = |i: usize| ring[(start + i) % SCOPE_RING];
+        let mut s0 = 0;
+        for i in 1..SCOPE_RING / 4 {
+            if get(i - 1) <= 0.0 && get(i) > 0.0 {
+                s0 = i;
+                break;
+            }
+        }
+        let span = SCOPE_RING / 2 - SCOPE_RING / 4;
+        let peak = (0..SCOPE_RING / 2).map(|i| get(i).abs()).fold(1e-4f32, f32::max);
+        for (k, v) in pts.iter_mut().enumerate() {
+            *v = get(s0 + k * span / SCOPE_PTS) / peak.max(0.05);
+        }
+    }
+
+    /// The note each channel is sounding now (0 = none).
+    pub fn sounding(&self, c: usize) -> u8 {
+        if self.playing { self.ch[c].note.unwrap_or(0) } else { 0 }
     }
 }
 

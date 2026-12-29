@@ -224,6 +224,9 @@ pub struct Params {
     pub drum_rec: AtomicBool,
     /// the tracker: where it is (order << 16 | row), whether it's playing, its level
     pub trk_pos: AtomicU32,
+    /// the tracker's channels for the scopes: each one's latest wave, and the note it's on
+    pub trk_scope: [[AF32; crate::tracker::SCOPE_PTS]; crate::tracker::CHANS],
+    pub trk_note: [AtomicU8; crate::tracker::CHANS],
     pub trk_playing: AtomicBool,
     /// the practice player: where it is (s), playing, its level
     pub prac_pos: AF32,
@@ -450,6 +453,8 @@ impl Params {
             drum_rec: AtomicBool::new(false),
             trk_pos: AtomicU32::new(0),
             trk_playing: AtomicBool::new(false),
+            trk_scope: std::array::from_fn(|_| std::array::from_fn(|_| AF32::new(0.0))),
+            trk_note: std::array::from_fn(|_| AtomicU8::new(0)),
             prac_pos: AF32::new(0.0),
             prac_playing: AtomicBool::new(false),
             prac_vol: AF32::new(0.8),
@@ -941,6 +946,8 @@ pub struct Engine {
     /// the shared bar grid (first downbeat, beats per bar): set by whatever starts first, so
     /// whatever starts next waits for its next bar; gone when nothing keeps time
     grid: Option<(f64, f64)>,
+    /// samples since the tracker's scopes were last published
+    scope_n: u32,
     /// a count-in under way: (its last beat, start the drums, start the tracker, play the loop)
     count_in: Option<(f64, bool, bool, bool)>,
     drum_bar_k: u64,
@@ -1153,6 +1160,7 @@ impl Engine {
             drum_t: 0.0,
             drum_bar: (0.0, 4.0),
             grid: None,
+            scope_n: 0,
             count_in: None,
             drum_bar_k: 0,
             drum_slot: 0,
@@ -3882,6 +3890,19 @@ impl Engine {
                     self.xr[i] += self.tr[i] * g;
                 }
                 self.p.trk_pos.store(((self.trk.order as u32) << 16) | self.trk.row as u32, Relaxed);
+                // the scopes, about 60 times a second
+                self.scope_n += len as u32;
+                if self.scope_n as f32 > self.sr / 60.0 {
+                    self.scope_n = 0;
+                    let mut pts = [0.0f32; crate::tracker::SCOPE_PTS];
+                    for c in 0..crate::tracker::CHANS {
+                        self.trk.scope(c, &mut pts);
+                        for (a, v) in self.p.trk_scope[c].iter().zip(pts.iter()) {
+                            a.set(*v);
+                        }
+                        self.p.trk_note[c].store(self.trk.sounding(c), Relaxed);
+                    }
+                }
                 self.p.trk_playing.store(self.trk.playing, Relaxed);
             }
             // the practice player: a recording, slowed or not, on the dry bus
