@@ -37,7 +37,8 @@ Ideas from Furnace and the SID tracker view:
 
 - **See your controller on screen.** A drawing of the connected device showing every pad, knob, fader and key, each labelled with what it's assigned to, lighting up as you use it.
 - **Layouts:** there's no open database of controller *layouts* with pictures. midi.guide (CC-BY) documents what synths *receive*, and Mixxx's mappings cover DJ controllers. So:
-  - built-in layouts for the devices we have (M-Vave pad, Chocolate foot controller, MiniLab 3, Push 1, Traktor S4…)
+  - built-in layouts for the devices we have, **M-Vave SMC-PAD first**: 16 velocity/aftertouch RGB pads (4×4), 8 endless encoders, 5 buttons, the Shift functions printed on the pads (transpose, octave, swing, latch, tap tempo, note repeat…). Its default notes and CCs aren't published, so the drawing learns them from the device the first time it's touched. Then the Chocolate foot controller, MiniLab 3, Push 1, Traktor S4
+  - the pads light the SMC-PAD's own RGB pads back in Noodle's colours where the device accepts it (to find out on the real thing)
   - **a learn mode for any other device**: touch each control once and Noodle records what it sends and draws it on a grid. Optionally drop in a photo of the device and drag each control onto it, so the drawing matches the real thing
   - share layouts as small files (and accept them into Noodle)
 
