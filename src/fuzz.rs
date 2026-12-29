@@ -334,12 +334,17 @@ mod cozy_engine_probe {
         let (tx, rx) = crossbeam_channel::bounded::<Cmd>(1 << 12);
         let (utx, _urx) = crossbeam_channel::bounded::<UiEvt>(1 << 14);
         let mut eng = Engine::new(p.clone(), rx, utx, 48000.0, 1024);
-        let l = crate::sounds::load_soundfont(std::path::Path::new("/tmp/gu/GU.sf2"), 48000).unwrap();
+        let sf = std::env::var("COZY_SF").unwrap_or("/usr/share/sounds/sf2/FluidR3_GM.sf2".into());
+        let l = crate::sounds::load_soundfont(std::path::Path::new(&sf), 48000).unwrap();
         tx.send(Cmd::Synths(l.synths)).unwrap();
         let chord = crate::analog::LOFI.iter().find(|x| x.name == "Jazzy chord (min 9)").unwrap();
         tx.send(Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(crate::native::InstDef::Analog(*chord))) }).unwrap();
-        let kit = crate::sampler::load(std::path::Path::new("/tmp/vd/repo/Programs/lofi.sfz")).unwrap();
-        tx.send(Cmd::DrumInst(Some(Arc::new(crate::native::InstDef::Sampler(Arc::new(kit)))))).unwrap();
+        // COZY_KIT=path.sfz: the recorded kit; else the dusty synth kit cozy plays until that's downloaded
+        let kit = match std::env::var("COZY_KIT") {
+            Ok(k) => crate::native::InstDef::Sampler(Arc::new(crate::sampler::load(std::path::Path::new(&k)).unwrap())),
+            Err(_) => crate::native::InstDef::TrDrums(3),
+        };
+        tx.send(Cmd::DrumInst(Some(Arc::new(kit)))).unwrap();
         p.bpm.set(78.0);
         p.swing.set(0.5);
         p.reverb.set(0.3);
@@ -361,7 +366,8 @@ mod cozy_engine_probe {
         if drums {
             p.drums_on.store(true, Relaxed);
         }
-        if !drums || std::env::var("COZY_WAV").is_ok() {
+        // COZY_MIX: the keys under the drums too (to listen to); never when measuring the drums alone
+        if !drums || std::env::var("COZY_MIX").is_ok() {
             tx.send(Cmd::Midi([0x90, 57, 90])).unwrap();
         }
         let mut out = Vec::new();
@@ -386,7 +392,8 @@ mod cozy_engine_probe {
         let peak = x.iter().fold(0.0f32, |m, v| m.max(v.abs()));
         let mut hp = 0.0f32;
         let mut prev = 0.0f32;
-        let c = (-std::f32::consts::TAU * 3000.0 / 48000.0).exp();
+        // above 1 kHz: where a drum's crack and a saturator's grit live
+        let c = (-std::f32::consts::TAU * 1000.0 / 48000.0).exp();
         let hf = (x.iter().map(|v| { hp = c * (hp + v - prev); prev = *v; hp * hp }).sum::<f32>() / x.len() as f32).sqrt();
         (rms, peak, (hf / rms).powi(2) * 100.0)
     }
@@ -394,7 +401,7 @@ mod cozy_engine_probe {
     #[test]
     #[ignore]
     fn cozy_in_the_engine() {
-        if !std::path::Path::new("/tmp/vd/repo/Programs/lofi.sfz").exists() || !std::path::Path::new("/tmp/gu/GU.sf2").exists() {
+        if !std::path::Path::new("/usr/share/sounds/sf2/FluidR3_GM.sf2").exists() && std::env::var("COZY_SF").is_err() {
             return;
         }
         let (kr, kp, _) = run(false, 0.55, 0.5);
@@ -402,7 +409,7 @@ mod cozy_engine_probe {
         let args: Vec<(f32, f32)> = std::env::var("COZY").ok().map(|v| v.split(';').map(|t| { let mut q = t.split(','); (q.next().unwrap().parse().unwrap(), q.next().unwrap().parse().unwrap()) }).collect()).unwrap_or(vec![(0.55, 0.5)]);
         for (dv, df) in args {
             let (dr, dp, h) = run(true, dv, df);
-            println!("drum_vol {dv} filter {df}: drums {:+.1} dB vs keys, hits {:+.1} dB over keys' level, {h:.1}% above 3 kHz", 20.0 * (dr / kr).log10(), 20.0 * (dp / kr).log10());
+            println!("drum_vol {dv} filter {df}: drums {:+.1} dB vs keys, hits {:+.1} dB over keys' level, {h:.1}% above 1 kHz, crest {:.1} dB", 20.0 * (dr / kr).log10(), 20.0 * (dp / kr).log10(), 20.0 * (dp / dr).log10());
         }
     }
 }

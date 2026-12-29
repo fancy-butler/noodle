@@ -47,9 +47,10 @@ impl App {
         }
         self.set_preset(false, (sounds::LOFI_BANK, 0));
         p.reverb.set(0.3);
-        // lo-fi drums sit well behind the keys, and dark: measured in the engine, the
-        // boom-bap loop sits ~8 dB under the jazzy chord, its hits ~13 dB over the keys' level
-        p.drum_vol.set(0.4);
+        // lo-fi drums sit well behind the keys, and dark: measured in the engine (cozy_in_the_engine),
+        // the boom-bap loop on the dusty kit sits ~13 dB under the jazzy chord and its hits no higher
+        // than the keys (they were ~5 dB over, through two saturators: what made it sound harsh)
+        p.drum_vol.set(0.34);
         self.s.drum_filter = 0.32;
         p.drum_filter.set(0.32);
         self.s.tape_on = true;

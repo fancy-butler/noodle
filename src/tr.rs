@@ -228,7 +228,9 @@ impl Player {
                     let a = 1.0 - (-std::f32::consts::TAU * 3200.0 / sr).exp();
                     v.dust[0] += (s - v.dust[0]) * a;
                     v.dust[1] += (v.dust[0] - v.dust[1]) * a;
-                    (v.dust[1] * 1.4).tanh()
+                    // a rounded front (4 ms) instead of a click: lo-fi drums thump, they don't snap
+                    let front = (v.t / 0.004).min(1.0);
+                    (v.dust[1] * 1.4).tanh() * front
                 } else {
                     s
                 };
@@ -236,7 +238,7 @@ impl Player {
                 const ROW_GAIN: [f32; ROWS] = [0.305, 0.86, 1.86, 0.67, 0.47, 0.42, 0.42, 0.48];
                 // the tapan kit's own balance, measured the same way
                 const TAPAN_GAIN: [f32; ROWS] = [1.12, 1.9, 0.56, 1.6, 0.6, 1.0, 1.0, 1.3];
-                const DUSTY_GAIN: [f32; ROWS] = [1.0, 1.3, 1.0, 1.7, 1.6, 1.0, 1.0, 3.0];
+                const DUSTY_GAIN: [f32; ROWS] = [1.0, 1.0, 1.0, 1.4, 1.3, 1.0, 1.0, 2.4];
                 let s = s * v.amp * gain * ROW_GAIN[r] * match self.model {
                     2 => TAPAN_GAIN[r],
                     3 => DUSTY_GAIN[r],

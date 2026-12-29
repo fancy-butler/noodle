@@ -1502,7 +1502,7 @@ impl App {
             sounds::FM_BANK => {
                 let all = crate::fm::patches();
                 if let Some(pt) = all.get(bp.1 as usize).or(all.first()) {
-                    let inst = Some(Arc::new(crate::native::InstDef::Fm(pt.patch, pt.gain)));
+                    let inst = Some(Arc::new(crate::native::InstDef::Fm(pt.patch, pt.gain * crate::levels::native(&pt.name))));
                     let _ = self.tx.send(Cmd::Program { layer, bank: 0, prog: 0, inst });
                 }
             }
@@ -1523,6 +1523,10 @@ impl App {
                 let _ = self.tx.send(Cmd::Program { layer, bank: bp.0, prog: bp.1, inst: None });
             }
         }
+        // every sound at about the same level: SoundFont presets by the bank's table (built-in
+        // synths carry their own trim)
+        let trim = if bp.0 < sounds::SAMPLE_BANK && bp.0 != sounds::MY_BANK { crate::levels::sf2(self.sf_current.as_deref(), bp.0, bp.1) } else { 1.0 };
+        if layer { self.p.layer_trim.set(trim) } else { self.p.main_trim.set(trim) }
     }
 
     /// (Re)scan sample instruments and add them and the chip voices to the sound list.

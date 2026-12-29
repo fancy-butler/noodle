@@ -177,6 +177,9 @@ pub struct Params {
     pub mode: AtomicU8, // 0 single, 1 layer, 2 split
     pub split: AtomicU8,
     pub layer_vol: AF32,
+    /// the main and layer sounds' loudness trims (levels.rs), as gains, for SoundFont presets
+    pub main_trim: AF32,
+    pub layer_trim: AF32,
     /// Layer mode as a stack (Omnisphere-style): 0 both sounds always, 1 crossfade by how
     /// hard you play (soft = first sound, hard = second), 2 crossfade with the mod wheel
     pub blend: AtomicU8,
@@ -412,6 +415,8 @@ impl Params {
             mode: AtomicU8::new(0),
             split: AtomicU8::new(60),
             layer_vol: AF32::new(0.8),
+            main_trim: AF32::new(1.0),
+            layer_trim: AF32::new(1.0),
             blend: AtomicU8::new(0),
             blend_x: AF32::new(0.0),
             transpose: AtomicI32::new(0),
@@ -879,6 +884,8 @@ pub struct Engine {
     applied: [f32; 4], // reverb, chorus, layer vol, drum vol
     /// the mod-wheel blend last sent to the first sound's volume (−1 = not blending)
     blend_applied: f32,
+    /// the main and layer trims last sent (as channel volume)
+    trim_applied: [f32; 2],
     applied_kit: i32,
     // programs
     main_prog: (i32, i32),
@@ -1096,6 +1103,7 @@ impl Engine {
             cut_s: 1.0,
             applied: [-1.0; 4],
             blend_applied: -1.0,
+            trim_applied: [-1.0; 2],
             applied_kit: -1,
             main_prog: (0, 0),
             layer_prog: (0, 48),
@@ -1316,6 +1324,7 @@ impl Engine {
         self.assign(MAIN_CH, mb, mp, mi);
         self.assign(LAYER_CH, lb, lpg, li);
         self.applied = [-1.0; 4];
+        self.trim_applied = [-1.0; 2];
         self.applied_kit = -1;
         self.apply_params();
     }
@@ -1341,14 +1350,18 @@ impl Engine {
         let wheel = self.p.blend.load(Relaxed) == 2 && self.p.mode.load(Relaxed) == 1;
         let bx = if wheel { self.p.blend_x.get().clamp(0.0, 1.0) } else { -1.0 };
         let lv = self.p.layer_vol.get() * if wheel { (bx * std::f32::consts::FRAC_PI_2).sin() } else { 1.0 };
-        if (lv - self.applied[2]).abs() > 0.004 {
+        // channel volume's gain goes with its square: a trim of g is √g on the controller
+        let (mt, lt) = (self.p.main_trim.get(), self.p.layer_trim.get());
+        if (lv - self.applied[2]).abs() > 0.004 || (lt - self.trim_applied[1]).abs() > 0.004 {
             self.applied[2] = lv;
-            self.msg(LAYER_CH, 0xB0, 7, (lv * 127.0) as i32);
+            self.trim_applied[1] = lt;
+            self.msg(LAYER_CH, 0xB0, 7, (lv * 127.0 * lt.sqrt()).min(127.0) as i32);
         }
-        if (bx - self.blend_applied).abs() > 0.004 {
+        if (bx - self.blend_applied).abs() > 0.004 || (mt - self.trim_applied[0]).abs() > 0.004 {
             self.blend_applied = bx;
+            self.trim_applied[0] = mt;
             let mv = if wheel { (bx * std::f32::consts::FRAC_PI_2).cos() } else { 1.0 };
-            self.msg(MAIN_CH, 0xB0, 7, (mv * 100.0) as i32);
+            self.msg(MAIN_CH, 0xB0, 7, (mv * 100.0 * mt.sqrt()).min(127.0) as i32);
         }
         let dv = self.p.drum_vol.get();
         if (dv - self.applied[3]).abs() > 0.004 {

@@ -12,6 +12,7 @@ mod accordion;
 mod analog;
 mod bass;
 mod harp;
+mod levels;
 mod jianpu;
 mod kern;
 // mod wind; (modelled winds: in progress)
@@ -165,6 +166,13 @@ pub fn desktop_main() {
         let sf = args.get(i + 2).cloned();
         if let Err(e) = render_test(&out, sf) {
             eprintln!("render test failed: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if let Some(i) = args.iter().position(|a| a == "--level-all") {
+        if let Err(e) = level_all(&args[i + 1..]) {
+            eprintln!("level survey failed: {e}");
             std::process::exit(1);
         }
         return;
@@ -364,6 +372,72 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
 }
 
 /// How loud each kind of sound comes out for the same played note (C4-ish, velocity 100), relative to
+/// Every sound's level, as Noodle plays it (after its trims), next to the General MIDI piano:
+/// each preset in the bank and every built-in synth, one C4 at velocity 100, the first half second.
+/// Tab-separated: kind, bank, program, name, dB vs piano. `noodle --level-all bank.sf2`
+fn level_all(args: &[String]) -> Result<(), String> {
+    let sr = 48000u32;
+    let sf = args.first().ok_or("give a .sf2")?;
+    let loaded = sounds::load_soundfont(std::path::Path::new(sf), sr)?;
+    let presets = loaded.presets.clone();
+    let p = Arc::new(Params::new());
+    p.master.set(0.2);
+    let (tx, rx) = crossbeam_channel::bounded::<Cmd>(4096);
+    let (utx, _urx) = crossbeam_channel::bounded::<UiEvt>(1 << 20);
+    let mut eng = Engine::new(p.clone(), rx, utx, sr as f32, 8192);
+    tx.send(Cmd::Synths(loaded.synths)).unwrap();
+    let block = 256usize;
+    let (mut l, mut r) = (vec![0.0f32; block], vec![0.0f32; block]);
+    // the loudest 100 ms: a piano's attack and a pad's swell both count at their fullest
+    let mut run = |eng: &mut Engine, secs: f32| -> f64 {
+        let n = (secs * sr as f32) as usize / block;
+        let win = (0.1 * sr as f32) as usize / block;
+        let mut blocks = Vec::with_capacity(n);
+        for _ in 0..n {
+            eng.process(&mut l, &mut r);
+            blocks.push(l.iter().zip(r.iter()).map(|(a, b)| ((a * a + b * b) * 0.5) as f64).sum::<f64>() / block as f64);
+        }
+        blocks.windows(win.max(1)).map(|w| (w.iter().sum::<f64>() / w.len() as f64).sqrt()).fold(0.0, f64::max)
+    };
+    let mut measure = |eng: &mut Engine, prog: Cmd| -> f64 {
+        tx.send(prog).unwrap();
+        run(eng, 0.15);
+        tx.send(Cmd::Midi([0x90, 60, 100])).unwrap();
+        let rms = run(eng, 1.2);
+        tx.send(Cmd::Midi([0x80, 60, 0])).unwrap();
+        tx.send(Cmd::Panic).unwrap();
+        run(eng, 0.5);
+        rms
+    };
+    let piano = measure(&mut eng, Cmd::Program { layer: false, bank: 0, prog: 0, inst: None });
+    let db = |x: f64| if x <= 1e-9 { -99.0 } else { 20.0 * (x / piano).log10() };
+    // with --trimmed: as Noodle plays them, after the level trims (levels.rs)
+    let trimmed = args.iter().any(|a| a == "--trimmed");
+    let sfp = std::path::Path::new(sf);
+    for pr in presets.iter().filter(|pr| pr.bank != 128) {
+        p.main_trim.set(if trimmed { levels::sf2(Some(sfp), pr.bank as i32, pr.prog as i32) } else { 1.0 });
+        let v = measure(&mut eng, Cmd::Program { layer: false, bank: pr.bank as i32, prog: pr.prog as i32, inst: None });
+        println!("sf2\t{}\t{}\t{}\t{:+.1}", pr.bank, pr.prog, pr.name, db(v));
+    }
+    p.main_trim.set(1.0);
+    for (b, bank) in analog::BANKS.iter().enumerate() {
+        for (i, pt) in bank.iter().enumerate() {
+            let v = measure(&mut eng, Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(native::InstDef::Analog(*pt))) });
+            println!("analog\t{b}\t{i}\t{}\t{:+.1}", pt.name, db(v));
+        }
+    }
+    for (i, pt) in chip::PATCHES.iter().enumerate() {
+        let v = measure(&mut eng, Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(native::InstDef::Chip(*pt))) });
+        println!("chip\t0\t{i}\t{}\t{:+.1}", pt.name, db(v));
+    }
+    for (i, pt) in fm::own_patches().into_iter().enumerate() {
+        let g = if trimmed { pt.gain * levels::native(&pt.name) } else { pt.gain };
+        let v = measure(&mut eng, Cmd::Program { layer: false, bank: 0, prog: 0, inst: Some(Arc::new(native::InstDef::Fm(pt.patch, g))) });
+        println!("fm\t0\t{i}\t{}\t{:+.1}", pt.name, db(v));
+    }
+    Ok(())
+}
+
 /// the General MIDI piano. `noodle --level-survey bank.sf2 [instrument.sfz ...]`
 fn level_survey(args: &[String]) -> Result<(), String> {
     let sr = 48000u32;

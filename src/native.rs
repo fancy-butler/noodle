@@ -145,13 +145,14 @@ impl Native {
     /// (measured with `noodle --level-survey`): chip voices came out ~24 dB over the SoundFont piano,
     /// the analog synths ~9 dB, the accordion reeds ~14 dB — enough to sit on the limiter all the time,
     /// which is what made loud notes sound distorted. Sample instruments set their own level (`norm`).
+    /// On top of that each built-in sound has its own trim (levels.rs), so they all come out alike.
     pub fn loudness_trim(&self) -> f32 {
         match self {
             Native::Sampler(_) => 1.0,
-            Native::Chip(_) => 0.13,
+            Native::Chip(p) => 0.13 * crate::levels::native(p.patch.name),
             Native::Drums(_) => 0.6,
             Native::Tr(_) => 0.6,
-            Native::Analog(_) => 0.6,
+            Native::Analog(p) => 0.6 * crate::levels::native(p.patch.name),
             Native::Reed(_) => 0.35,
             Native::Fm(_) => 0.12, // measured: Noodle's FM patches came out ~13 dB over the GM piano at 0.5
         }
