@@ -84,6 +84,8 @@ mod link_ui;
 mod hex_ui;
 #[path = "cozy_ui.rs"]
 mod cozy_ui;
+#[path = "ctl_ui.rs"]
+pub(crate) mod ctl_ui;
 #[path = "harpejji_ui.rs"]
 mod harpejji_ui;
 #[path = "omnichord_ui.rs"]
@@ -364,6 +366,8 @@ pub struct App {
     cozy_pad: Option<(usize, Vec<u8>)>,
     /// the phone's Cozy tab has set its groove up
     cozy_ready: bool,
+    /// the controller drawing's Learn / Move state
+    ctl: ctl_ui::CtlUi,
     hex_tune_sent: Option<(u8, u8)>,
     /// Hex's held buttons in an equal-steps tuning: (step, the key lent to it), and when each
     /// key was last let go (a key just released is still ringing at its old pitch)
@@ -1158,6 +1162,7 @@ impl App {
             cozy_band_at: -1,
             cozy_pad: None,
             cozy_ready: false,
+            ctl: ctl_ui::CtlUi::default(),
             hex_tune_sent: None,
             hex_down: Vec::new(),
             tunes_sheets: false,
@@ -2054,6 +2059,9 @@ impl App {
         while let Ok(ev) = self.rx.try_recv() {
             match ev {
                 UiEvt::Note { key, vel, src, pos } => {
+                    if vel > 0 && src == src::LIVE {
+                        self.ctl_heard(1, key, now);
+                    }
                     if let Some(r) = self.grec.as_mut() {
                         r.note(now, key, vel, src);
                     }
@@ -2095,6 +2103,7 @@ impl App {
                 UiEvt::DeckTrash(t, Some(used)) => self.deck_save(t, used),
                 UiEvt::DeckPeak(t, i, v) => self.deck_peak(t, i, v),
                 UiEvt::Cc { cc, val } => {
+                    self.ctl_heard(2, cc, now);
                     let t = self.p.cc_map[cc as usize & 127].load(Relaxed);
                     if (target::FOUR0..target::FOUR0 + 4).contains(&t) {
                         self.four_cc((t - target::FOUR0) as usize, val);
@@ -2139,6 +2148,9 @@ impl App {
                     }
                 }
                 UiEvt::Pad { note, vel } => {
+                    if vel > 0 {
+                        self.ctl_heard(1, note, now);
+                    }
                     if vel > 0 && (36..44).contains(&note) {
                         self.pad_hit[(note - 36) as usize] = now;
                     }

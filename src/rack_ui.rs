@@ -110,6 +110,7 @@ impl App {
             17 => self.flex_card(ui),
             19 => self.deck_card(ui),
             20 => self.mixer_card(ui),
+            21 => self.ctl_card(ui),
             18 => {
                 card_h(ui, "TOMBOLA", 900.0, 300.0, |ui| self.tombola_view(ui, false));
             }
@@ -223,6 +224,7 @@ impl App {
                 (self.s.show_tombola, 18),
                 (self.s.show_deck, 19),
                 (self.s.show_mixer, 20),
+                (self.s.show_ctl, 21),
                 (self.s.show_tape, 8),
                 (self.s.show_xy, 6),
                 (self.s.show_stylo, 10),

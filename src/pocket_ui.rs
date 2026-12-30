@@ -1189,7 +1189,7 @@ impl App {
         // which devices are in (the same switches as the desktop's Panels menu)
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Add:").size(13.0).color(text_dim()));
-            let chips: [(&str, u8, &str); 13] = [
+            let chips: [(&str, u8, &str); 14] = [
                 ("Mixer", 20, "A fader for each part, and EQ on the whole mix"),
                 ("Drums", 3, "A drum machine, with odds, repeats and pitch per step"),
                 ("Bass", 12, "A bass line that follows your chords"),
@@ -1203,6 +1203,7 @@ impl App {
                 ("XY pad", 6, "Two effects on one finger"),
                 ("Tracker", 7, "Steps down the screen, like a tracker"),
                 ("Groove", 11, "Tempo, transport and the punch-in pads"),
+                ("Controller", 21, "Your controller drawn, lit as you use it"),
             ];
             for (name, id, tip) in chips {
                 let flag = match id {
@@ -1218,6 +1219,7 @@ impl App {
                     6 => &mut self.s.show_xy,
                     7 => &mut self.s.show_tracker,
                     20 => &mut self.s.show_mixer,
+                    21 => &mut self.s.show_ctl,
                     _ => &mut self.s.show_groove,
                 };
                 let on = *flag;
@@ -1241,6 +1243,7 @@ impl App {
             (self.s.show_xy, 6),
             (self.s.show_tracker, 7),
             (self.s.show_mixer, 20),
+            (self.s.show_ctl, 21),
         ]
         .iter()
         .filter(|(on, _)| *on)

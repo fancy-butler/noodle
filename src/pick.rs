@@ -29,6 +29,8 @@ pub enum Kind {
     Chords,
     /// Sets → a session's tune list (its spreadsheet saved as text)
     TuneList,
+    /// Controller → a photo of the device
+    DevicePhoto,
 }
 
 impl Kind {
@@ -36,7 +38,7 @@ impl Kind {
         self as i32
     }
     pub fn from_id(i: i32) -> Option<Kind> {
-        [Kind::Tunes, Kind::Recordings, Kind::Recording, Kind::JianpuPage, Kind::Camera, Kind::Syx, Kind::Chords, Kind::TuneList].into_iter().find(|k| k.id() == i)
+        [Kind::Tunes, Kind::Recordings, Kind::Recording, Kind::JianpuPage, Kind::Camera, Kind::Syx, Kind::Chords, Kind::TuneList, Kind::DevicePhoto].into_iter().find(|k| k.id() == i)
     }
 }
 

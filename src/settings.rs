@@ -213,6 +213,9 @@ pub struct Settings {
     /// the mixer: its EQ (five bands, dB), and whether it's on the Synth view
     pub eq: [f32; 5],
     pub show_mixer: bool,
+    /// the controller drawing (rack device 21), and your controller's layout
+    pub show_ctl: bool,
+    pub ctl_layout: crate::ui::ctl_ui::CtlLayout,
     /// the desktop's Touch view: which of the touch instruments (Pocket's tab numbers)
     pub desk_surface: u8,
     /// the accordion's layout, yours: button size, spacing, and where it sits (fractions of the
@@ -696,6 +699,8 @@ impl Default for Settings {
             acc_shake: true,
             eq: [0.0; 5],
             show_mixer: false,
+            show_ctl: false,
+            ctl_layout: Default::default(),
             desk_surface: 6,
             acc_zoom: 1.0,
             acc_spread: 1.0,
