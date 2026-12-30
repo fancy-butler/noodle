@@ -237,7 +237,7 @@ impl App {
                     }
                 }
                 crate::update::State::Done(v) => {
-                    if ui.add(egui::Button::new(RichText::new(format!("↻ Restart into {v}")).strong().color(Color32::BLACK)).fill(GOOD)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new(format!("↻ Restart into {v}")).strong().color(Color32::BLACK)).fill(GOOD)).on_hover_text("Restart Noodle now to use the new version").clicked() {
                         crate::update::restart();
                     }
                 }
@@ -396,28 +396,28 @@ impl App {
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Transpose").color(text_dim()));
-                    if ui.small_button("−8va").clicked() {
+                    if ui.small_button("−8va").on_hover_text("Down an octave").clicked() {
                         tr -= 12;
                     }
-                    if ui.small_button("−").clicked() {
+                    if ui.small_button("−").on_hover_text("Down a semitone").clicked() {
                         tr -= 1;
                     }
                     ui.label(RichText::new(format!("{:+}", tr)).strong().monospace());
-                    if ui.small_button("+").clicked() {
+                    if ui.small_button("+").on_hover_text("Up a semitone").clicked() {
                         tr += 1;
                     }
-                    if ui.small_button("+8va").clicked() {
+                    if ui.small_button("+8va").on_hover_text("Up an octave").clicked() {
                         tr += 12;
                     }
                 });
             });
             self.p.mode.store(mode, Relaxed);
             if mode > 0 {
-                if ui.small_button("◀").clicked() {
+                if ui.small_button("◀").on_hover_text("Move the split point down a key").clicked() {
                     self.step_preset(true, -1);
                 }
                 self.preset_combo(ui, true, 200.0);
-                if ui.small_button("▶").clicked() {
+                if ui.small_button("▶").on_hover_text("Move the split point up a key").clicked() {
                     self.step_preset(true, 1);
                 }
                 let mut lv = self.p.layer_vol.get();
@@ -582,7 +582,7 @@ impl App {
             ui.checkbox(&mut self.s.show_mixer, "Mixer (a fader for each part, and EQ)");
             ui.checkbox(&mut self.s.show_ctl, "Controller (your pad / knob controller drawn, lit as you use it; teach it any device)");
             ui.checkbox(&mut self.s.show_live, "Live (sounds lined up for a set, footswitch steps)");
-            if ui.checkbox(&mut self.s.show_drone, "Drone · bagpipes · shruti · harmonium").changed() && !self.s.show_drone {
+            if ui.checkbox(&mut self.s.show_drone, "Drone · bagpipes · shruti · harmonium").on_hover_text("Show the drone panel: bagpipe drones, shruti box, harmonium").changed() && !self.s.show_drone {
                 // nothing keeps sounding from a hidden panel
                 self.s.drone_mode = 0;
                 self.p.drone_on.store(false, Relaxed);
@@ -603,17 +603,17 @@ impl App {
             ui.separator();
             ui.label(RichText::new(format!("Noodle {}", crate::VERSION)).size(11.0).color(text_dim()));
             ui.checkbox(&mut self.s.check_updates, "Check for updates when Noodle starts");
-            if ui.button("Check for updates now").clicked() {
+            if ui.button("Check for updates now").on_hover_text("See if there's a newer Noodle").clicked() {
                 self.updater.check(ui.ctx().clone());
                 self.update_open = true;
             }
         });
         ui.menu_button("?", |ui| {
-            if ui.button("Keys & shortcuts (F1)").clicked() {
+            if ui.button("Keys & shortcuts (F1)").on_hover_text("Every key and shortcut in Noodle").clicked() {
                 self.show_help = !self.show_help;
                 ui.close();
             }
-            if ui.button("Welcome — what do you play?").clicked() {
+            if ui.button("Welcome — what do you play?").on_hover_text("The first-run welcome again: pick what you play").clicked() {
                 self.s.welcomed = false;
                 ui.close();
             }
@@ -668,13 +668,13 @@ impl App {
         ui.menu_button(label, |ui| {
             ui.label(RichText::new("Latency (buffer size)").strong());
             ui.label(RichText::new("System = use the buffer your sound system already runs; never changes your sound card's setup (best with Mbox Control & other apps). Smaller numbers feel tighter but change the buffer for every app and can crackle.").size(11.0).color(text_dim()));
-            if ui.selectable_label(self.s.latency == 0, "System (recommended)").clicked() {
+            if ui.selectable_label(self.s.latency == 0, "System (recommended)").on_hover_text("Let the system choose the audio buffer (best for most)").clicked() {
                 pick = Some(0);
                 ui.close();
             }
             for f in [32u32, 64, 128, 256, 512, 1024] {
                 let txt = format!("{f} samples  ≈ {:.1} ms", f as f32 * 1000.0 / sr as f32);
-                if ui.selectable_label(self.s.latency == f, txt).clicked() {
+                if ui.selectable_label(self.s.latency == f, txt).on_hover_text("A smaller buffer is quicker to respond; a bigger one crackles less").clicked() {
                     pick = Some(f);
                     ui.close();
                 }
@@ -684,7 +684,7 @@ impl App {
                 Ok(a) => ui.label(RichText::new(format!("Device: {a}\nSound card asks for {frames} samples at a time.")).size(11.0).color(text_dim())),
                 Err(e) => ui.label(RichText::new(e).size(11.0).color(BAD)),
             };
-            if ui.button("↻ Reconnect audio").clicked() {
+            if ui.button("↻ Reconnect audio").on_hover_text("Open the audio output again (after unplugging headphones, say)").clicked() {
                 pick = Some(self.s.latency);
                 ui.close();
             }
@@ -708,7 +708,7 @@ impl App {
             for n in &all {
                 let name = n.trim_start_matches('-').to_string();
                 let mut enabled = !n.starts_with('-');
-                if ui.checkbox(&mut enabled, &name).changed() {
+                if ui.checkbox(&mut enabled, &name).on_hover_text("Listen to this MIDI device (untick to ignore it)").changed() {
                     toggled = Some((name, enabled));
                 }
             }
@@ -761,7 +761,7 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             if let Some(song) = self.song.clone() {
                 let playing = self.p.song_playing.load(Relaxed);
-                if ui.button(if playing { "⏸" } else { "▶" }).clicked() {
+                if ui.button(if playing { "⏸" } else { "▶" }).on_hover_text("Play or pause the tune").clicked() {
                     let _ = self.tx.send(Cmd::SongPlay(!playing));
                 }
                 ui.label(RichText::new(&song.name).strong());
@@ -772,7 +772,7 @@ impl App {
                     self.s.tunes_lib = false;
                     self.set_page(1);
                 }
-            } else if ui.add(egui::Button::new(RichText::new("🎵 Tunes & songs").strong().color(Color32::BLACK)).fill(YOURS).corner_radius(8.0)).clicked() {
+            } else if ui.add(egui::Button::new(RichText::new("🎵 Tunes & songs").strong().color(Color32::BLACK)).fill(YOURS).corner_radius(8.0)).on_hover_text("Find a tune or song to play along with").clicked() {
                 self.s.tunes_lib = true;
                 self.set_page(1);
             }
@@ -783,7 +783,7 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("View").color(text_dim()));
             for (i, n) in ["Falling notes", "Score", "Both", "📄 Page"].iter().enumerate() {
-                if ui.selectable_label(self.s.view == i as u8, *n).clicked() {
+                if ui.selectable_label(self.s.view == i as u8, *n).on_hover_text("How the tune is shown: falling notes, the score, both, or a printable page").clicked() {
                     self.s.view = i as u8;
                 }
             }
@@ -829,11 +829,11 @@ impl App {
                 let names = crate::fretboard::INSTRUMENTS;
                 let cur = names.get(self.s.tab_inst as usize).map(|i| i.name.split(" (").next().unwrap_or(i.name)).unwrap_or("No tab");
                 egui::ComboBox::from_id_salt("tab_inst").selected_text(format!("Tab: {cur}")).show_ui(ui, |ui| {
-                    if ui.selectable_label(self.s.tab_inst == 255, "No tab").clicked() {
+                    if ui.selectable_label(self.s.tab_inst == 255, "No tab").on_hover_text("No tab line under the staff").clicked() {
                         self.s.tab_inst = 255;
                     }
                     for (i, inst) in names.iter().enumerate().filter(|(_, i)| i.fretted) {
-                        if ui.selectable_label(self.s.tab_inst as usize == i, inst.name).clicked() {
+                        if ui.selectable_label(self.s.tab_inst as usize == i, inst.name).on_hover_text("Write the tab for this instrument").clicked() {
                             self.s.tab_inst = i as u8;
                             // (tenor banjo: Irish GDAE, as the tunes are played)
                             self.s.tab_tuning = crate::fretboard::tunings(i).iter().position(|t| i == 15 && t.0.contains("G D A E")).unwrap_or(0) as u8;
@@ -846,7 +846,7 @@ impl App {
                         let cur = tunings.get(self.s.tab_tuning as usize).map(|t| t.0).unwrap_or("");
                         egui::ComboBox::from_id_salt("tab_tuning").selected_text(cur).show_ui(ui, |ui| {
                             for (i, t) in tunings.iter().enumerate() {
-                                if ui.selectable_label(self.s.tab_tuning as usize == i, t.0).clicked() {
+                                if ui.selectable_label(self.s.tab_tuning as usize == i, t.0).on_hover_text("Write the tab for this tuning").clicked() {
                                     self.s.tab_tuning = i as u8;
                                 }
                             }
@@ -857,7 +857,7 @@ impl App {
                     ui.label("Capo").on_hover_text("Frets in the tab are counted from the capo; the tune still sounds in its key");
                     if ui.small_button("-").clicked() { c = c.saturating_sub(1); }
                     ui.label(if c == 0 { "none".to_string() } else { c.to_string() });
-                    if ui.small_button("+").clicked() { c = (c + 1).min(9); }
+                    if ui.small_button("+").on_hover_text("Capo up a fret").clicked() { c = (c + 1).min(9); }
                     self.s.tab_capo = c;
                 }
             }
@@ -1103,21 +1103,21 @@ impl App {
             }
             let Some(song) = self.song.clone() else { return };
             let playing = self.p.song_playing.load(Relaxed);
-            if ui.button("⏮").clicked() {
+            if ui.button("⏮").on_hover_text("Back to the start").clicked() {
                 let _ = self.tx.send(Cmd::SongSeek(0.0));
             }
-            if big_toggle(ui, playing, if playing { "⏸" } else { "▶" }, GOOD, Vec2::new(40.0, 22.0)).clicked() {
+            if big_toggle(ui, playing, if playing { "⏸" } else { "▶" }, GOOD, Vec2::new(40.0, 22.0)).on_hover_text("Play or pause").clicked() {
                 let _ = self.tx.send(Cmd::SongPlay(!playing));
             }
             let mut pos = self.p.song_pos.get() as f32;
             let fmt = |t: f32| format!("{}:{:02}", (t / 60.0) as u32, (t % 60.0) as u32);
             let pd = self.play_dur(&song) as f32;
             ui.label(RichText::new(format!("{} / {}", fmt(pos), fmt(pd))).monospace().size(12.0));
-            if ui.add(egui::Slider::new(&mut pos, 0.0..=pd).show_value(false)).changed() {
+            if ui.add(egui::Slider::new(&mut pos, 0.0..=pd).show_value(false)).on_hover_text("Where you are in the tune (drag to jump)").changed() {
                 let _ = self.tx.send(Cmd::SongSeek(pos as f64));
             }
             let mut spd = self.p.song_speed.get() * 100.0;
-            if ui.add(egui::Slider::new(&mut spd, 25.0..=150.0).suffix("%").integer().text("speed")).changed() {
+            if ui.add(egui::Slider::new(&mut spd, 25.0..=150.0).suffix("%").integer().text("speed")).on_hover_text("Play slower to learn it, faster to push yourself (the pitch stays)").changed() {
                 self.p.song_speed.set(spd / 100.0);
             }
             self.jam_controls(ui);
@@ -1139,7 +1139,7 @@ impl App {
                     let pos = st.items[..=ii.min(st.items.len().saturating_sub(1))].iter().filter(|x| !x.heading).count();
                     let n = st.items.iter().filter(|x| !x.heading).count();
                     ui.label(RichText::new(format!("{} · {pos}/{n}", st.name)).size(12.0).color(YOURS));
-                    if ui.button("⏭ Next tune").clicked() {
+                    if ui.button("⏭ Next tune").on_hover_text("On to the next tune in the set").clicked() {
                         self.set_next();
                     }
                 }
@@ -1262,7 +1262,7 @@ impl App {
                     };
                     let on = self.song_user & (1 << ch) != 0;
                     let txt = RichText::new(if self.tune_info.is_some() { format!("{}{}", if on { "🔇 " } else { "" }, inst) } else { format!("{}{} · {} ({})", if on { "🔇 " } else { "" }, ch + 1, inst, song.notes_per_ch[ch as usize]) }).size(11.5).color(if on { Color32::BLACK } else { fg() });
-                    if ui.add(egui::Button::new(txt).fill(if on { YOURS } else { card_hi() }).corner_radius(10.0)).clicked() {
+                    if ui.add(egui::Button::new(txt).fill(if on { YOURS } else { card_hi() }).corner_radius(10.0)).on_hover_text("This part: click to play it yourself (Noodle goes quiet on it)").clicked() {
                         self.song_user ^= 1 << ch;
                         self.p.song_user.store(self.song_user, Relaxed);
                     }
@@ -1277,15 +1277,15 @@ impl App {
             ui.separator();
             ui.label(RichText::new("Keys").color(text_dim()));
             for (size, _) in KB_SIZES {
-                if ui.selectable_label(self.s.kb_size == size, RichText::new(size.to_string()).size(12.5)).clicked() {
+                if ui.selectable_label(self.s.kb_size == size, RichText::new(size.to_string()).size(12.5)).on_hover_text("How many keys the on-screen keyboard shows").clicked() {
                     self.set_kb_size(size);
                 }
             }
             if self.s.kb_size < 88 {
-                if ui.small_button("◀ oct").clicked() && self.s.kb_lo >= 12 {
+                if ui.small_button("◀ oct").on_hover_text("Shift the on-screen keys down an octave").clicked() && self.s.kb_lo >= 12 {
                     self.s.kb_lo -= 12;
                 }
-                if ui.small_button("oct ▶").clicked() && self.range().1 + 12 <= 127 {
+                if ui.small_button("oct ▶").on_hover_text("Shift the on-screen keys up an octave").clicked() && self.range().1 + 12 <= 127 {
                     self.s.kb_lo += 12;
                 }
                 ui.toggle_value(&mut self.s.kb_follow, "Follow").on_hover_text("Slide along when you play outside the visible keys (e.g. after Oct +/−)");
@@ -1344,7 +1344,7 @@ impl App {
             ui.separator();
             ui.label(RichText::new("Layout").color(text_dim()));
             for (i, n) in ["Classic", "MiniLab 3"].iter().enumerate() {
-                if ui.selectable_label(self.s.layout == i as u8, *n).clicked() {
+                if ui.selectable_label(self.s.layout == i as u8, *n).on_hover_text("Classic: Noodle's own layout. MiniLab 3: laid out like Arturia's controller").clicked() {
                     self.s.layout = i as u8;
                     if i == 1 && self.s.kb_size == 88 {
                         self.set_kb_size(25);

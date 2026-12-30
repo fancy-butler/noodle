@@ -42,7 +42,7 @@ impl App {
             for (i, pp) in crate::pipes::PIPES.iter().enumerate() {
                 let on = self.s.pipe_idx == i;
                 let b = egui::Button::new(RichText::new(pp.name).size(13.5).color(if on { Color32::BLACK } else { fg() })).fill(if on { LIVE } else { card_bg() }).corner_radius(6.0);
-                if ui.add(b).clicked() && !on {
+                if ui.add(b).on_hover_text("Play this chanter").clicked() && !on {
                     self.s.bag_pipe = i;
                     self.s.pipe_sounds.retain(|x| x.0 != i);
                     self.select_pipe(i);
@@ -303,7 +303,7 @@ impl App {
                     self.dl.start(pk, ui.ctx().clone());
                 }
             }
-            if ui.selectable_label(!rec, "Modelled").clicked() {
+            if ui.selectable_label(!rec, "Modelled").on_hover_text("Noodle's modelled chanter (no download needed)").clicked() {
                 self.s.uil_regs_rec = false;
             }
         });

@@ -74,7 +74,7 @@ impl App {
                         }
                     }
                     r.context_menu(|ui| {
-                        if ui.button("Put the sound I have now here").clicked() {
+                        if ui.button("Put the sound I have now here").on_hover_text("Keep the sound you have now in this slot").clicked() {
                             let now = self.live_now();
                             if i < self.s.live.len() {
                                 self.s.live[i] = now;
@@ -83,7 +83,7 @@ impl App {
                             }
                             ui.close();
                         }
-                        if filled && ui.button("Empty this one").clicked() {
+                        if filled && ui.button("Empty this one").on_hover_text("Empty this slot").clicked() {
                             clear = Some(i);
                             ui.close();
                         }

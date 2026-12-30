@@ -31,18 +31,18 @@ impl App {
         let key = self.chords_key();
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Key").color(text_dim()));
-            if ui.selectable_label(self.s.chords_key.is_none(), format!("{}'s usual ({})", g.name, ROOTS.iter().find(|r| r.1 == g.key).map(|r| r.0).unwrap_or("C"))).clicked() {
+            if ui.selectable_label(self.s.chords_key.is_none(), format!("{}'s usual ({})", g.name, ROOTS.iter().find(|r| r.1 == g.key).map(|r| r.0).unwrap_or("C"))).on_hover_text("Show the chords in the key this kind of tune is usually played in").clicked() {
                 self.s.chords_key = None;
             }
             for r in ROOTS.iter() {
-                if ui.selectable_label(self.s.chords_key == Some(r.1), r.0).clicked() {
+                if ui.selectable_label(self.s.chords_key == Some(r.1), r.0).on_hover_text("Show the chords in this key").clicked() {
                     self.s.chords_key = Some(r.1);
                 }
             }
             ui.separator();
             ui.label(RichText::new("Speed").color(text_dim()));
             for (v, l) in [(1.0f32, "100%"), (0.75, "75%"), (0.5, "50%")] {
-                if ui.selectable_label((self.orn_help_speed - v).abs() < 0.01, l).clicked() {
+                if ui.selectable_label((self.orn_help_speed - v).abs() < 0.01, l).on_hover_text("How fast the examples play").clicked() {
                     self.orn_help_speed = v;
                 }
             }
@@ -84,7 +84,7 @@ impl App {
                         ui.vertical(|ui| {
                             ui.horizontal_wrapped(|ui| {
                                 let on = playing == id;
-                                if ui.button(if on { "■ Stop" } else { "▶ Hear it" }).clicked() {
+                                if ui.button(if on { "■ Stop" } else { "▶ Hear it" }).on_hover_text("Hear the chord progression").clicked() {
                                     if on {
                                         self.orn_play.gen.fetch_add(1, Relaxed);
                                         self.orn_play.ex.store(-1, Relaxed);
@@ -223,11 +223,11 @@ impl App {
             ui.label(RichText::new("Key").color(text_dim()));
             let cur = self.s.chords_key.and_then(|k| ROOTS.iter().find(|r| r.1 == k)).map(|r| r.0.to_string()).unwrap_or_else(|| format!("usual ({})", ROOTS.iter().find(|r| r.1 == g.key).map(|r| r.0).unwrap_or("C")));
             egui::ComboBox::from_id_salt("gm_ckey").selected_text(cur).width(90.0).show_ui(ui, |ui| {
-                if ui.selectable_label(self.s.chords_key.is_none(), "usual").clicked() {
+                if ui.selectable_label(self.s.chords_key.is_none(), "usual").on_hover_text("The key these tunes are usually in").clicked() {
                     self.s.chords_key = None;
                 }
                 for r in ROOTS.iter() {
-                    if ui.selectable_label(self.s.chords_key == Some(r.1), r.0).clicked() {
+                    if ui.selectable_label(self.s.chords_key == Some(r.1), r.0).on_hover_text("Show the chords in this key").clicked() {
                         self.s.chords_key = Some(r.1);
                     }
                 }

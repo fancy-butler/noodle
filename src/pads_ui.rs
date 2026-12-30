@@ -141,7 +141,7 @@ impl App {
                 }
                 ui.separator();
                 for (i, l) in ["From a key", "From a genre"].iter().enumerate() {
-                    if ui.selectable_label(self.s.pads_src == i as u8, *l).clicked() {
+                    if ui.selectable_label(self.s.pads_src == i as u8, *l).on_hover_text("Where the pads' chords come from").clicked() {
                         self.s.pads_src = i as u8;
                     }
                 }
@@ -153,7 +153,7 @@ impl App {
                         }
                     });
                     for (m, l) in [(false, "Major"), (true, "Minor")] {
-                        if ui.selectable_label(self.s.pads_minor == m, l).clicked() {
+                        if ui.selectable_label(self.s.pads_minor == m, l).on_hover_text("Major or minor key for the pads' chords").clicked() {
                             self.s.pads_minor = m;
                         }
                     }

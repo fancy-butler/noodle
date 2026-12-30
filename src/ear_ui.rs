@@ -707,7 +707,7 @@ impl App {
         let now = ui.input(|i| i.time);
         ui.horizontal(|ui| {
             if self.ear.q.is_none() {
-                if ui.add(egui::Button::new(RichText::new("▶ Start").size(20.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(160.0, 48.0))).clicked() {
+                if ui.add(egui::Button::new(RichText::new("▶ Start").size(20.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(160.0, 48.0))).on_hover_text("Start the drill: Noodle plays the first question").clicked() {
                     self.ear_new();
                 }
                 let what = match self.s.ear_kind {
@@ -722,10 +722,10 @@ impl App {
                 };
                 ui.label(RichText::new(format!("{what} Missed ones come back more often.")).color(text_dim()));
             } else {
-                if !matches!(self.s.ear_kind, 4 | 6) && ui.add(egui::Button::new(RichText::new("↻ Hear it again").size(17.0)).min_size(Vec2::new(170.0, 44.0))).clicked() {
+                if !matches!(self.s.ear_kind, 4 | 6) && ui.add(egui::Button::new(RichText::new("↻ Hear it again").size(17.0)).min_size(Vec2::new(170.0, 44.0))).on_hover_text("Play the question again (as often as you like)").clicked() {
                     self.ear_play(None);
                 }
-                if self.ear.picked.is_some() && ui.add(egui::Button::new(RichText::new("Next ▶").size(17.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(120.0, 44.0))).clicked() {
+                if self.ear.picked.is_some() && ui.add(egui::Button::new(RichText::new("Next ▶").size(17.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(120.0, 44.0))).on_hover_text("On to the next question").clicked() {
                     self.ear_new();
                 }
             }
@@ -986,7 +986,7 @@ impl App {
             }
             Some(_) => {
                 ui.label(RichText::new("✗ Not quite: there it is, written out. Hear it again and try it once more, or go on.").size(16.0).color(BAD));
-                if ui.button("Try it again").clicked() {
+                if ui.button("Try it again").on_hover_text("Have another go at this phrase").clicked() {
                     self.ear.got.clear();
                     self.ear.picked = None;
                     self.ear_play(None);
@@ -1004,7 +1004,7 @@ impl App {
                 // in the key's octave, so a tap sounds where the phrase was
                 let key = tonic - tonic % 12 + pc + if pc < tonic % 12 { 12 } else { 0 };
                 let black = [1, 3, 6, 8, 10].contains(&pc);
-                let r = ui.add(egui::Button::new(RichText::new(NOTE_NAMES[pc as usize]).size(15.0).color(if black { Color32::WHITE } else { Color32::BLACK })).fill(if black { Color32::from_gray(40) } else { Color32::from_gray(225) }).min_size(Vec2::new(bw, 52.0)));
+                let r = ui.add(egui::Button::new(RichText::new(NOTE_NAMES[pc as usize]).size(15.0).color(if black { Color32::WHITE } else { Color32::BLACK })).fill(if black { Color32::from_gray(40) } else { Color32::from_gray(225) }).min_size(Vec2::new(bw, 52.0))).on_hover_text("Play this note (your answer, in order)");
                 if r.clicked() {
                     self.ear_play_notes(vec![(0, key, true), (350, key, false)]);
                     self.ear_phrase_note(key, ans, phrase.len(), now, phrase);
@@ -1141,7 +1141,7 @@ impl App {
             ui.label(RichText::new(format!("Sing a {} above {}", name.to_lowercase(), theory::note_name_oct(root))).size(26.0).strong());
         }
         ui.horizontal(|ui| {
-            if ui.add(egui::Button::new(RichText::new(if match_it { "▶ Hear it again" } else { "▶ The starting note" }).size(16.0)).min_size(Vec2::new(0.0, 40.0))).clicked() {
+            if ui.add(egui::Button::new(RichText::new(if match_it { "▶ Hear it again" } else { "▶ The starting note" }).size(16.0)).min_size(Vec2::new(0.0, 40.0))).on_hover_text("Play the note again").clicked() {
                 self.ear_play_notes(vec![(0, root, true), (if match_it { 1200 } else { 900 }, root, false)]);
             }
             if !match_it && ui.add(egui::Button::new(RichText::new("Show me").size(16.0)).min_size(Vec2::new(0.0, 40.0))).on_hover_text("Hear it (counts as a miss)").clicked() {
@@ -1151,7 +1151,7 @@ impl App {
                 }
                 self.ear_play(None);
             }
-            if ui.add(egui::Button::new(RichText::new("Next ▶").size(16.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(110.0, 40.0))).clicked() {
+            if ui.add(egui::Button::new(RichText::new("Next ▶").size(16.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(110.0, 40.0))).on_hover_text("On to the next one").clicked() {
                 self.ear_new();
             }
         });
@@ -1238,10 +1238,10 @@ impl App {
         let mut open = true;
         egui::Window::new("Noodle's log").open(&mut open).resizable(true).default_width(620.0).anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                if crate::platform::HAS_CAMERA && ui.add(egui::Button::new(RichText::new("📤 Send").size(15.0)).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                if crate::platform::HAS_CAMERA && ui.add(egui::Button::new(RichText::new("📤 Send").size(15.0)).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Send this to another app").clicked() {
                     crate::platform::share_text(&text);
                 }
-                if ui.add(egui::Button::new(RichText::new("📋 Copy").size(15.0)).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                if ui.add(egui::Button::new(RichText::new("📋 Copy").size(15.0)).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Copy it, to paste anywhere").clicked() {
                     ui.ctx().copy_text(text.clone());
                 }
             });
@@ -1264,11 +1264,11 @@ impl App {
                 if crate::platform::HAS_CAMERA && ui.add(egui::Button::new(RichText::new("📤 Send").size(15.0)).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Email or message it").clicked() {
                     crate::platform::share_text(&text);
                 }
-                if ui.add(egui::Button::new(RichText::new("📋 Copy").size(15.0)).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                if ui.add(egui::Button::new(RichText::new("📋 Copy").size(15.0)).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Copy it, to paste anywhere").clicked() {
                     ui.ctx().copy_text(text.clone());
                     self.notice("Copied".into(), GOOD, 3.0);
                 }
-                if ui.add(egui::Button::new(RichText::new("Close").size(15.0)).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                if ui.add(egui::Button::new(RichText::new("Close").size(15.0)).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Close").clicked() {
                     close = true;
                 }
             });

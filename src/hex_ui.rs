@@ -116,12 +116,12 @@ impl App {
             .on_hover_text(HEX_TUNINGS[ti].2);
             ui.separator();
             let b = |s: &str| egui::Button::new(RichText::new(s).size(18.0)).min_size(Vec2::new(42.0, 34.0));
-            if ui.add(b("−")).clicked() {
+            if ui.add(b("−")).on_hover_text("Down an octave").clicked() {
                 self.pocket_release_all();
                 self.s.hex_base = self.s.hex_base.saturating_sub(12).max(12);
             }
             ui.label(RichText::new(theory::note_name_oct(self.s.hex_base)).size(16.0).strong());
-            if ui.add(b("+")).clicked() {
+            if ui.add(b("+")).on_hover_text("Up an octave").clicked() {
                 self.pocket_release_all();
                 self.s.hex_base = (self.s.hex_base + 12).min(84);
             }
@@ -204,7 +204,7 @@ impl App {
                         ui.vertical(|ui| {
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new(*name).size(16.0).strong().color(if i == li_now { YOURS } else { fg() }));
-                                if i != li_now && ui.small_button("Use it").clicked() {
+                                if i != li_now && ui.small_button("Use it").on_hover_text("Switch to this layout").clicked() {
                                     self.pocket_release_all();
                                     self.s.hex_layout = i as u8;
                                 }
@@ -222,7 +222,7 @@ impl App {
                 for (i, (name, _, what)) in HEX_TUNINGS.iter().enumerate() {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new(*name).size(14.0).strong().color(if i == ti_now { YOURS } else { fg() }));
-                        if i != ti_now && ui.small_button("Use it").clicked() {
+                        if i != ti_now && ui.small_button("Use it").on_hover_text("Switch to this tuning").clicked() {
                             self.pocket_release_all();
                             self.s.hex_tuning = i as u8;
                         }

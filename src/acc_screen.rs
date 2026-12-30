@@ -187,17 +187,17 @@ impl App {
         if cur > 0 && ui.add(egui::Button::new(RichText::new("One touch").size(sz)).selected(latch).min_size(Vec2::new(0.0, h))).on_hover_text("On: a press keeps the pattern going until the next press (or Stop). Off: it plays while you hold").clicked() {
             latch = !latch;
         }
-        if cur > 0 && latch && ui.add(egui::Button::new(RichText::new("■ Stop").size(sz)).min_size(Vec2::new(0.0, h))).clicked() {
+        if cur > 0 && latch && ui.add(egui::Button::new(RichText::new("■ Stop").size(sz)).min_size(Vec2::new(0.0, h))).on_hover_text("Stop the accompaniment").clicked() {
             // re-sending the style stops what's playing
             let _ = self.tx.send(Cmd::Acc(AccMsg::Auto { style: cur, latch }));
         }
         if cur > 0 {
             let p = self.p.clone();
-            if ui.add(egui::Button::new(RichText::new("−").size(sz)).min_size(Vec2::new(28.0, h))).clicked() {
+            if ui.add(egui::Button::new(RichText::new("−").size(sz)).min_size(Vec2::new(28.0, h))).on_hover_text("Slower (5 bpm)").clicked() {
                 p.bpm.set((p.bpm.get() - 5.0).max(40.0));
             }
             ui.label(RichText::new(format!("{:.0} bpm", p.bpm.get())).size(sz));
-            if ui.add(egui::Button::new(RichText::new("+").size(sz)).min_size(Vec2::new(28.0, h))).clicked() {
+            if ui.add(egui::Button::new(RichText::new("+").size(sz)).min_size(Vec2::new(28.0, h))).on_hover_text("Faster (5 bpm)").clicked() {
                 p.bpm.set((p.bpm.get() + 5.0).min(260.0));
             }
         }
@@ -268,7 +268,7 @@ impl App {
             ui.heading("The boxes");
             ui.label(RichText::new("tap one to play it · ▶ to hear it").color(text_dim()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("Close").size(15.0)).min_size(Vec2::new(90.0, 34.0))).clicked() {
+                if ui.add(egui::Button::new(RichText::new("Close").size(15.0)).min_size(Vec2::new(90.0, 34.0))).on_hover_text("Close this panel").clicked() {
                     close = true;
                 }
             });
@@ -605,7 +605,7 @@ impl App {
             ui.horizontal(|ui| {
                 for (m, n) in [(1u8, "Pipes"), (2u8, "Shruti")] {
                     let sel = mode == m || (!on && self.s.acc_drone_last == m);
-                    if ui.selectable_label(sel, RichText::new(n).size(15.0)).clicked() {
+                    if ui.selectable_label(sel, RichText::new(n).size(15.0)).on_hover_text("What the ` key drones: bagpipe drones, or a shruti box").clicked() {
                         self.s.acc_drone_last = m;
                         if on {
                             self.set_drone_mode(m);
@@ -658,7 +658,7 @@ impl App {
                         let don = self.s.pipe_drones[i];
                         let nn = theory::note_name_oct((tonic as i32 + d.0 as i32).clamp(0, 127) as u8);
                         let t = RichText::new(format!("{}\n{}", d.1, nn)).size(14.0).color(if don { Color32::BLACK } else { fg() });
-                        if ui.add(egui::Button::new(t).fill(if don { GOOD } else { card_hi() }).min_size(Vec2::new(76.0, 46.0)).corner_radius(8.0)).clicked() {
+                        if ui.add(egui::Button::new(t).fill(if don { GOOD } else { card_hi() }).min_size(Vec2::new(76.0, 46.0)).corner_radius(8.0)).on_hover_text("Switch this drone on or off").clicked() {
                             self.s.pipe_drones[i] = !don;
                         }
                     }
@@ -672,7 +672,7 @@ impl App {
                     let mut preset = None;
                     egui::ComboBox::from_id_salt("acc_shruti").selected_text("Presets").width(110.0).show_ui(ui, |ui| {
                         for (i, (n, _)) in crate::pipes::SHRUTI.iter().enumerate() {
-                            if ui.selectable_label(false, *n).clicked() {
+                            if ui.selectable_label(false, *n).on_hover_text("Set the shruti's reeds to this preset").clicked() {
                                 preset = Some(i);
                             }
                         }
@@ -691,7 +691,7 @@ impl App {
                         let son = self.s.shruti_switches & (1 << semi) != 0;
                         let name = sp.name((root + semi) % 12);
                         let t = RichText::new(if semi == 12 { format!("{name}'") } else { name }).size(14.0).strong().color(if son { Color32::BLACK } else { fg() });
-                        if ui.add(egui::Button::new(t).fill(if son { GOOD } else { card_hi() }).min_size(Vec2::new(38.0, 34.0)).corner_radius(6.0)).clicked() {
+                        if ui.add(egui::Button::new(t).fill(if son { GOOD } else { card_hi() }).min_size(Vec2::new(38.0, 34.0)).corner_radius(6.0)).on_hover_text("Open or close this reed (each sounds that note as a drone)").clicked() {
                             self.s.shruti_switches ^= 1 << semi;
                         }
                     }
@@ -702,7 +702,7 @@ impl App {
         ui.vertical(|ui| {
             ui.label(RichText::new("Volume").size(11.0).color(text_dim()));
             let mut lv = self.s.drone_level;
-            if ui.add(egui::Slider::new(&mut lv, 0.0..=1.0).show_value(false)).changed() {
+            if ui.add(egui::Slider::new(&mut lv, 0.0..=1.0).show_value(false)).on_hover_text("How loud the drone is").changed() {
                 self.s.drone_level = lv;
             }
         });
@@ -735,7 +735,7 @@ impl App {
                         fam = inst.family;
                         ui.label(RichText::new(fam).size(12.0).color(text_dim()));
                     }
-                    if ui.selectable_label(k == self.s.acc_inst, RichText::new(inst.name).size(16.0)).clicked() {
+                    if ui.selectable_label(k == self.s.acc_inst, RichText::new(inst.name).size(16.0)).on_hover_text("Play this instrument").clicked() {
                         new_inst = Some(k);
                     }
                 }
@@ -756,7 +756,7 @@ impl App {
                 let b = egui::Button::new(RichText::new(name).size(15.0).color(if n == cur { Color32::BLACK } else { fg() }))
                     .fill(if n == cur { YOURS } else { card_hi() })
                     .min_size(Vec2::new(0.0, 36.0));
-                if ui.add(b).clicked() {
+                if ui.add(b).on_hover_text("This register (on a keyboard: the F-keys)").clicked() {
                     pocket_reg = Some(n);
                 }
             }
@@ -780,7 +780,7 @@ impl App {
                         fam = inst.family;
                         ui.label(RichText::new(fam).size(11.0).color(text_dim()));
                     }
-                    if ui.selectable_label(k == self.s.acc_inst.min(nint - 1), inst.name).clicked() {
+                    if ui.selectable_label(k == self.s.acc_inst.min(nint - 1), inst.name).on_hover_text("Play this instrument").clicked() {
                         new_inst = Some(k);
                     }
                 }
@@ -813,7 +813,7 @@ impl App {
                     pick = (true, src);
                 }
             }
-            if ui.selectable_label(!cur.0, "Synth reeds").clicked() {
+            if ui.selectable_label(!cur.0, "Synth reeds").on_hover_text("Noodle's own synthesised reeds (no download needed)").clicked() {
                 pick = (false, cur.1);
             }
             if pick != cur {
@@ -838,10 +838,10 @@ impl App {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if self.pocket_now {
-                    if ui.add(egui::Button::new(RichText::new("⚙ Done").size(15.0)).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                    if ui.add(egui::Button::new(RichText::new("⚙ Done").size(15.0)).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Finished setting up: back to playing").clicked() {
                         self.acc.as_mut().unwrap().more = false;
                     }
-                } else if ui.button("✕ Leave (Esc)").clicked() {
+                } else if ui.button("✕ Leave (Esc)").on_hover_text("Leave the accordion screen (Esc)").clicked() {
                     leave = true;
                 }
             });
@@ -1006,13 +1006,13 @@ impl App {
                         ui.add_sized(Vec2::new(110.0, 20.0), egui::Slider::new(&mut self.s.acc_zoom, 0.6..=1.6).show_value(false));
                         ui.label("Spacing");
                         ui.add_sized(Vec2::new(110.0, 20.0), egui::Slider::new(&mut self.s.acc_spread, 0.7..=1.6).show_value(false));
-                        if ui.button("Reset").clicked() {
+                        if ui.button("Reset").on_hover_text("Back to how it was at the start").clicked() {
                             self.s.acc_zoom = 1.0;
                             self.s.acc_spread = 1.0;
                             self.s.acc_dx = 0.0;
                             self.s.acc_dy = 0.0;
                         }
-                        if ui.add(egui::Button::new(RichText::new("Done").strong()).fill(YOURS)).clicked() {
+                        if ui.add(egui::Button::new(RichText::new("Done").strong()).fill(YOURS)).on_hover_text("Keep these settings").clicked() {
                             self.acc.as_mut().unwrap().edit = false;
                         }
                     });

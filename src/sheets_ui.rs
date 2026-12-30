@@ -159,7 +159,7 @@ impl App {
                 crate::pick::request(crate::pick::Kind::Chords, "A chord sheet", "Chord sheet", &["cho", "chopro", "chordpro", "crd", "pro", "txt"], false);
             }
             if self.cs.sheet.is_some() {
-                if ui.add(b("✎ Edit")).clicked() {
+                if ui.add(b("✎ Edit")).on_hover_text("Change the chord sheet").clicked() {
                     if let Some(s) = &self.cs.sheet {
                         self.cs.paste = chordsheet::to_chordpro(s, self.cs.by);
                     }
@@ -176,7 +176,7 @@ impl App {
                 egui::ComboBox::from_id_salt("sheets_list").selected_text(cur).width(180.0).show_ui(ui, |ui| {
                     for p in &self.cs.list {
                         let n = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-                        if ui.selectable_label(self.cs.path.as_ref() == Some(p), n).clicked() {
+                        if ui.selectable_label(self.cs.path.as_ref() == Some(p), n).on_hover_text("Open this chord sheet").clicked() {
                             open = Some(p.clone());
                         }
                     }
@@ -214,7 +214,7 @@ impl App {
                     self.cs.path = None;
                 }
             }
-            if self.cs.sheet.is_some() && ui.button("Cancel").clicked() {
+            if self.cs.sheet.is_some() && ui.button("Cancel").on_hover_text("Stop editing without saving").clicked() {
                 self.cs.editing = false;
             }
             if ui.button("Show me an example").on_hover_text("Amazing Grace (1779, public domain)").clicked() {
@@ -252,7 +252,7 @@ impl App {
             ui.separator();
             ui.label("Capo");
             let mut c = capo;
-            if ui.add(sb("−")).clicked() {
+            if ui.add(sb("−")).on_hover_text("Down a semitone").clicked() {
                 c = (c - 1).max(0);
             }
             ui.label(RichText::new(if c == 0 { "none".to_string() } else { format!("{c}") }).size(15.0).strong()).on_hover_text("The chords over the words become the shapes you play with the capo on; they still sound the same");
@@ -303,7 +303,7 @@ impl App {
             if ui.small_button("A−").clicked() {
                 self.s.sheet_font = (self.s.sheet_font - 1.0).max(10.0);
             }
-            if ui.small_button("A+").clicked() {
+            if ui.small_button("A+").on_hover_text("Bigger text").clicked() {
                 self.s.sheet_font = (self.s.sheet_font + 1.0).min(36.0);
             }
         });

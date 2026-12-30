@@ -767,6 +767,77 @@ fn lcd(ui: &mut egui::Ui, text: &str, w: f32) {
 }
 
 /// A synth-style knob. Drag up/down (or scroll) to change, double-click to reset.
+/// What each knob does, for its tooltip (by its label, any case).
+fn knob_hint(label: &str) -> Option<&'static str> {
+    let l = label.to_lowercase();
+    Some(match l.as_str() {
+        "a" | "attack" => "Attack: how quickly the note fades in when you press the key",
+        "d" | "decay" => "Decay: how quickly it falls from its first peak to the sustain level",
+        "s" | "sustain" => "Sustain: the level it holds at while the key stays down",
+        "r" | "release" => "Release: how long it rings on after you let go",
+        "air→filter" => "How much your breath (or the mod wheel) opens the filter",
+        "air→tone" => "How much your breath (or the mod wheel) brightens the tone",
+        "b shape" => "The second oscillator's wave shape",
+        "bend in" => "How far below the note it scoops up from",
+        "bend time" => "How long the scoop up to the note takes",
+        "chanter" => "How loud the chanter (the melody pipe) is",
+        "chorus" => "Chorus: a shimmering, doubled sound, like several players at once",
+        "cozy" => "How lo-fi it gets: more tape wobble, crackle and dusty drums",
+        "cutoff" | "filter" => "Filter: turn down to make it darker and muffled, up for bright and buzzy",
+        "delay" | "echo" | "echo mix" => "Echo: how loud the repeats are",
+        "density" => "How many grains play at once: sparse to a thick cloud",
+        "depth" => "How strong the wobble is",
+        "detune" => "Pulls the oscillators slightly out of tune with each other: thicker, wider",
+        "drive" => "Drive: overdrive, from warm to dirty and distorted",
+        "drones" => "How loud the drones are",
+        "env" => "How far the filter opens on each note (the squelch)",
+        "feedback" | "repeats" => "How many times the echo repeats before it dies away",
+        "fine" => "Fine tuning, in cents",
+        "gate" => "How long each arpeggiator note lasts: short and plucky to smooth",
+        "glide" => "Portamento: how long each note slides into the next",
+        "key" => "How much the filter follows the keyboard (brighter as you go up)",
+        "lfo a" | "lfo b" => "A slow wobble you can route to pitch, filter or volume",
+        "level" | "volume" => "How loud",
+        "mix" => "The balance between the dry sound and the effect",
+        "noise" => "How much hiss or noise is mixed in",
+        "pwm" => "Pulse-width wobble: a moving, chorused square wave",
+        "position" => "Where in the sample the grains are taken from",
+        "pump" => "Sidechain pumping: the sound ducks on every beat",
+        "rate" => "How fast it goes",
+        "ratio" => "The FM ratio: how the modulator's pitch relates to the note (bells to brass)",
+        "regulators" => "How loud the uilleann regulators' chords are",
+        "reso" | "resonance" => "Resonance: a whistling peak at the filter's edge (squelchy at the top)",
+        "response" => "How hard you have to play for full volume",
+        "reverb" => "Reverb: the room it's in, from dry to a big hall",
+        "scan" => "Moves through the wavetable, changing the timbre",
+        "semi" => "Tuning, in semitones",
+        "size" => "How big each grain (or the room) is",
+        "spin" => "How fast the rotating speaker spins",
+        "spray" => "How much the grains wander around the position",
+        "spread" => "How wide across the stereo field",
+        "sub" => "A sub-oscillator an octave down: more weight",
+        "swing" => "Swing: from straight to a lilting shuffle",
+        "tune" => "Tuning",
+        "vel" => "How much how hard you play changes the sound",
+        "vibrato" => "Vibrato: a gentle wobble in pitch",
+        "width" => "How wide the stereo is",
+        "bright" => "Darker to brighter",
+        "fat" => "Thinner to fatter",
+        "punch" => "Softer to punchier attack",
+        "long" => "Shorter to longer notes",
+        "squash" => "Squash: compression, evening out loud and quiet",
+        "tempo" => "Tempo",
+        "drums" => "How loud the drums are",
+        "bass" => "How loud the bass is",
+        "accent" => "How much harder the accented steps hit",
+        "wow" => "Tape wow: slow pitch wobble",
+        "crunch" => "Bit-crushed grit",
+        "warmth" => "Rolls off the top end, like old tape",
+        "kick" | "snare" | "clap" | "hat" | "open hat" | "lo tom" | "hi tom" | "crash" => "This drum's volume",
+        _ => return None,
+    })
+}
+
 fn knob(ui: &mut egui::Ui, label: &str, v: &mut f32, default: f32, col: Color32, fmt: impl Fn(f32) -> String) -> bool {
     let k = knob_k();
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(54.0, 64.0) * k, Sense::click_and_drag());
@@ -788,12 +859,16 @@ fn knob(ui: &mut egui::Ui, label: &str, v: &mut f32, default: f32, col: Color32,
         *v = default;
         changed = true;
     }
-    if crate::controllers::target_for_label(label).is_some() {
+    let how = if crate::controllers::target_for_label(label).is_some() {
         if resp.secondary_clicked() {
             ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("learn_req"), label.to_string()));
         }
-        resp.clone().on_hover_text("Drag or scroll · double-click resets · right-click: learn a knob on your controller");
-    }
+        "Drag or scroll · Shift for fine · double-click resets · right-click: learn a knob on your controller"
+    } else {
+        "Drag or scroll · Shift for fine · double-click resets"
+    };
+    // (the hint without its own "Swing:" when the label already says it)
+    let what = knob_hint(label).map(|h| h.split_once(": ").filter(|(a, _)| a.eq_ignore_ascii_case(label)).map(|x| x.1).unwrap_or(h)).map(|h| format!("{h}\n")).unwrap_or_default();
     let p = ui.painter();
     let c = Pos2::new(rect.center().x, rect.top() + 24.0 * k);
     let r = 17.0 * k;
@@ -822,7 +897,7 @@ fn knob(ui: &mut egui::Ui, label: &str, v: &mut f32, default: f32, col: Color32,
         let txt = if resp.hovered() || resp.dragged() { fmt(*v) } else { label.to_uppercase() };
         let ink = rack_ink();
         p.text(Pos2::new(c.x, rect.bottom() - 7.0 * k), Align2::CENTER_CENTER, txt, FontId::proportional(10.0 * k.sqrt()), if resp.hovered() { ink } else { ink.gamma_multiply(0.85) });
-        resp.on_hover_text(format!("{label}: {}\nDrag up/down · Shift = fine · double-click resets", fmt(*v)));
+        resp.on_hover_text(format!("{label}: {}\n{what}{how}", fmt(*v)));
         return changed;
     }
     p.circle_filled(c, r - 4.0, card_hi());
@@ -835,7 +910,7 @@ fn knob(ui: &mut egui::Ui, label: &str, v: &mut f32, default: f32, col: Color32,
     p.line_segment([c, tip], Stroke::new(2.5_f32, fg()));
     let txt = if resp.hovered() || resp.dragged() { fmt(*v) } else { label.to_string() };
     p.text(Pos2::new(c.x, rect.bottom() - 7.0), Align2::CENTER_CENTER, txt, FontId::proportional(11.5), if resp.hovered() { fg() } else { text_dim() });
-    resp.on_hover_text(format!("{label}: {}\nDrag up/down · Shift = fine · double-click resets", fmt(*v)));
+    resp.on_hover_text(format!("{label}: {}\n{what}{how}", fmt(*v)));
     changed
 }
 
@@ -1430,7 +1505,7 @@ impl App {
                 ui.set_max_width(640.0);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(&text).size(14.0).color(fg()));
-                    if ui.small_button("✕").clicked() {
+                    if ui.small_button("✕").on_hover_text("Dismiss").clicked() {
                         close = true;
                     }
                 });
@@ -1474,7 +1549,7 @@ impl App {
             Some(Status::Failed(e)) => {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(format!("No sound bank yet, and getting one failed ({e}).")).color(BAD));
-                    if ui.button("↻ Try again").clicked() {
+                    if ui.button("↻ Try again").on_hover_text("Try again").clicked() {
                         self.dl.start(gu, ui.ctx().clone());
                     }
                     ui.label(
@@ -1736,7 +1811,7 @@ impl App {
                 egui::Frame::new().fill(YOURS).corner_radius(10.0).inner_margin(egui::Margin::symmetric(16, 10)).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(format!("Turn the knob or fader on your controller that should work {}…", target::name(t))).size(15.0).strong().color(Color32::BLACK));
-                        if ui.button("Cancel").clicked() {
+                        if ui.button("Cancel").on_hover_text("Don't").clicked() {
                             cancel = true;
                         }
                     });
@@ -1913,7 +1988,7 @@ impl App {
                     });
                     ui.add_space(6.0);
                     let label = if cfg!(target_os = "macos") || r.asset.is_none() { "Open the download page" } else { "⬇ Update now" };
-                    if ui.add(egui::Button::new(RichText::new(label).strong().color(Color32::BLACK)).fill(GOOD)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new(label).strong().color(Color32::BLACK)).fill(GOOD)).on_hover_text("Get the new version").clicked() {
                         self.updater.install(r, ctx.clone());
                     }
                     if cfg!(target_os = "macos") {
@@ -1928,13 +2003,13 @@ impl App {
                 }
                 State::Done(v) => {
                     ui.label(RichText::new(format!("✓ Noodle {v} is installed.")).color(GOOD));
-                    if ui.add(egui::Button::new(RichText::new("↻ Restart Noodle now").strong().color(Color32::BLACK)).fill(GOOD)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new("↻ Restart Noodle now").strong().color(Color32::BLACK)).fill(GOOD)).on_hover_text("Restart Noodle now to use the new version").clicked() {
                         crate::update::restart();
                     }
                 }
                 State::Failed(e) => {
                     ui.label(RichText::new(e).color(BAD));
-                    if ui.button("Open the download page instead").clicked() {
+                    if ui.button("Open the download page instead").on_hover_text("Get the new version from its download page").clicked() {
                         crate::update::open_page();
                     }
                 }

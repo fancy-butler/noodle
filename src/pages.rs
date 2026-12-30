@@ -102,7 +102,7 @@ impl App {
         if self.s.learn_intro_hidden & bit != 0 {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("? How this page works").clicked() {
+                    if ui.small_button("? How this page works").on_hover_text("What this page is for and how to use it").clicked() {
                         self.s.learn_intro_hidden &= !bit;
                     }
                 });
@@ -114,7 +114,7 @@ impl App {
                 ui.label(RichText::new("ℹ").size(18.0).color(YOURS));
                 ui.add(egui::Label::new(RichText::new(text).size(14.0)).wrap());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Got it").clicked() {
+                    if ui.button("Got it").on_hover_text("Hide this card (? How this page works brings it back)").clicked() {
                         self.s.learn_intro_hidden |= bit;
                     }
                 });
@@ -246,7 +246,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(RichText::new("📱 Pocket (the phone-sized Noodle)").color(text_dim()));
             for (v, l) in [(0u8, "On phones"), (1, "Always"), (2, "Never")] {
-                if ui.selectable_label(self.s.pocket == v, l).clicked() {
+                if ui.selectable_label(self.s.pocket == v, l).on_hover_text("When Noodle uses the phone layout").clicked() {
                     self.s.pocket = v;
                 }
             }
@@ -279,7 +279,7 @@ impl App {
                 for p in &self.sf_paths {
                     let n = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                     let mb = std::fs::metadata(p).map(|m| m.len() / 1_000_000).unwrap_or(0);
-                    if ui.selectable_label(Some(p) == self.sf_current.as_ref(), RichText::new(format!("{n}  ({mb} MB)")).strong()).clicked() {
+                    if ui.selectable_label(Some(p) == self.sf_current.as_ref(), RichText::new(format!("{n}  ({mb} MB)")).strong()).on_hover_text("Use this SoundFont").clicked() {
                         pick = Some(p.clone());
                     }
                     ui.label(RichText::new(format!("   {}", sounds::bank_blurb(p))).size(11.0).color(text_dim()));
@@ -294,7 +294,7 @@ impl App {
             let n = crate::fm::patches().len() - crate::fm::own_patches().len();
             ui.label(RichText::new("DX7 patches").color(text_dim()));
             ui.label(if n == 0 { "Noodle's own 8 FM sounds (Sounds › FM (DX7)). Put DX7 bank files (.syx, 32 voices) in the DX7 folder and restart Noodle to play them.".to_string() } else { format!("{n} from your DX7 banks, plus Noodle's own 8, under Sounds › FM (DX7)") });
-            if ui.button("📂 DX7 folder").clicked() {
+            if ui.button("📂 DX7 folder").on_hover_text("Open the folder for DX7 patches (.syx)").clicked() {
                 let d = crate::fm::bank_dirs()[0].clone();
                 let _ = std::fs::create_dir_all(&d);
                 let opener = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
@@ -318,11 +318,11 @@ impl App {
                 pick = Some(0);
             }
             for f in [32u32, 64, 128, 256, 512, 1024] {
-                if ui.selectable_label(self.s.latency == f, format!("{f} ≈ {:.1} ms", f as f32 * 1000.0 / sr as f32)).clicked() {
+                if ui.selectable_label(self.s.latency == f, format!("{f} ≈ {:.1} ms", f as f32 * 1000.0 / sr as f32)).on_hover_text("A smaller buffer is quicker to respond; a bigger one crackles less").clicked() {
                     pick = Some(f);
                 }
             }
-            if ui.button("↻ Reconnect").clicked() {
+            if ui.button("↻ Reconnect").on_hover_text("Open the audio output again").clicked() {
                 pick = Some(self.s.latency);
             }
         });
@@ -339,7 +339,7 @@ impl App {
         for n in &all {
             let name = n.trim_start_matches('-').to_string();
             let mut enabled = !n.starts_with('-');
-            if ui.checkbox(&mut enabled, &name).changed() {
+            if ui.checkbox(&mut enabled, &name).on_hover_text("Listen to this MIDI device (untick to ignore it)").changed() {
                 toggled = Some((name, enabled));
             }
         }
@@ -369,7 +369,7 @@ impl App {
             ui.add_space(12.0);
             ui.heading("MIDI out");
             let mut out = self.s.midi_out;
-            if ui.checkbox(&mut out, "Send what I play to other apps (a MIDI port called \"Noodle\")").changed() {
+            if ui.checkbox(&mut out, "Send what I play to other apps (a MIDI port called \"Noodle\")").on_hover_text("Other music apps can record or play what you play in Noodle").changed() {
                 self.s.midi_out = out;
                 self.p.midi_out.store(out, Relaxed);
             }
@@ -383,13 +383,13 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Theme").color(text_dim()));
             for (i, n) in ["Dark", "Light", "Follow system"].iter().enumerate() {
-                if ui.selectable_label(self.s.theme == i as u8, *n).clicked() {
+                if ui.selectable_label(self.s.theme == i as u8, *n).on_hover_text("Noodle's colours").clicked() {
                     self.s.theme = i as u8;
                 }
             }
         });
         ui.checkbox(&mut self.s.check_updates, "Check for updates when Noodle starts");
-        if ui.button(format!("Noodle {} · check for updates now", crate::VERSION)).clicked() {
+        if ui.button(format!("Noodle {} · check for updates now", crate::VERSION)).on_hover_text("See if there's a newer Noodle").clicked() {
             self.updater.check(ui.ctx().clone());
             self.update_open = true;
         }
@@ -464,12 +464,12 @@ impl App {
                         let learning = matches!(self.wind_learn, Some((r, _)) if r == id);
                         if learning {
                             ui.label(RichText::new(format!("{how}…")).color(YOURS));
-                            if ui.button("Cancel").clicked() {
+                            if ui.button("Cancel").on_hover_text("Don't learn this").clicked() {
                                 self.wind_learn = None;
                             }
                         } else {
                             ui.label(if cc == 0 { RichText::new("not set").color(text_dim()) } else { RichText::new(format!("CC {cc}")) });
-                            if ui.button("Learn").clicked() {
+                            if ui.button("Learn").on_hover_text("Learn it: move the control on your device next").clicked() {
                                 self.wind_learn = Some((id, now));
                             }
                             if cc != 0 && ui.small_button("✕").on_hover_text("Forget it").clicked() {

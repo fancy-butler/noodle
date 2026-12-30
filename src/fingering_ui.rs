@@ -88,7 +88,7 @@ impl App {
                     if ui.button("▸ Hide").on_hover_text("Fold the pane away (it stays as a tab on the right)").clicked() {
                         self.s.fing_pane = false;
                     }
-                    if ui.button("⊞ Whole chart").clicked() {
+                    if ui.button("⊞ Whole chart").on_hover_text("Every note of this instrument's fingering chart at once").clicked() {
                         self.show_chart = !self.show_chart;
                     }
                 });
@@ -204,12 +204,12 @@ impl App {
                     let shown = if piano_view { format!("🎹 {your_name} (yours)") } else if self.s.learn_chart.is_none() { format!("{} (yours)", chart.name) } else { chart.name.to_string() };
                     egui::ComboBox::from_id_salt("learn_chart").selected_text(RichText::new(shown).size(15.0)).width(300.0).show_ui(ui, |ui| {
                         // yours first, always
-                        if ui.selectable_label(self.s.learn_chart.is_none(), RichText::new(format!("↩ {your_name} — your instrument")).strong()).clicked() {
+                        if ui.selectable_label(self.s.learn_chart.is_none(), RichText::new(format!("↩ {your_name} — your instrument")).strong()).on_hover_text("Back to the chart for the instrument you play").clicked() {
                             self.s.learn_chart = None;
                         }
                         ui.separator();
                         for (i, c) in CHARTS.iter().enumerate() {
-                            if ui.selectable_label(self.s.learn_chart == Some(i), c.name).clicked() {
+                            if ui.selectable_label(self.s.learn_chart == Some(i), c.name).on_hover_text("Show this instrument's fingerings").clicked() {
                                 self.s.learn_chart = Some(i);
                                 self.s.learn_tr = 0;
                             }
@@ -386,7 +386,7 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Scale").color(text_dim()));
             for (i, r) in ROOTS.iter().enumerate() {
-                if ui.selectable_label(self.s.scale_root == i, r.0).clicked() {
+                if ui.selectable_label(self.s.scale_root == i, r.0).on_hover_text("The scale starts on this note").clicked() {
                     self.s.scale_root = i;
                     self.rebuild_walk();
                 }
@@ -395,7 +395,7 @@ impl App {
             let mut pick = None;
             egui::ComboBox::from_id_salt("piano_scale").selected_text(cur).width(220.0).show_ui(ui, |ui| {
                 for (i, sc) in SCALES.iter().enumerate() {
-                    if ui.selectable_label(self.s.scale_idx == i, sc.name).clicked() {
+                    if ui.selectable_label(self.s.scale_idx == i, sc.name).on_hover_text("Show this scale's fingerings").clicked() {
                         pick = Some(i);
                     }
                 }
@@ -846,7 +846,7 @@ impl App {
                     let ti = t.min(tr.len() - 1);
                     egui::ComboBox::from_id_salt("play_as_tr").selected_text(tr[ti].0).width(150.0).show_ui(ui, |ui| {
                         for (i, x) in tr.iter().enumerate() {
-                            if ui.selectable_label(i == ti, x.0).clicked() {
+                            if ui.selectable_label(i == ti, x.0).on_hover_text("Use this tuning").clicked() {
                                 pick = (c, i);
                             }
                         }

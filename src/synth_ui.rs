@@ -285,7 +285,7 @@ impl App {
         card(ui, "FM SYNTH", 300.0, |ui| {
             ui.horizontal(|ui| {
                 self.synth_picker(ui, &cur.name.clone());
-                if ui.button("↺ Reset").clicked() {
+                if ui.button("↺ Reset").on_hover_text("Back to how the sound started").clicked() {
                     cur = orig.clone();
                     ch = true;
                 }
@@ -298,11 +298,11 @@ impl App {
                     ui.vertical(|ui| {
                         let mut a = cur.patch.algorithm as i32 + 1;
                         ui.horizontal(|ui| {
-                            if ui.button("◀").clicked() {
+                            if ui.button("◀").on_hover_text("The sound before").clicked() {
                                 a = (a - 2).rem_euclid(32) + 1;
                             }
                             lcd(ui, &format!("ALG {a:02}"), 70.0);
-                            if ui.button("▶").clicked() {
+                            if ui.button("▶").on_hover_text("The next sound").clicked() {
                                 a = a % 32 + 1;
                             }
                         });
@@ -569,11 +569,11 @@ impl App {
                     ui.label(RichText::new(l.title).size(16.0).strong());
                     ui.label(l.what);
                     ui.horizontal_wrapped(|ui| {
-                        if ui.add(egui::Button::new(RichText::new("▶ Try it").strong().color(Color32::BLACK)).fill(LIVE)).clicked() {
+                        if ui.add(egui::Button::new(RichText::new("▶ Try it").strong().color(Color32::BLACK)).fill(LIVE)).on_hover_text("Hear it").clicked() {
                             self.play_lesson(i);
                         }
                         ui.label(RichText::new(l.try_it).color(text_dim()));
-                        if ui.button("Open the synth →").clicked() {
+                        if ui.button("Open the synth →").on_hover_text("Open it in the synth to change it").clicked() {
                             self.s.page = 0;
                             if self.s.play_view != 5 {
                                 self.s.play_view = 5;

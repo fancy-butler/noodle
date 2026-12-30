@@ -9,7 +9,7 @@ const CARD_W: f32 = 430.0;
 
 fn chip(ui: &mut egui::Ui, on: bool, label: &str) -> bool {
     let txt = RichText::new(label).size(14.0).color(if on { Color32::BLACK } else { fg() });
-    ui.add(egui::Button::new(txt).fill(if on { YOURS } else { card_hi() }).corner_radius(12.0).min_size(Vec2::new(0.0, 28.0))).clicked()
+    ui.add(egui::Button::new(txt).fill(if on { YOURS } else { card_hi() }).corner_radius(12.0).min_size(Vec2::new(0.0, 28.0))).on_hover_text("Switch this on or off").clicked()
 }
 
 fn panel_card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
@@ -209,13 +209,13 @@ impl App {
                         ui.label(RichText::new("Speed").color(text_dim()));
                         ui.spacing_mut().slider_width = 260.0;
                         let mut sp = self.p.song_speed.get() * 100.0;
-                        if ui.add(egui::Slider::new(&mut sp, 25.0..=150.0).step_by(5.0).suffix(" %")).changed() {
+                        if ui.add(egui::Slider::new(&mut sp, 25.0..=150.0).step_by(5.0).suffix(" %")).on_hover_text("How fast the notes come (100% is the tune's own speed)").changed() {
                             self.p.song_speed.set(sp / 100.0);
                         }
                     });
                     ui.add_space(8.0);
                     let can = self.song_user != 0;
-                    let r = ui.add_enabled(can, egui::Button::new(RichText::new("▶  PLAY AS GAME").strong().size(14.0).color(Color32::BLACK)).fill(GOOD).corner_radius(8.0).min_size(Vec2::new(170.0, 40.0)));
+                    let r = ui.add_enabled(can, egui::Button::new(RichText::new("▶  PLAY AS GAME").strong().size(14.0).color(Color32::BLACK)).fill(GOOD).corner_radius(8.0).min_size(Vec2::new(170.0, 40.0))).on_hover_text("Play the loaded tune as the falling-notes game");
                     if r.clicked() {
                         self.start_game(true);
                     }
@@ -226,7 +226,7 @@ impl App {
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if ui.button("🎻 Pick a tune…").clicked() {
+                if ui.button("🎻 Pick a tune…").on_hover_text("Pick a tune to play as the game").clicked() {
                     self.tunes_open = true;
                 }
                 ui.label(RichText::new("or drop a .mid / .abc on the window").size(12.0).color(text_dim()));
@@ -364,10 +364,10 @@ impl App {
             ui.horizontal(|ui| {
                 let w = 3.0 * 150.0 + 2.0 * 8.0;
                 ui.add_space((ui.available_width() - w).max(0.0) / 2.0);
-                again = big_toggle(ui, true, "↻  Again", GOOD, Vec2::new(150.0, 40.0)).clicked();
+                again = big_toggle(ui, true, "↻  Again", GOOD, Vec2::new(150.0, 40.0)).on_hover_text("Play it again").clicked();
                 let label = if name.ends_with("· song") { "⏩  Again, +5%" } else { "⏩  Again, +5 bpm" };
-                faster = big_toggle(ui, true, label, YOURS, Vec2::new(150.0, 40.0)).clicked();
-                menu = big_toggle(ui, false, "Menu", GOOD, Vec2::new(150.0, 40.0)).clicked();
+                faster = big_toggle(ui, true, label, YOURS, Vec2::new(150.0, 40.0)).on_hover_text("Again, a bit faster").clicked();
+                menu = big_toggle(ui, false, "Menu", GOOD, Vec2::new(150.0, 40.0)).on_hover_text("Back to the game's menu").clicked();
             });
         });
         let from_song = name.ends_with("· song");

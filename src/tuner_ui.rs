@@ -147,11 +147,11 @@ impl App {
         let cur = self.s.mic_name.clone().unwrap_or_else(|| "System default".into());
         let mut pick: Option<Option<String>> = None;
         egui::ComboBox::from_id_salt("mic_pick").selected_text(RichText::new(cur).size(12.0)).width(200.0).show_ui(ui, |ui| {
-            if ui.selectable_label(self.s.mic_name.is_none(), "System default").clicked() {
+            if ui.selectable_label(self.s.mic_name.is_none(), "System default").on_hover_text("Use the system's default microphone").clicked() {
                 pick = Some(None);
             }
             for n in crate::tuner::input_names() {
-                if ui.selectable_label(self.s.mic_name.as_deref() == Some(n.as_str()), &n).clicked() {
+                if ui.selectable_label(self.s.mic_name.as_deref() == Some(n.as_str()), &n).on_hover_text("Listen with this microphone").clicked() {
                     pick = Some(Some(n));
                 }
             }

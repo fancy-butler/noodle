@@ -25,14 +25,14 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Root").color(text_dim()));
             for (i, r) in ROOTS.iter().enumerate() {
-                if ui.selectable_label(self.s.scales_root == i, RichText::new(r.0).size(15.0)).clicked() {
+                if ui.selectable_label(self.s.scales_root == i, RichText::new(r.0).size(15.0)).on_hover_text("Start the scales on this note").clicked() {
                     self.s.scales_root = i;
                 }
             }
             ui.separator();
             ui.label(RichText::new("Speed").color(text_dim()));
             for (v, l) in [(1.0f32, "100%"), (0.5, "50%"), (0.25, "25%")] {
-                if ui.selectable_label((self.orn_help_speed - v).abs() < 0.01, l).clicked() {
+                if ui.selectable_label((self.orn_help_speed - v).abs() < 0.01, l).on_hover_text("How fast the examples play").clicked() {
                     self.orn_help_speed = v;
                 }
             }
@@ -52,11 +52,11 @@ impl App {
         }
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Show").color(text_dim()));
-            if ui.selectable_label(self.s.scales_group.is_empty(), "All").clicked() {
+            if ui.selectable_label(self.s.scales_group.is_empty(), "All").on_hover_text("Every scale").clicked() {
                 self.s.scales_group.clear();
             }
             for g in &groups {
-                if ui.selectable_label(self.s.scales_group == *g, *g).clicked() {
+                if ui.selectable_label(self.s.scales_group == *g, *g).on_hover_text("Only scales from here").clicked() {
                     self.s.scales_group = g.to_string();
                 }
             }
@@ -100,7 +100,7 @@ impl App {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new(format!("{} {}", speller.name(root_pc), sc.name)).size(16.0).strong());
                         let on = playing == id;
-                        if ui.button(if on { "■ Stop" } else { "▶ Hear it" }).clicked() {
+                        if ui.button(if on { "■ Stop" } else { "▶ Hear it" }).on_hover_text("Hear the scale").clicked() {
                             if on {
                                 self.orn_play.gen.fetch_add(1, Relaxed);
                                 self.orn_play.ex.store(-1, Relaxed);

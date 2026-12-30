@@ -33,12 +33,12 @@ impl App {
     pub(super) fn pocket_wave(&mut self, ui: &mut egui::Ui) {
         let big = |s: &str| egui::Button::new(RichText::new(s).size(15.0)).min_size(Vec2::new(0.0, 34.0));
         ui.horizontal_wrapped(|ui| {
-            if ui.add(big("−")).clicked() {
+            if ui.add(big("−")).on_hover_text("Down").clicked() {
                 self.wave_release();
                 self.s.wave_base = self.s.wave_base.saturating_sub(12).max(24);
             }
             ui.label(RichText::new(theory::note_name_oct(self.s.wave_base)).size(16.0).strong());
-            if ui.add(big("+")).clicked() {
+            if ui.add(big("+")).on_hover_text("Up").clicked() {
                 self.wave_release();
                 self.s.wave_base = (self.s.wave_base + 12).min(84);
             }

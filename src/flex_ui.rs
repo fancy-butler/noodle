@@ -174,7 +174,7 @@ impl App {
                         self.s.flex.remove(i);
                     }
                     ui.horizontal(|ui| {
-                        if n < 6 && ui.button("+ Add a wire").clicked() {
+                        if n < 6 && ui.button("+ Add a wire").on_hover_text("Connect another control to something it changes").clicked() {
                             let used: Vec<u8> = self.s.flex.iter().map(|w| w.tgt).collect();
                             let tgt = TGTS.iter().copied().find(|t| !used.contains(t)).unwrap_or(target::FILTER);
                             self.s.flex.push(FlexWire { src: 1, tgt, depth: 0.4 });

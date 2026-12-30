@@ -301,7 +301,7 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Root").color(text_dim()));
             for (i, n) in NAMES.iter().enumerate() {
-                if ui.selectable_label(self.s.strung_root == i as u8, *n).clicked() {
+                if ui.selectable_label(self.s.strung_root == i as u8, *n).on_hover_text("The chord's root note").clicked() {
                     self.s.strung_root = i as u8;
                 }
             }
@@ -310,7 +310,7 @@ impl App {
             ui.label(RichText::new("Chord").color(text_dim()));
             for (q, _) in QUALITIES {
                 let label = if q.is_empty() { "major" } else if *q == "m" { "minor" } else { q };
-                if ui.selectable_label(self.s.strung_q == *q, label).clicked() {
+                if ui.selectable_label(self.s.strung_q == *q, label).on_hover_text("The kind of chord").clicked() {
                     self.s.strung_q = q.to_string();
                 }
             }
@@ -329,7 +329,7 @@ impl App {
                 ui.vertical(|ui| {
                     let (r, _) = ui.allocate_exact_size(Vec2::new(150.0, 190.0), Sense::hover());
                     draw_box(ui.painter(), r, sh, &name, i == 0, self.s.score_dark);
-                    if ui.button("▶ Strum").clicked() {
+                    if ui.button("▶ Strum").on_hover_text("Hear the chord strummed").clicked() {
                         strum = Some(shape_notes(inst, sh));
                     }
                 });
@@ -368,7 +368,7 @@ impl App {
         let mut pick: Option<Vec<u8>> = None;
         egui::ComboBox::from_id_salt("strung_tune").selected_text(name).width(230.0).show_ui(ui, |ui| {
             for (n, s) in list {
-                if ui.selectable_label(cur.as_slice() == *s, *n).clicked() {
+                if ui.selectable_label(cur.as_slice() == *s, *n).on_hover_text("Use this tuning").clicked() {
                     pick = Some(s.to_vec());
                 }
             }
@@ -379,11 +379,11 @@ impl App {
             let mut c = cur.clone();
             for i in 0..c.len() {
                 ui.horizontal(|ui| {
-                    if ui.small_button(" − ").clicked() && c[i] > base[i].saturating_sub(7) {
+                    if ui.small_button(" − ").on_hover_text("Tune this string down a semitone").clicked() && c[i] > base[i].saturating_sub(7) {
                         c[i] -= 1;
                     }
                     ui.label(RichText::new(format!("{:>4}", theory::note_name_oct(c[i]))).monospace().size(14.0));
-                    if ui.small_button(" + ").clicked() && c[i] < base[i] + 5 {
+                    if ui.small_button(" + ").on_hover_text("Tune this string up a semitone").clicked() && c[i] < base[i] + 5 {
                         c[i] += 1;
                     }
                     let d = c[i] as i32 - base[i] as i32;

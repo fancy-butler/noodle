@@ -110,7 +110,7 @@ impl App {
                                 .fill(if on { Color32::from_gray(40) } else { Color32::from_gray(245) })
                                 .corner_radius(14.0)
                                 .min_size(Vec2::new(0.0, 30.0));
-                            if ui.add(b).clicked() {
+                            if ui.add(b).on_hover_text("What the four knobs do: this page of controls").clicked() {
                                 self.s.four_page = i as u8;
                             }
                         }

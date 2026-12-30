@@ -347,7 +347,7 @@ impl App {
                         ui.label(RichText::new(*inst).strong().color(YOURS));
                         last = inst;
                     }
-                    if ui.selectable_label(i == ti, format!("   {name}")).clicked() {
+                    if ui.selectable_label(i == ti, format!("   {name}")).on_hover_text("Tune to this").clicked() {
                         self.s.tuner_tuning = i;
                         self.s.tuner_string = None;
                     }
@@ -405,7 +405,7 @@ impl App {
             if big_toggle(ui, rec, if rec { "■ STOP" } else { "● START" }, BAD, Vec2::new(120.0, 34.0)).on_hover_text("While it's on, every note you hold steady (½ s or more) is measured").clicked() {
                 self.tuner.recording = !rec;
             }
-            if ui.button("Clear").clicked() {
+            if ui.button("Clear").on_hover_text("Clear it").clicked() {
                 self.tuner.inton.clear();
             }
             ui.label(RichText::new("Play each note of the instrument in turn, holding it steady for a second or two, as you'd normally play it. Then read the chart.").size(12.5).color(text_dim()));

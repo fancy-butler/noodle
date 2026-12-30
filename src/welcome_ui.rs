@@ -37,7 +37,7 @@ impl App {
                 egui::Grid::new("welcome_tiles").num_columns(3).spacing([8.0, 8.0]).show(ui, |ui| {
                     for (i, (l, d, to)) in tiles.iter().enumerate() {
                         let b = egui::Button::new(RichText::new(format!("{l}\n")).size(15.0).strong()).min_size(Vec2::new(225.0, 62.0)).corner_radius(10.0);
-                        let r = ui.add(b);
+                        let r = ui.add(b).on_hover_text(*d);
                         let r2 = r.rect;
                         ui.painter().text(Pos2::new(r2.center().x, r2.bottom() - 15.0), Align2::CENTER_CENTER, *d, FontId::proportional(11.5), text_dim());
                         if r.clicked() {
@@ -56,21 +56,21 @@ impl App {
                 ui.horizontal(|ui| {
                     let missing: Vec<&'static crate::packs::Pack> = crate::packs::PACKS.iter().filter(|p| !crate::packs::installed(p)).collect();
                     if !missing.is_empty()
-                        && ui.add(egui::Button::new(RichText::new(format!("⬇ Download them all ({} sounds, several GB)", missing.len())).strong().color(Color32::BLACK)).fill(YOURS)).clicked()
+                        && ui.add(egui::Button::new(RichText::new(format!("⬇ Download them all ({} sounds, several GB)", missing.len())).strong().color(Color32::BLACK)).fill(YOURS)).on_hover_text("Download every instrument recording (big: several GB)").clicked()
                     {
                         for p in missing {
                             self.dl_bulk.insert(p.name);
                             self.dl_queue.push_back(p);
                         }
                     }
-                    if ui.button("Pick some").clicked() {
+                    if ui.button("Pick some").on_hover_text("Choose which instruments to download").clicked() {
                         self.packs_open = true;
                         close = true;
                     }
                 });
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button(RichText::new("Just play").size(15.0)).clicked() {
+                    if ui.button(RichText::new("Just play").size(15.0)).on_hover_text("Skip downloads and start playing").clicked() {
                         close = true;
                     }
                     ui.label(RichText::new("This comes back from ? › Welcome.").size(11.5).color(text_dim()));

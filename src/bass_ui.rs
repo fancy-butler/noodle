@@ -94,7 +94,7 @@ impl App {
                 ui.separator();
                 ui.label(RichText::new("Steps").color(text_dim()));
                 for n in [8u8, 16] {
-                    if ui.selectable_label(self.s.bass_len == n, n.to_string()).clicked() {
+                    if ui.selectable_label(self.s.bass_len == n, n.to_string()).on_hover_text("How many bars the bass line runs before it repeats").clicked() {
                         self.s.bass_len = n;
                     }
                 }
@@ -112,7 +112,7 @@ impl App {
                     let n = self.s.bass_len as usize;
                     self.s.bass_steps[..n].rotate_right(1);
                 }
-                if ui.button("Clear").clicked() {
+                if ui.button("Clear").on_hover_text("Wipe the bass line and start again").clicked() {
                     self.s.bass_steps = vec![Step::default(); 16];
                 }
             });

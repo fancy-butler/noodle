@@ -67,13 +67,13 @@ impl App {
                 self.s.xy_scale = sc;
                 ui.label(RichText::new("Oct").size(11.5).color(text_dim()));
                 for o in 2..=5u8 {
-                    if ui.selectable_label(self.s.xy_oct == o, RichText::new(o.to_string()).size(11.5)).clicked() {
+                    if ui.selectable_label(self.s.xy_oct == o, RichText::new(o.to_string()).size(11.5)).on_hover_text("Which octave the pad starts on").clicked() {
                         self.s.xy_oct = o;
                     }
                 }
                 ui.label(RichText::new("Span").size(11.5).color(text_dim()));
                 for s in 1..=3u8 {
-                    if ui.selectable_label(self.s.xy_span == s, RichText::new(format!("{s} oct")).size(11.5)).clicked() {
+                    if ui.selectable_label(self.s.xy_span == s, RichText::new(format!("{s} oct")).size(11.5)).on_hover_text("How many octaves the pad spans").clicked() {
                         self.s.xy_span = s;
                     }
                 }

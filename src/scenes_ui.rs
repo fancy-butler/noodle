@@ -121,12 +121,12 @@ impl App {
                     }
                 }
                 r.context_menu(|ui| {
-                    if ui.button("💾 Save the groove here").clicked() {
+                    if ui.button("💾 Save the groove here").on_hover_text("Keep the groove as it is now in this scene").clicked() {
                         self.s.scenes[i] = Some(self.scene_now());
                         self.scenes.current = Some(i);
                         ui.close();
                     }
-                    if full && ui.button("🗑 Clear this scene").clicked() {
+                    if full && ui.button("🗑 Clear this scene").on_hover_text("Empty this scene").clicked() {
                         self.s.scenes[i] = None;
                         if self.scenes.current == Some(i) {
                             self.scenes.current = None;

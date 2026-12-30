@@ -128,7 +128,7 @@ impl App {
             }
             if self.s.g_pattern < 6 {
                 for o in 1..=2u8 {
-                    if ui.selectable_label(self.s.g_octaves == o, format!("{o} oct")).clicked() {
+                    if ui.selectable_label(self.s.g_octaves == o, format!("{o} oct")).on_hover_text("How many octaves of keys the game uses").clicked() {
                         self.s.g_octaves = o;
                     }
                 }
@@ -139,11 +139,11 @@ impl App {
                 self.start_game(false);
             }
             if self.song.is_some() && self.song_user != 0 && self.song.as_ref().map(|s| s.name != "Scale" && !s.name.contains('·')).unwrap_or(false) {
-                if ui.button("▶ Play song as game").clicked() {
+                if ui.button("▶ Play song as game").on_hover_text("Play the loaded tune as the falling-notes game").clicked() {
                     self.start_game(true);
                 }
             }
-            if self.game.is_some() && ui.button("■ Stop").clicked() {
+            if self.game.is_some() && ui.button("■ Stop").on_hover_text("Stop the game").clicked() {
                 let _ = self.tx.send(Cmd::SongPlay(false));
                 self.game = None;
             }

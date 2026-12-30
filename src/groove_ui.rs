@@ -295,7 +295,7 @@ impl App {
                 self.export_midi();
             }
             for b in [1u8, 2, 4, 8, 16] {
-                if ui.selectable_label(self.s.export_bars == b, format!("{b} bar{}", if b == 1 { "" } else { "s" })).clicked() {
+                if ui.selectable_label(self.s.export_bars == b, format!("{b} bar{}", if b == 1 { "" } else { "s" })).on_hover_text("How many bars to save").clicked() {
                     self.s.export_bars = b;
                 }
             }

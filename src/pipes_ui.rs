@@ -181,7 +181,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 3.0;
                 for (i, n) in ["Off", "Bagpipes", "Shruti", "Harmonium"].iter().enumerate() {
-                    if ui.selectable_label(self.s.drone_mode == i as u8, RichText::new(*n).size(12.5)).clicked() && self.s.drone_mode != i as u8 {
+                    if ui.selectable_label(self.s.drone_mode == i as u8, RichText::new(*n).size(12.5)).on_hover_text("How the drones play").clicked() && self.s.drone_mode != i as u8 {
                         self.set_drone_mode(i as u8);
                     }
                 }
@@ -293,7 +293,7 @@ impl App {
                         let mut preset = None;
                         egui::ComboBox::from_id_salt("shruti").selected_text("Presets").width(96.0).show_ui(ui, |ui| {
                             for (i, (n, _)) in crate::pipes::SHRUTI.iter().enumerate() {
-                                if ui.selectable_label(false, *n).clicked() {
+                                if ui.selectable_label(false, *n).on_hover_text("Set the drones to this").clicked() {
                                     preset = Some(i);
                                 }
                             }
@@ -330,7 +330,7 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 3.0;
                         for (i, n) in crate::pipes::CHORD_TYPES.iter().enumerate() {
-                            if ui.selectable_label(self.s.chord_kind == i as u8, RichText::new(*n).size(11.5)).clicked() {
+                            if ui.selectable_label(self.s.chord_kind == i as u8, RichText::new(*n).size(11.5)).on_hover_text("What kind of chords the regulators play").clicked() {
                                 self.s.chord_kind = i as u8;
                             }
                         }
@@ -781,11 +781,11 @@ impl App {
         egui::Window::new("Uilleann regulators").open(&mut open).resizable(true).default_size(Vec2::new(620.0, 330.0)).show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
                 let mut on = self.s.regs_on;
-                if ui.checkbox(&mut on, "Regulators on").changed() {
+                if ui.checkbox(&mut on, "Regulators on").on_hover_text("The uilleann regulators: chords under the chanter").changed() {
                     self.s.regs_on = on;
                 }
                 let mut lv = self.s.reg_level;
-                if ui.add(egui::Slider::new(&mut lv, 0.0..=1.0).show_value(false).text("Level")).changed() {
+                if ui.add(egui::Slider::new(&mut lv, 0.0..=1.0).show_value(false).text("Level")).on_hover_text("How loud the regulators are").changed() {
                     self.s.reg_level = lv;
                 }
                 ui.separator();
@@ -811,7 +811,7 @@ impl App {
                 ui.separator();
                 ui.label("Stock on the");
                 for (v, t) in [(false, "right"), (true, "left")] {
-                    if ui.selectable_label(self.s.regs_left == v, t).clicked() {
+                    if ui.selectable_label(self.s.regs_left == v, t).on_hover_text("Which hand plays the regulators").clicked() {
                         self.s.regs_left = v;
                     }
                 }

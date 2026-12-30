@@ -17,7 +17,7 @@ impl App {
     pub(super) fn pocket_harpejji(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             let b = |s: &str| egui::Button::new(RichText::new(s).size(18.0)).min_size(Vec2::new(42.0, 34.0));
-            if ui.add(b("−")).clicked() {
+            if ui.add(b("−")).on_hover_text("Down an octave").clicked() {
                 self.pocket_release_all();
                 self.s.harp_base = self.s.harp_base.saturating_sub(12).max(12);
             }
@@ -39,7 +39,7 @@ impl App {
             if ui.add(egui::Button::new(RichText::new(if sc { "Scale colours" } else { "Piano colours" }).size(14.0)).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Markers like a piano's keys (as on the harpejji), or coloured by what each note does in the scale").clicked() {
                 self.s.harp_look = if sc { 0 } else { 1 };
             }
-            if ui.add(egui::Button::new(RichText::new("Names").size(14.0)).selected(self.s.harp_names).min_size(Vec2::new(0.0, 34.0))).clicked() {
+            if ui.add(egui::Button::new(RichText::new("Names").size(14.0)).selected(self.s.harp_names).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Show the note names on the strings").clicked() {
                 self.s.harp_names = !self.s.harp_names;
             }
             if sc {

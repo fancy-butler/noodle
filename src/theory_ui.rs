@@ -165,7 +165,7 @@ impl App {
         let mut now_hov = None;
         egui::Grid::new("tb_iv_grid").num_columns(3).spacing([10.0, 2.0]).show(ui, |ui| {
             for (i, (s, n, semis)) in INTERVALS.iter().enumerate() {
-                let r = ui.selectable_label(hov == Some(i), RichText::new(*s).size(14.0).strong());
+                let r = ui.selectable_label(hov == Some(i), RichText::new(*s).size(14.0).strong()).on_hover_text("Hear this interval from middle C");
                 let r2 = ui.selectable_label(hov == Some(i), RichText::new(*n).size(13.5));
                 ui.label(RichText::new(format!("{semis} half step{}", if *semis == 1 { "" } else { "s" })).size(12.5).color(text_dim()));
                 ui.end_row();

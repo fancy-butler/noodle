@@ -378,7 +378,7 @@ impl App {
             card(ui, "TRACKER", 640.0, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("The tracker is in its own window.").color(text_dim()));
-                    if ui.button("↙ Bring it back here").clicked() {
+                    if ui.button("↙ Bring it back here").on_hover_text("Put the tracker back in the rack").clicked() {
                         self.s.trk_window = false;
                     }
                 });
@@ -434,7 +434,7 @@ impl App {
                         &[("Major", &[0, 4, 7], true), ("Minor", &[0, 3, 7], true), ("Octave", &[0, 12], true), ("Power", &[0, 7], true), ("Trill", &[0, 2], true)]
                     };
                     for (n, v, l) in presets {
-                        if ui.small_button(*n).clicked() {
+                        if ui.small_button(*n).on_hover_text("Use this pattern").clicked() {
                             if which == 0 {
                                 m.vol = v.iter().map(|x| *x as u8).collect();
                                 m.vol_loop = *l;
@@ -445,7 +445,7 @@ impl App {
                             changed = true;
                         }
                     }
-                    if ui.small_button("Off").clicked() {
+                    if ui.small_button("Off").on_hover_text("Switch it off").clicked() {
                         if which == 0 {
                             m.vol.clear();
                         } else {
@@ -755,7 +755,7 @@ impl App {
                 }
                 let mut v = p.trk_vol.get();
                 ui.label(RichText::new("Level").size(11.5).color(text_dim()));
-                if ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false)).changed() {
+                if ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false)).on_hover_text("How loud").changed() {
                     p.trk_vol.set(v);
                 }
             });
@@ -889,16 +889,16 @@ impl App {
                             ui.label(RichText::new(&pname).size(11.0).color(text_dim()));
                             ui.label(RichText::new("CHIP SOUNDS").size(10.0).strong().color(text_dim()));
                             for (i, pt) in crate::chip::PATCHES.iter().enumerate() {
-                                if ui.selectable_label(kind == Kind::Chip && i == cur, pt.name).clicked() {
+                                if ui.selectable_label(kind == Kind::Chip && i == cur, pt.name).on_hover_text("This channel plays this chip sound").clicked() {
                                     pick = Some((Kind::Chip, i));
                                 }
                             }
                             ui.label(RichText::new("SAMPLES (your sound bank, through the system's character)").size(10.0).strong().color(text_dim()));
-                            if ui.selectable_label(kind == Kind::Kit, "Drum kit").clicked() {
+                            if ui.selectable_label(kind == Kind::Kit, "Drum kit").on_hover_text("This channel plays drums").clicked() {
                                 pick = Some((Kind::Kit, 0));
                             }
                             for (prog, n) in &gm {
-                                if ui.selectable_label(kind == Kind::Sample && *prog as usize == cur, n).clicked() {
+                                if ui.selectable_label(kind == Kind::Sample && *prog as usize == cur, n).on_hover_text("This channel plays this sample").clicked() {
                                     pick = Some((Kind::Sample, *prog as usize));
                                 }
                             }

@@ -174,18 +174,18 @@ impl App {
         ui.label(RichText::new("Drag the four corners onto the page's corners, then Straighten & read.").size(14.0).strong());
         ui.horizontal_wrapped(|ui| {
             let b = |s: &str| egui::Button::new(RichText::new(s).size(15.0)).min_size(Vec2::new(0.0, 36.0));
-            if ui.add(egui::Button::new(RichText::new("✓ Straighten & read").size(15.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(0.0, 36.0))).clicked() {
+            if ui.add(egui::Button::new(RichText::new("✓ Straighten & read").size(15.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(0.0, 36.0))).on_hover_text("Straighten the photo to these corners and read the notes").clicked() {
                 read = Some(crate::scan::straighten(&c.img, &c.corners, c.contrast));
             }
             if ui.add(b("↻ Turn")).on_hover_text("A quarter turn clockwise").clicked() {
                 turn = true;
             }
-            if ui.add(b("⌖ Find the page again")).clicked() {
+            if ui.add(b("⌖ Find the page again")).on_hover_text("Find the page's corners in the photo again").clicked() {
                 redo = true;
             }
             ui.label(RichText::new("Contrast").color(text_dim()));
             ui.add(egui::Slider::new(&mut c.contrast, 0.0..=1.0).show_value(false));
-            if ui.add(b("Cancel")).clicked() {
+            if ui.add(b("Cancel")).on_hover_text("Stop reading this photo").clicked() {
                 cancel = true;
             }
         });
@@ -262,15 +262,15 @@ impl App {
             ui.horizontal(|ui| {
                 let n = self.jpr.pages.len();
                 if n > 1 {
-                    if ui.small_button("◀").clicked() && self.jpr.page > 0 {
+                    if ui.small_button("◀").on_hover_text("The page before").clicked() && self.jpr.page > 0 {
                         self.jpr.page -= 1;
                     }
                     ui.label(format!("page {} of {n}", self.jpr.page + 1));
-                    if ui.small_button("▶").clicked() && self.jpr.page + 1 < n {
+                    if ui.small_button("▶").on_hover_text("The next page").clicked() && self.jpr.page + 1 < n {
                         self.jpr.page += 1;
                     }
                 }
-                if ui.small_button("✕ Hide the page").clicked() {
+                if ui.small_button("✕ Hide the page").on_hover_text("Hide the photo of the page").clicked() {
                     self.jpr.pages.clear();
                 }
             });

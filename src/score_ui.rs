@@ -1136,7 +1136,7 @@ impl App {
                                 };
                                 let pc = (tonic as i32 + root).rem_euclid(12) as usize;
                                 let name = format!("{}{q}", if flats { FL[pc] } else { SH[pc] });
-                                if ui.button(&name).clicked() {
+                                if ui.button(&name).on_hover_text("Put this chord here").clicked() {
                                     done = Some(Some(name.clone()));
                                 }
                             }
@@ -1144,13 +1144,13 @@ impl App {
                     }
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("✓ Set").clicked() {
+                    if ui.button("✓ Set").on_hover_text("Put the chord you typed here").clicked() {
                         done = Some(Some(text.clone()));
                     }
-                    if ui.button("✕ No chord here").clicked() {
+                    if ui.button("✕ No chord here").on_hover_text("Take the chord off this spot").clicked() {
                         done = Some(None);
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.button("Cancel").on_hover_text("Leave it as it was (Esc)").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         close = true;
                     }
                 });

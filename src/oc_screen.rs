@@ -114,7 +114,7 @@ impl App {
             for (i, (n, c)) in GLAZES.iter().enumerate() {
                 let on = self.s.oc_glaze as usize == i;
                 let b = egui::Button::new(RichText::new(*n).color(Color32::WHITE)).fill(Color32::from_rgb(c[0], c[1], c[2])).stroke(Stroke::new(if on { 2.5_f32 } else { 0.0_f32 }, YOURS));
-                if ui.add(b).clicked() {
+                if ui.add(b).on_hover_text("The ocarina's colour").clicked() {
                     self.s.oc_glaze = i as u8;
                 }
             }

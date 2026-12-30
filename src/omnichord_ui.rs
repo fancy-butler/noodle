@@ -34,7 +34,7 @@ impl App {
             }
             ui.separator();
             let b = |s: &str| egui::Button::new(RichText::new(s).size(18.0)).min_size(Vec2::new(42.0, 34.0));
-            if ui.add(b("−")).clicked() {
+            if ui.add(b("−")).on_hover_text("Down an octave").clicked() {
                 self.pocket_release_all();
                 self.s.omni_base = self.s.omni_base.saturating_sub(12).max(24);
             }

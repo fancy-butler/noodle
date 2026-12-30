@@ -205,7 +205,7 @@ impl App {
                     self.shape_apply();
                 }
             }
-            if ui.add(egui::Button::new(RichText::new("💾 Save as mine").size(15.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(0.0, 36.0))).clicked() {
+            if ui.add(egui::Button::new(RichText::new("💾 Save as mine").size(15.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(0.0, 36.0))).on_hover_text("Keep this sound as one of yours").clicked() {
                 let base = if self.s.main.0 == sounds::MY_BANK { name.clone() } else { format!("My {name}") };
                 self.shape_hist.naming = Some((base, 0));
             }
@@ -217,14 +217,14 @@ impl App {
                 ui.label("Name");
                 ui.add(egui::TextEdit::singleline(n).desired_width(200.0).font(FontId::proportional(16.0)));
                 for (i, kind) in KINDS.iter().enumerate() {
-                    if ui.add(egui::Button::new(RichText::new(*kind).size(14.0)).selected(*k == i)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new(*kind).size(14.0)).selected(*k == i)).on_hover_text("File it under this kind of sound").clicked() {
                         *k = i;
                     }
                 }
-                if ui.add(egui::Button::new(RichText::new("✓ Save").size(15.0))).clicked() && !n.trim().is_empty() {
+                if ui.add(egui::Button::new(RichText::new("✓ Save").size(15.0))).on_hover_text("Save it with this name").clicked() && !n.trim().is_empty() {
                     save = Some((n.trim().to_string(), *k));
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.button("Cancel").on_hover_text("Don't save").clicked() {
                     save = Some((String::new(), usize::MAX));
                 }
             });
@@ -273,7 +273,7 @@ impl App {
                 ui.add_sized(Vec2::new(56.0, 30.0), egui::Label::new(RichText::new(l).size(15.0)));
                 let w = (ui.available_width() - 70.0).max(120.0);
                 ui.spacing_mut().slider_width = w;
-                let resp = ui.add(egui::Slider::new(v, -1.0..=1.0).show_value(false));
+                let resp = ui.add(egui::Slider::new(v, -1.0..=1.0).show_value(false)).on_hover_text(format!("From {l} to {r}: drag either way"));
                 started |= resp.drag_started() || resp.clicked();
                 changed |= resp.changed();
                 if resp.double_clicked() {
@@ -344,7 +344,7 @@ impl App {
                     let b = egui::Button::new(RichText::new(format!("{name}\n")).size(16.0).color(if on { Color32::BLACK } else { fg() }))
                         .fill(if on { YOURS } else { card_hi() })
                         .min_size(Vec2::new(w, 50.0));
-                    let r = ui.add(b);
+                    let r = ui.add(b).on_hover_text(format!("{name}: {what} (click to switch on or off)"));
                     ui.painter().text(r.rect.center_bottom() - Vec2::new(0.0, 9.0), Align2::CENTER_BOTTOM, *what, FontId::proportional(11.5), if on { Color32::from_gray(40) } else { text_dim() });
                     if r.clicked() {
                         let mut v = now;
@@ -354,7 +354,7 @@ impl App {
                     if on {
                         let mut a = now[i];
                         ui.spacing_mut().slider_width = w - 8.0;
-                        if ui.add(egui::Slider::new(&mut a, 0.02..=1.0).show_value(false)).changed() {
+                        if ui.add(egui::Slider::new(&mut a, 0.02..=1.0).show_value(false)).on_hover_text("How much").changed() {
                             self.s.pedal_amt[i] = a;
                             let mut v = now;
                             v[i] = a;

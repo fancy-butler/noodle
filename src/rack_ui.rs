@@ -442,7 +442,7 @@ impl App {
                 ui.label(RichText::new("Delay time").size(11.0).color(text_dim()));
                 let mut dt = p.delay_time.load(Relaxed) as usize;
                 for (i, (n, _)) in DELAY_TIMES.iter().enumerate() {
-                    if ui.selectable_label(dt == i, RichText::new(*n).size(11.0)).clicked() {
+                    if ui.selectable_label(dt == i, RichText::new(*n).size(11.0)).on_hover_text("How long between echoes").clicked() {
                         dt = i;
                     }
                 }
@@ -675,7 +675,7 @@ impl App {
             }
             ui.horizontal(|ui| {
                 let on = p.arp_on.load(Relaxed);
-                if big_toggle(ui, on, if on { "ARP ON" } else { "ARP OFF" }, ARP, Vec2::new(90.0, 30.0)).clicked() {
+                if big_toggle(ui, on, if on { "ARP ON" } else { "ARP OFF" }, ARP, Vec2::new(90.0, 30.0)).on_hover_text("Switch the arpeggiator on: hold a chord and it plays the notes one by one").clicked() {
                     p.arp_on.store(!on, Relaxed);
                 }
                 let mut latch = p.arp_latch.load(Relaxed);
@@ -688,7 +688,7 @@ impl App {
                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 3.0);
                 let mut m = p.arp_mode.load(Relaxed) as usize;
                 for (i, n) in ARP_MODES.iter().enumerate() {
-                    if ui.selectable_label(m == i, RichText::new(*n).size(if rack() { 14.0 } else { 11.5 })).clicked() {
+                    if ui.selectable_label(m == i, RichText::new(*n).size(if rack() { 14.0 } else { 11.5 })).on_hover_text("The order the notes go in").clicked() {
                         m = i;
                     }
                 }
@@ -717,7 +717,7 @@ impl App {
                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 3.0);
                 let mut r = p.arp_rate.load(Relaxed) as usize;
                 for (i, (n, _)) in ARP_RATES.iter().enumerate() {
-                    if ui.selectable_label(r == i, RichText::new(*n).size(if rack() { 14.0 } else { 11.5 })).clicked() {
+                    if ui.selectable_label(r == i, RichText::new(*n).size(if rack() { 14.0 } else { 11.5 })).on_hover_text("How fast the notes go").clicked() {
                         r = i;
                     }
                 }
@@ -727,7 +727,7 @@ impl App {
                 ui.label(RichText::new("Oct").size(if rack() { 14.0 } else { 11.5 }).color(text_dim()));
                 let mut o = p.arp_oct.load(Relaxed);
                 for i in 1..=4u8 {
-                    if ui.selectable_label(o == i, RichText::new(i.to_string()).size(if rack() { 14.0 } else { 11.5 })).clicked() {
+                    if ui.selectable_label(o == i, RichText::new(i.to_string()).size(if rack() { 14.0 } else { 11.5 })).on_hover_text("How many octaves the pattern climbs").clicked() {
                         o = i;
                     }
                 }
@@ -908,19 +908,19 @@ impl App {
                 egui::ComboBox::from_id_salt("pattern").selected_text(format!("{} · {}", (b'A' + sel as u8) as char, self.s.drum_slot_names.get(sel).cloned().unwrap_or_default())).width(150.0).show_ui(ui, |ui| {
                     ui.label(RichText::new(format!("Load a style into slot {}", (b'A' + sel as u8) as char)).size(11.0).color(text_dim()));
                     for (i, (n, _, _)) in PATTERNS.iter().enumerate() {
-                        if ui.selectable_label(false, *n).clicked() {
+                        if ui.selectable_label(false, *n).on_hover_text("Load this style into the slot").clicked() {
                             pick = Some((n.to_string(), PATTERNS[i].1, PATTERNS[i].2, Vec::new(), 0u16));
                         }
                     }
                     ui.separator();
                     ui.label(RichText::new("Balkan (odd meters count in 8ths)").size(11.0).color(text_dim()));
                     for (n, rows, len) in BALKAN_EVEN {
-                        if ui.selectable_label(false, *n).clicked() {
+                        if ui.selectable_label(false, *n).on_hover_text("Load this style into the slot").clicked() {
                             pick = Some((n.to_string(), *rows, *len, Vec::new(), 0));
                         }
                     }
                     for (n, rows, len, groups, acc) in BALKAN {
-                        if ui.selectable_label(false, *n).clicked() {
+                        if ui.selectable_label(false, *n).on_hover_text("Load this style into the slot").clicked() {
                             pick = Some((n.to_string(), *rows, *len, groups.to_vec(), *acc));
                         }
                     }
@@ -949,7 +949,7 @@ impl App {
                 let mut chip_pick: Option<Option<usize>> = None;
                 egui::ComboBox::from_id_salt("kit").selected_text(kname).width(120.0).show_ui(ui, |ui| {
                     for (n, prog) in KITS {
-                        if ui.selectable_label(self.s.drum_chip.is_none() && kit == *prog, *n).clicked() {
+                        if ui.selectable_label(self.s.drum_chip.is_none() && kit == *prog, *n).on_hover_text("Play the drums with this kit").clicked() {
                             p.drum_kit.store(*prog, Relaxed);
                             chip_pick = Some(None);
                         }
@@ -967,14 +967,14 @@ impl App {
                     ui.separator();
                     ui.label(RichText::new("Synth drum machines (tune & decay each drum)").size(11.0).color(text_dim()));
                     for (i, n) in crate::tr::MODELS.iter().enumerate() {
-                        if ui.selectable_label(self.s.drum_chip == Some(100 + i), n.to_string()).clicked() {
+                        if ui.selectable_label(self.s.drum_chip == Some(100 + i), n.to_string()).on_hover_text("Play the drums with this drum machine").clicked() {
                             chip_pick = Some(Some(100 + i));
                         }
                     }
                     ui.separator();
                     ui.label(RichText::new("Chip & 80s kits").size(11.0).color(text_dim()));
                     for (i, n) in crate::chip::DRUM_KITS.iter().enumerate() {
-                        if ui.selectable_label(self.s.drum_chip == Some(i), format!("👾 {n}")).clicked() {
+                        if ui.selectable_label(self.s.drum_chip == Some(i), format!("👾 {n}")).on_hover_text("Play the drums with this 8-bit chip").clicked() {
                             chip_pick = Some(Some(i));
                         }
                     }
@@ -1339,17 +1339,17 @@ impl App {
                             }
                         }
                     });
-                    if ui.add(egui::DragValue::new(&mut e.2).range(1..=256).suffix(" bars")).changed() {
+                    if ui.add(egui::DragValue::new(&mut e.2).range(1..=256).suffix(" bars")).on_hover_text("How many bars this part plays").changed() {
                         changed = true;
                     }
-                    if ui.checkbox(&mut e.1, "Fill").changed() {
+                    if ui.checkbox(&mut e.1, "Fill").on_hover_text("End this part with a fill").changed() {
                         changed = true;
                     }
                     ui.horizontal(|ui| {
-                        if i > 0 && ui.small_button("▲").clicked() {
+                        if i > 0 && ui.small_button("▲").on_hover_text("Move this part earlier").clicked() {
                             up = Some(i);
                         }
-                        if ui.small_button("✕").clicked() {
+                        if ui.small_button("✕").on_hover_text("Take this part out of the chain").clicked() {
                             remove = Some(i);
                         }
                     });
@@ -1365,7 +1365,7 @@ impl App {
                 changed = true;
             }
             ui.horizontal(|ui| {
-                if self.s.drum_chain.len() < CHAIN_MAX && ui.button("+ Add part").clicked() {
+                if self.s.drum_chain.len() < CHAIN_MAX && ui.button("+ Add part").on_hover_text("Add a part to the chain").clicked() {
                     let last = self.s.drum_chain.last().map(|e| e.0).unwrap_or(0);
                     self.s.drum_chain.push(((last + 1) % DRUM_SLOTS as u8, false, 4));
                     changed = true;
@@ -1445,7 +1445,7 @@ impl App {
                         }
                     }
                     lstate::DUB => {
-                        if ui.button("✕ Drop this layer").clicked() {
+                        if ui.button("✕ Drop this layer").on_hover_text("Throw away the layer being recorded").clicked() {
                             let _ = tx.send(Cmd::LoopUndo);
                         }
                         if ui.button("■ Stop").on_hover_text("Keep the layer and stop playback").clicked() {
@@ -1456,15 +1456,15 @@ impl App {
                         if ui.add(egui::Button::new(RichText::new("■ Stop").strong())).on_hover_text("Stop playback (Esc also stops)").clicked() {
                             let _ = tx.send(Cmd::LoopStop);
                         }
-                        if passes > 1 && ui.button("↶ Remove last layer").clicked() {
+                        if passes > 1 && ui.button("↶ Remove last layer").on_hover_text("Undo the last layer you added").clicked() {
                             let _ = tx.send(Cmd::LoopUndo);
                         }
-                        if ui.button("🗑 Delete loop").clicked() {
+                        if ui.button("🗑 Delete loop").on_hover_text("Throw the loop away").clicked() {
                             let _ = tx.send(Cmd::LoopClear);
                         }
                     }
                     _ => {
-                        if ui.button("🗑 Delete loop").clicked() {
+                        if ui.button("🗑 Delete loop").on_hover_text("Throw the loop away").clicked() {
                             let _ = tx.send(Cmd::LoopClear);
                         }
                     }

@@ -101,7 +101,7 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Sides").size(sz).color(text_dim()));
             for n in [3u8, 4, 5, 6, 8] {
-                if ui.add(egui::Button::new(RichText::new(n.to_string()).size(sz)).selected(self.s.tomb_sides == n).min_size(Vec2::new(30.0, if big { 34.0 } else { 0.0 }))).clicked() {
+                if ui.add(egui::Button::new(RichText::new(n.to_string()).size(sz)).selected(self.s.tomb_sides == n).min_size(Vec2::new(30.0, if big { 34.0 } else { 0.0 }))).on_hover_text("How many sides the shape has (more sides, more notes)").clicked() {
                     self.s.tomb_sides = n;
                 }
             }

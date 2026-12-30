@@ -149,10 +149,10 @@ impl App {
                     self.s.tunes_lib = false;
                     self.jam_toggle();
                 }
-                if ui.button("📋 Copy the ABC").clicked() {
+                if ui.button("📋 Copy the ABC").on_hover_text("Copy the tune as ABC notation").clicked() {
                     ui.ctx().copy_text(r.abc.clone());
                 }
-                if ui.button("💾 Save as .abc").clicked() {
+                if ui.button("💾 Save as .abc").on_hover_text("Save the tune as an .abc file").clicked() {
                     let p = crate::export::file_for(&format!("Noodle - {}", r.abc.lines().find_map(|l| l.strip_prefix("T:")).unwrap_or("tune")), "abc");
                     if std::fs::write(&p, &r.abc).is_ok() {
                         self.notice(format!("Saved {}", p.display()), GOOD, 6.0);

@@ -165,7 +165,7 @@ impl App {
                             if ui.selectable_label(self.s.cozy_band, RichText::new("🎹 The band plays the chords").size(14.0)).on_hover_text("On: the progression plays itself, a chord a bar, with the drums. Off: you play the chords on the pads").clicked() {
                                 self.s.cozy_band = !self.s.cozy_band;
                             }
-                            if ui.selectable_label(self.s.count_in, RichText::new("1 2 3 4 count-in").size(13.0)).clicked() {
+                            if ui.selectable_label(self.s.count_in, RichText::new("1 2 3 4 count-in").size(13.0)).on_hover_text("Four clicks before the groove starts, to come in on the one").clicked() {
                                 self.s.count_in = !self.s.count_in;
                             }
                         });
@@ -174,12 +174,12 @@ impl App {
                     ui.horizontal(|ui| {
                         let mut bpm = p.bpm.get();
                         ui.label(RichText::new("Tempo").size(13.0).color(warm));
-                        if ui.add(egui::Slider::new(&mut bpm, 60.0..=96.0).integer().suffix(" bpm")).changed() {
+                        if ui.add(egui::Slider::new(&mut bpm, 60.0..=96.0).integer().suffix(" bpm")).on_hover_text("Tempo: lo-fi lives around 70 to 90").changed() {
                             p.bpm.set(bpm);
                         }
                         let mut sw = p.swing.get();
                         ui.label(RichText::new("Swing").size(13.0).color(warm));
-                        if ui.add(egui::Slider::new(&mut sw, 0.0..=1.0).show_value(false)).changed() {
+                        if ui.add(egui::Slider::new(&mut sw, 0.0..=1.0).show_value(false)).on_hover_text("Swing: from straight to lazy and laid back").changed() {
                             p.swing.set(sw);
                         }
                     });
@@ -215,10 +215,10 @@ impl App {
                         let _ = self.tx.send(Cmd::LoopButton);
                     }
                     ui.horizontal(|ui| {
-                        if st != lstate::EMPTY && ui.button("■ Stop loop").clicked() {
+                        if st != lstate::EMPTY && ui.button("■ Stop loop").on_hover_text("Stop the loop (it's kept: play it again any time)").clicked() {
                             let _ = self.tx.send(Cmd::LoopStop);
                         }
-                        if st != lstate::EMPTY && ui.button("✕ Clear").clicked() {
+                        if st != lstate::EMPTY && ui.button("✕ Clear").on_hover_text("Throw the loop away").clicked() {
                             let _ = self.tx.send(Cmd::LoopClear);
                         }
                     });
@@ -253,7 +253,7 @@ impl App {
                 let mut pick = None;
                 egui::ComboBox::from_id_salt("cozy_sound").selected_text(self.preset_name((sounds::LOFI_BANK, cur as i32))).width(170.0).show_ui(ui, |ui| {
                     for i in 0..crate::analog::LOFI.len() {
-                        if ui.selectable_label(i == cur, self.preset_name((sounds::LOFI_BANK, i as i32))).clicked() {
+                        if ui.selectable_label(i == cur, self.preset_name((sounds::LOFI_BANK, i as i32))).on_hover_text("Play the keys with this lo-fi sound").clicked() {
                             pick = Some(i);
                         }
                     }

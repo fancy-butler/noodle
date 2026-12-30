@@ -267,7 +267,7 @@ impl App {
                             ui.painter().rect_filled(r, 3.0, col);
                             ui.label(RichText::new(ex.name).size(16.0).strong());
                             let playing = self.orn_play.ex.load(Relaxed) == id;
-                            if ui.button(if playing { "■ Stop" } else { "▶ Hear it" }).clicked() {
+                            if ui.button(if playing { "■ Stop" } else { "▶ Hear it" }).on_hover_text("Hear the ornament").clicked() {
                                 if playing {
                                     self.orn_play.gen.fetch_add(1, Relaxed);
                                     self.orn_play.ex.store(-1, Relaxed);

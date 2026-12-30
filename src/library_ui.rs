@@ -169,7 +169,7 @@ impl App {
                     let c = self.set_cur;
                     self.set_match_all(c);
                 }
-                if ui.small_button("🗑 Delete set").clicked() {
+                if ui.small_button("🗑 Delete set").on_hover_text("Delete this set (the tunes stay in your library)").clicked() {
                     self.sets.remove(self.set_cur);
                     self.set_cur = 0;
                     self.set_play = None;
@@ -210,7 +210,7 @@ impl App {
             ui.label(RichText::new("Paste the setlist (the tune names, one per line). Noodle looks each one up in your files (charts, MuseScore, MIDI), the klezmer collection and The Session.").size(12.0).color(text_dim()));
             ui.add(egui::TextEdit::multiline(&mut self.set_paste).desired_rows(8).desired_width(f32::INFINITY).hint_text("Setlist for Nov. 18th!\nFirst Set:\nGoldenshteyn Freylekhs No. 17\nAi Raci Ku Ne Draci\n…"));
             ui.horizontal(|ui| {
-                let make = ui.add(egui::Button::new(RichText::new("Make the set").strong().color(Color32::BLACK)).fill(GOOD)).clicked();
+                let make = ui.add(egui::Button::new(RichText::new("Make the set").strong().color(Color32::BLACK)).fill(GOOD)).on_hover_text("Make the set from these tunes").clicked();
                 if make && self.set_paste.trim().is_empty() {
                     self.song_err = Some("The setlist box is empty: click in it and paste (Ctrl+V), then Make the set".into());
                 }
@@ -228,7 +228,7 @@ impl App {
                     self.song_err = None;
                     self.song_note = Some(format!("✓ Set made: {}", self.sets[c].name));
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.button("Cancel").on_hover_text("Don't make the set").clicked() {
                     self.set_pasting = false;
                 }
                 if let Some(e) = &self.song_err {
@@ -303,10 +303,10 @@ impl App {
                         if ui.small_button("✕").on_hover_text("Take it out of the set").clicked() {
                             remove = Some(i);
                         }
-                        if ui.small_button("▼").clicked() && i + 1 < n_items {
+                        if ui.small_button("▼").on_hover_text("Move it down the set").clicked() && i + 1 < n_items {
                             swap = Some((i, i + 1));
                         }
-                        if ui.small_button("▲").clicked() && i > 0 {
+                        if ui.small_button("▲").on_hover_text("Move it up the set").clicked() && i > 0 {
                             swap = Some((i - 1, i));
                         }
                         if ui.small_button("🔍").on_hover_text("Choose the chart for this tune").clicked() {
@@ -327,7 +327,7 @@ impl App {
                             ui.label(RichText::new("Nothing by that name in your files or the collections.").size(11.5).color(text_dim()));
                         }
                         for (_, label, src) in cands {
-                            if ui.selectable_label(it.source.as_ref() == Some(&src), label).clicked() {
+                            if ui.selectable_label(it.source.as_ref() == Some(&src), label).on_hover_text("Play this version").clicked() {
                                 find_pick = Some((i, src));
                             }
                         }
@@ -368,7 +368,7 @@ impl App {
                 let opener = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
                 let _ = std::process::Command::new(opener).arg(&dir).spawn();
             }
-            if ui.button("↻ Rescan").clicked() {
+            if ui.button("↻ Rescan").on_hover_text("Look through your folders for new tunes again").clicked() {
                 self.song_files = sounds::find_songs();
             }
         });
@@ -506,7 +506,7 @@ impl App {
             }); }
             ui.horizontal(|ui| {
                 for (t, n) in [(5u8, "🗂 Sets".to_string()), (4u8, "📁 My files".to_string()), (0, "☘ The Session".to_string()), (3, format!("🎻 {}", crate::collections::SOURCES[0].tab)), (6, format!("♫ {}", crate::collections::SOURCES[1].tab)), (1, "✎ Paste ABC or jianpu".to_string())] {
-                    if ui.selectable_label(self.tune_tab == t, RichText::new(n).size(14.0)).clicked() {
+                    if ui.selectable_label(self.tune_tab == t, RichText::new(n).size(14.0)).on_hover_text("Show this part of the library").clicked() {
                         self.tune_tab = t;
                     }
                 }
@@ -548,7 +548,7 @@ impl App {
                         }
                     });
                     ui.horizontal(|ui| {
-                        if ui.button("▶ Load").clicked() {
+                        if ui.button("▶ Load").on_hover_text("Load it to play along").clicked() {
                             let tunes = if crate::jianpu::looks_like(&self.abc_paste) {
                                 match crate::jianpu::to_abc(&self.abc_paste) {
                                     Ok(a) => {
@@ -571,7 +571,7 @@ impl App {
                                 load = Some(t.text.clone());
                             }
                         }
-                        if ui.button("Clear").clicked() {
+                        if ui.button("Clear").on_hover_text("Clear the search").clicked() {
                             self.abc_paste.clear();
                         }
                     });
@@ -589,7 +589,7 @@ impl App {
                 2 => {
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         for t in &self.abc_file {
-                            if ui.selectable_label(false, &t.title).clicked() {
+                            if ui.selectable_label(false, &t.title).on_hover_text("Load this tune").clicked() {
                                 load = Some(t.text.clone());
                             }
                         }
@@ -625,18 +625,18 @@ impl App {
                                 }
                             });
                             card(ui, &format!("🎻 {}", crate::collections::SOURCES[0].tab), "A klezmer tune collection, ready to play along with.", &mut |ui| {
-                                if ui.button("Open it").clicked() {
+                                if ui.button("Open it").on_hover_text("Open it").clicked() {
                                     go_klez = true;
                                 }
                             });
                             card(ui, "📁 Your own", "MIDI, ABC, MusicXML, MuseScore and PDF charts — your jam's setlist, your teacher's tunes. Drop them on the window, or add a folder.", &mut |ui| {
-                                if ui.button("Open My files").clicked() {
+                                if ui.button("Open My files").on_hover_text("Open the folder with your own files").clicked() {
                                     go_files = true;
                                 }
                             });
                             let mut go_rec = false;
                             card(ui, "🎧 A recording or YouTube link", "Learn it by ear: slow it down, loop the hard bit, and have Noodle write the melody down with chords.", &mut |ui| {
-                                if ui.button("Open a recording").clicked() {
+                                if ui.button("Open a recording").on_hover_text("Open a recording to slow down and loop").clicked() {
                                     go_rec = true;
                                 }
                             });
@@ -695,7 +695,7 @@ impl App {
                                         let t = &book.tunes[i];
                                         let key = t.settings.first().map(|s| session::pretty_mode(&s.mode)).unwrap_or_default();
                                         let sel = self.tune_sel == Some(i);
-                                        let r = ui.selectable_label(sel, RichText::new(format!("{}   ·  {} · {}", session::display_name(&t.name), t.kind, key)));
+                                        let r = ui.selectable_label(sel, RichText::new(format!("{}   ·  {} · {}", session::display_name(&t.name), t.kind, key))).on_hover_text("Pick this tune (its versions show alongside)");
                                         if r.clicked() {
                                             self.tune_sel = Some(i);
                                             self.tune_setting = 0;
@@ -723,7 +723,7 @@ impl App {
                                             ui.selectable_value(&mut self.tune_setting, k, format!("Setting {} · {} · {}", k + 1, session::pretty_mode(&st.mode), st.by));
                                         }
                                     });
-                                    if ui.button(RichText::new("▶ Load").size(15.0)).clicked() {
+                                    if ui.button(RichText::new("▶ Load").size(15.0)).on_hover_text("Load it to play along").clicked() {
                                         load = Some(t.abc(si));
                                     }
                                 });
@@ -735,7 +735,7 @@ impl App {
                         });
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(format!("Tunes from The Session, shared by its community · data to {}", book.updated)).size(11.0).color(text_dim()));
-                            if ui.small_button("↻ Update").clicked() {
+                            if ui.small_button("↻ Update").on_hover_text("Get the newest copy of this collection").clicked() {
                                 self.tunes.start(true, ctx.clone());
                             }
                             ui.hyperlink_to(RichText::new("♥ Support The Session").size(11.0), "https://thesession.org/donate");
@@ -775,7 +775,7 @@ impl App {
                 }
                 ui.label(src.blurb);
                 ui.label(RichText::new(format!("Noodle downloads the tune files ({}) into\n{}", src.size, coll::dir(src).display())).size(12.0).color(text_dim()));
-                if ui.button(RichText::new(src.button).size(15.0)).clicked() {
+                if ui.button(RichText::new(src.button).size(15.0)).on_hover_text("Get this collection").clicked() {
                     lo.start(src, true, ctx.clone());
                 }
             }
@@ -791,7 +791,7 @@ impl App {
                     return None;
                 };
                 ui.horizontal(|ui| {
-                    if ui.add(egui::TextEdit::singleline(&mut self.coll_q).hint_text(format!("🔍 search {} {}…", book.tunes.len(), src.noun)).desired_width(300.0)).changed() {
+                    if ui.add(egui::TextEdit::singleline(&mut self.coll_q).hint_text(format!("🔍 search {} {}…", book.tunes.len(), src.noun)).desired_width(300.0)).on_hover_text("Search by name, key or type").changed() {
                         self.coll_sel = None;
                     }
                     let kl = if self.coll_kind.is_empty() { "All types".to_string() } else if self.coll_kind == "★" { "★ Well known".to_string() } else { cap(&self.coll_kind) };
@@ -831,7 +831,7 @@ impl App {
                                     Some(_) => format!("★ {}{} · {}", t.name, kind, key),
                                     None => format!("{}{} · {}", t.name, kind, key),
                                 };
-                                let r = ui.selectable_label(self.coll_sel == Some(i), label);
+                                let r = ui.selectable_label(self.coll_sel == Some(i), label).on_hover_text("Pick this tune");
                                 if r.clicked() {
                                     self.coll_sel = Some(i);
                                     self.coll_ver = 0;
@@ -867,7 +867,7 @@ impl App {
                                     }
                                 });
                             }
-                            if ui.button(RichText::new("▶ Load").size(15.0)).clicked() {
+                            if ui.button(RichText::new("▶ Load").size(15.0)).on_hover_text("Load it to play along").clicked() {
                                 load = Some(v.text.clone());
                             }
                             // jianpu or ABC under it (the Chinese songs default to jianpu)
@@ -882,7 +882,7 @@ impl App {
                             self.coll_jp = Some((key, crate::jianpu::from_abc(&v.text).unwrap_or_default()));
                         }
                         let shown = if jp { self.coll_jp.as_ref().map(|c| c.1.clone()).unwrap_or_default() } else { v.text.clone() };
-                        if jp && ui.small_button("📋 Copy jianpu").clicked() {
+                        if jp && ui.small_button("📋 Copy jianpu").on_hover_text("Copy the tune as jianpu (numbered notation)").clicked() {
                             ui.ctx().copy_text(shown.clone());
                         }
                         egui::ScrollArea::vertical().id_salt("coll_abc").max_height(avail - 110.0).show(ui, |ui| {
@@ -892,7 +892,7 @@ impl App {
                 });
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(format!("{} · {} files", src.credit, book.files)).size(11.0).color(text_dim()));
-                    if ui.small_button("↻ Update").clicked() {
+                    if ui.small_button("↻ Update").on_hover_text("Get the newest copy of this collection").clicked() {
                         lo.start(src, true, ctx.clone());
                     }
                     ui.hyperlink_to(RichText::new("Collection home").size(11.0), src.home);
@@ -1047,7 +1047,7 @@ impl App {
                             }
                             _ if installed => {
                                 let path = packs::installed_path(p);
-                                if ui.add(egui::Button::new(RichText::new("▶ Play").color(Color32::BLACK)).fill(GOOD)).clicked() {
+                                if ui.add(egui::Button::new(RichText::new("▶ Play").color(Color32::BLACK)).fill(GOOD)).on_hover_text("Play it").clicked() {
                                     if matches!(p.src, packs::Src::Sf2(..)) {
                                         sf = Some(path.clone());
                                     } else {
@@ -1062,7 +1062,7 @@ impl App {
                                 }
                             }
                             _ => {
-                                if ui.button("⬇ Get").clicked() {
+                                if ui.button("⬇ Get").on_hover_text("Download it").clicked() {
                                     self.dl.start(*p, ctx.clone());
                                 }
                             }
@@ -1138,9 +1138,9 @@ impl App {
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                again = ui.button("↻ Again").clicked();
-                faster = ui.button("⏩ Again, +5 bpm").clicked();
-                close = ui.button("Done").clicked();
+                again = ui.button("↻ Again").on_hover_text("Play it again").clicked();
+                faster = ui.button("⏩ Again, +5 bpm").on_hover_text("Again, 5 bpm faster").clicked();
+                close = ui.button("Done").on_hover_text("Finished practising this one").clicked();
             });
         });
         let from_song = name.ends_with("· song");

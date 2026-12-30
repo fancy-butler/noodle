@@ -443,7 +443,7 @@ impl App {
                         self.pocket.midi_open = !self.pocket.midi_open;
                     }
                     let on = self.pocket.sustain;
-                    if big_toggle(ui, on, "Sustain", Color32::from_rgb(0xe8, 0xb4, 0x3c), Vec2::new(96.0, 34.0)).clicked() {
+                    if big_toggle(ui, on, "Sustain", Color32::from_rgb(0xe8, 0xb4, 0x3c), Vec2::new(96.0, 34.0)).on_hover_text("Hold the notes after you let go").clicked() {
                         self.pocket.sustain = !on;
                         let _ = self.tx.send(Cmd::Midi([0xB0, 64, if self.pocket.sustain { 127 } else { 0 }]));
                     }
@@ -457,7 +457,7 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.heading("Shape the sound");
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add(egui::Button::new(RichText::new("Done").size(15.0)).min_size(Vec2::new(90.0, 36.0))).clicked() {
+                            if ui.add(egui::Button::new(RichText::new("Done").size(15.0)).min_size(Vec2::new(90.0, 36.0))).on_hover_text("Finished").clicked() {
                                 self.pocket.shape_open = false;
                             }
                         });
@@ -473,7 +473,7 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.heading("MIDI");
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add(egui::Button::new(RichText::new("Done").size(15.0)).min_size(Vec2::new(90.0, 36.0))).clicked() {
+                            if ui.add(egui::Button::new(RichText::new("Done").size(15.0)).min_size(Vec2::new(90.0, 36.0))).on_hover_text("Finished").clicked() {
                                 self.pocket.midi_open = false;
                             }
                         });
@@ -607,7 +607,7 @@ impl App {
     fn pocket_arp(&mut self, ui: &mut egui::Ui) {
         let col = Color32::from_rgb(0x4f, 0xc8, 0xff);
         let p = self.p.clone();
-        let pick = |ui: &mut egui::Ui, on: bool, l: &str| ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(on).min_size(Vec2::new(0.0, 32.0))).clicked();
+        let pick = |ui: &mut egui::Ui, on: bool, l: &str| ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(on).min_size(Vec2::new(0.0, 32.0))).on_hover_text(format!("Arpeggiator: {l}")).clicked();
         ui.horizontal_wrapped(|ui| {
             let on = self.s.pocket_arp;
             if big_toggle(ui, on, if on { "ARP ON" } else { "ARP OFF" }, col, Vec2::new(100.0, 32.0)).on_hover_text("The arpeggiator plays here, on the Arp tab only; the other tabs play plain notes").clicked() {
@@ -651,7 +651,7 @@ impl App {
             ui.separator();
             ui.label(RichText::new("Gate").size(14.0).color(text_dim()));
             let mut g = p.arp_gate.get();
-            if ui.add(egui::Slider::new(&mut g, 0.05..=1.0).show_value(false)).changed() {
+            if ui.add(egui::Slider::new(&mut g, 0.05..=1.0).show_value(false)).on_hover_text("How loud").changed() {
                 p.arp_gate.set(g);
             }
             ui.separator();
@@ -717,7 +717,7 @@ impl App {
                         let b = egui::Button::new(RichText::new(*name).size(15.0).color(if on { Color32::BLACK } else { fg() }))
                             .fill(if on { orange } else { card_hi() })
                             .min_size(Vec2::new(92.0, h));
-                        if ui.add(b).clicked() && !on {
+                        if ui.add(b).on_hover_text("Go to this part of Noodle").clicked() && !on {
                             self.pocket_tab(*t);
                         }
                     }
@@ -732,7 +732,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.heading("What do you want to play?");
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new("Close").size(15.0)).min_size(Vec2::new(90.0, 36.0))).clicked() {
+                    if ui.add(egui::Button::new(RichText::new("Close").size(15.0)).min_size(Vec2::new(90.0, 36.0))).on_hover_text("Close").clicked() {
                         self.pocket.gallery = false;
                     }
                 });
@@ -838,23 +838,23 @@ impl App {
 
     fn pocket_oct_row(&mut self, ui: &mut egui::Ui) {
         let b = |s: &str| egui::Button::new(RichText::new(s).size(18.0)).min_size(Vec2::new(46.0, 34.0));
-        if ui.add(b("−")).clicked() {
+        if ui.add(b("−")).on_hover_text("Down an octave").clicked() {
             self.s.pocket_base = self.s.pocket_base.saturating_sub(12).max(24);
         }
         ui.label(RichText::new(theory::note_name_oct(self.s.pocket_base)).size(18.0).strong());
-        if ui.add(b("+")).clicked() {
+        if ui.add(b("+")).on_hover_text("Up an octave").clicked() {
             self.s.pocket_base = (self.s.pocket_base + 12).min(96);
         }
         ui.separator();
         for (r, l) in [(1u8, "One row"), (2, "Two rows")] {
-            if ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(self.s.pocket_rows == r).min_size(Vec2::new(0.0, 34.0))).clicked() {
+            if ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(self.s.pocket_rows == r).min_size(Vec2::new(0.0, 34.0))).on_hover_text("One row of keys, or two (two octaves at once)").clicked() {
                 self.s.pocket_rows = r;
             }
         }
         ui.separator();
         // all the keys, or only the scale's notes (or the chords built on them) — accompaniment in any mode
         for (v, l) in [(0u8, "All keys"), (1, "Scale notes"), (2, "Scale chords")] {
-            if ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(self.s.pocket_scale == v).min_size(Vec2::new(0.0, 34.0))).clicked() && self.s.pocket_scale != v {
+            if ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(self.s.pocket_scale == v).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Every key, only the scale's notes, or a chord on each note of the scale").clicked() && self.s.pocket_scale != v {
                 self.pocket_release_all();
                 self.s.pocket_scale = v;
             }
@@ -866,7 +866,7 @@ impl App {
         if self.s.pocket_scale > 0 {
             ui.separator();
             for (v, l) in [(0u8, "🎹 Keys"), (1, "◯ Buttons")] {
-                if ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(self.s.pocket_scale_look == v).min_size(Vec2::new(0.0, 34.0))).clicked() && self.s.pocket_scale_look != v {
+                if ui.add(egui::Button::new(RichText::new(l).size(14.0)).selected(self.s.pocket_scale_look == v).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Show the scale as piano keys or as round buttons").clicked() && self.s.pocket_scale_look != v {
                     self.pocket_release_all();
                     self.s.pocket_scale_look = v;
                 }
@@ -1081,12 +1081,12 @@ impl App {
                 }
             });
             for (m, l) in [(false, "Major"), (true, "Minor")] {
-                if ui.add(egui::Button::new(RichText::new(l).size(15.0)).selected(self.s.pads_src == 0 && self.s.pads_minor == m).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                if ui.add(egui::Button::new(RichText::new(l).size(15.0)).selected(self.s.pads_src == 0 && self.s.pads_minor == m).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Major or minor chords on the pads").clicked() {
                     self.s.pads_minor = m;
                     self.s.pads_src = 0;
                 }
             }
-            if ui.add(egui::Button::new(RichText::new("7ths").size(15.0)).selected(self.s.pads_sevenths).min_size(Vec2::new(0.0, 34.0))).clicked() {
+            if ui.add(egui::Button::new(RichText::new("7ths").size(15.0)).selected(self.s.pads_sevenths).min_size(Vec2::new(0.0, 34.0))).on_hover_text("Add the 7th to each chord").clicked() {
                 self.s.pads_sevenths = !self.s.pads_sevenths;
             }
             ui.separator();

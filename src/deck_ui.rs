@@ -150,7 +150,7 @@ impl App {
                         let to = if p.deck_loop.load(Relaxed) { p.deck_loop_a.load(Relaxed) as usize } else { 0 };
                         let _ = self.tx.send(Cmd::Deck(DeckMsg::Seek(to)));
                     }
-                    if big_toggle(ui, playing, if playing { "■ STOP" } else { "▶ PLAY" }, GOOD, Vec2::new(90.0, 32.0) * k).clicked() {
+                    if big_toggle(ui, playing, if playing { "■ STOP" } else { "▶ PLAY" }, GOOD, Vec2::new(90.0, 32.0) * k).on_hover_text("Play or stop the deck").clicked() {
                         p.deck_play.store(!playing, Relaxed);
                         if playing {
                             p.deck_rec.store(false, Relaxed);
@@ -220,7 +220,7 @@ impl App {
                         p.deck_speed.set(s);
                     }
                     for (l, v) in [("◀ Reverse", -1.0f32), ("½", 0.5), ("1×", 1.0), ("2×", 2.0)] {
-                        if ui.add(egui::Button::new(RichText::new(l).size(13.0 * k)).selected((speed - v).abs() < 0.01)).clicked() {
+                        if ui.add(egui::Button::new(RichText::new(l).size(13.0 * k)).selected((speed - v).abs() < 0.01)).on_hover_text("Playback speed (the pitch follows, like a turntable)").clicked() {
                             p.deck_speed.set(v);
                         }
                     }

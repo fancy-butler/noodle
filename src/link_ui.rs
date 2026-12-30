@@ -54,7 +54,7 @@ impl App {
         let to = self.s.midi_out_to.clone();
         let mut pick: Option<String> = None;
         ui.horizontal_wrapped(|ui| {
-            if big_toggle(ui, to.is_empty(), "Only this phone", Color32::from_rgb(0xff, 0x8c, 0x2a), Vec2::new(0.0, 38.0)).clicked() {
+            if big_toggle(ui, to.is_empty(), "Only this phone", Color32::from_rgb(0xff, 0x8c, 0x2a), Vec2::new(0.0, 38.0)).on_hover_text("Play the sounds on this phone").clicked() {
                 pick = Some(String::new());
             }
             let mut outs = crate::platform::midi_outs();
@@ -66,7 +66,7 @@ impl App {
             }
             for o in outs {
                 let t = format!("dev:{o}");
-                if big_toggle(ui, to == t, &format!("🎹 {o}"), Color32::from_rgb(0xff, 0x8c, 0x2a), Vec2::new(0.0, 38.0)).clicked() {
+                if big_toggle(ui, to == t, &format!("🎹 {o}"), Color32::from_rgb(0xff, 0x8c, 0x2a), Vec2::new(0.0, 38.0)).on_hover_text("Send what you play to this MIDI device").clicked() {
                     pick = Some(t);
                 }
             }
@@ -77,7 +77,7 @@ impl App {
                 }
             }
             for (n, t) in nets {
-                if big_toggle(ui, to == t, &format!("💻 Noodle on {n}"), Color32::from_rgb(0xff, 0x8c, 0x2a), Vec2::new(0.0, 38.0)).clicked() {
+                if big_toggle(ui, to == t, &format!("💻 Noodle on {n}"), Color32::from_rgb(0xff, 0x8c, 0x2a), Vec2::new(0.0, 38.0)).on_hover_text("Play this Noodle from the phone, over Wi-Fi").clicked() {
                     pick = Some(t);
                 }
             }
@@ -114,7 +114,7 @@ impl App {
         ui.add_space(12.0);
         ui.heading("Phones");
         let mut on = self.s.link_listen;
-        if ui.checkbox(&mut on, "Let Noodle on a phone play this Noodle over Wi-Fi").changed() {
+        if ui.checkbox(&mut on, "Let Noodle on a phone play this Noodle over Wi-Fi").on_hover_text("Allow a phone running Noodle on the same Wi-Fi to play this one").changed() {
             self.s.link_listen = on;
             crate::link::LISTEN.store(on, Relaxed);
         }

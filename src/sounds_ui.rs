@@ -27,7 +27,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(RichText::new("YOUR BANK").size(11.0).color(text_dim()));
             for (i, l) in ["A", "B", "C"].iter().enumerate() {
-                if ui.add(egui::Button::new(RichText::new(*l).size(14.0)).selected(self.s.quick_bank == i as u8).min_size(Vec2::new(30.0, 26.0))).clicked() {
+                if ui.add(egui::Button::new(RichText::new(*l).size(14.0)).selected(self.s.quick_bank == i as u8).min_size(Vec2::new(30.0, 26.0))).on_hover_text("Your bank of quick sounds: three sets to switch between").clicked() {
                     self.s.quick_bank = i as u8;
                 }
             }
@@ -42,7 +42,7 @@ impl App {
                 let empty = slot.0 < 0;
                 let name = if empty { "+".to_string() } else { self.preset_name(slot) };
                 let on = !empty && slot == cur;
-                let r = ui.add(egui::Button::new(RichText::new(&name).size(15.0).color(if on { Color32::BLACK } else if empty { text_dim() } else { fg() })).fill(if on { YOURS } else { card_hi() }).min_size(Vec2::new(w, 40.0)).truncate());
+                let r = ui.add(egui::Button::new(RichText::new(&name).size(15.0).color(if on { Color32::BLACK } else if empty { text_dim() } else { fg() })).fill(if on { YOURS } else { card_hi() }).min_size(Vec2::new(w, 40.0)).truncate()).on_hover_text(if empty { "An empty slot: click to keep the sound you have now here" } else { "Play this sound (right-click or long-press to empty the slot)" });
                 if r.long_touched() || r.secondary_clicked() {
                     self.s.quick[b * 8 + k] = (-1, -1);
                 } else if r.clicked() {
@@ -149,7 +149,7 @@ impl App {
                 // the keys keep playing while the list is open (to hear each sound); click the box to search
                 let te = egui::TextEdit::singleline(&mut self.sound_search).id(search_id).hint_text("🔍 Search all sounds (the keys play while it's not)").desired_width(f32::INFINITY).font(FontId::proportional(16.0));
                 let resp = ui.add(te);
-                if layer && self.p.mode.load(Relaxed) == 1 && ui.button("✕ No layer: just the one sound").clicked() {
+                if layer && self.p.mode.load(Relaxed) == 1 && ui.button("✕ No layer: just the one sound").on_hover_text("Play just the main sound, no layer").clicked() {
                     self.p.mode.store(0, Relaxed);
                     self.browser = None;
                 }
@@ -168,7 +168,7 @@ impl App {
                 ui.horizontal_wrapped(|ui| {
                     let chips = ["All", "★ Favourites", "Recent", "My sounds"];
                     for (i, c) in chips.iter().enumerate().map(|(i, c)| (i as u8, *c)).chain(CHIPS.iter().enumerate().map(|(i, c)| (i as u8 + 4, c.0))) {
-                        if ui.add(egui::Button::new(RichText::new(c).size(14.0)).selected(self.s.chip == i).min_size(Vec2::new(0.0, 28.0))).clicked() {
+                        if ui.add(egui::Button::new(RichText::new(c).size(14.0)).selected(self.s.chip == i).min_size(Vec2::new(0.0, 28.0))).on_hover_text("Only show these sounds").clicked() {
                             self.s.chip = i;
                         }
                     }
@@ -262,7 +262,7 @@ impl App {
                             Some(st) => Self::styled_row(ui, &name, sel, st),
                             None => {
                                 let label = if bank == sounds::MY_BANK || bank >= sounds::SAMPLE_BANK { name.clone() } else { format!("{:03}  {}{}", prog + 1, name, if bank > 0 { format!("  (bank {bank})") } else { String::new() }) };
-                                ui.add(egui::Button::new(RichText::new(label).size(15.0)).selected(sel).frame(sel).min_size(Vec2::new(0.0, 28.0))).clicked()
+                                ui.add(egui::Button::new(RichText::new(label).size(15.0)).selected(sel).frame(sel).min_size(Vec2::new(0.0, 28.0))).on_hover_text("Play with this sound").clicked()
                             }
                         };
                     });

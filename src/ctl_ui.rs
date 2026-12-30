@@ -162,7 +162,7 @@ impl App {
                 if ui.small_button("🖼 Photo…").on_hover_text("A photo of your device behind the drawing, to line the controls up with").clicked() {
                     crate::pick::request(crate::pick::Kind::DevicePhoto, "A photo of your controller", "Pictures", &["png", "jpg", "jpeg"], false);
                 }
-                if self.s.ctl_layout.photo.is_some() && ui.small_button("✕ photo").clicked() {
+                if self.s.ctl_layout.photo.is_some() && ui.small_button("✕ photo").on_hover_text("Take the photo away (the drawing stays)").clicked() {
                     self.s.ctl_layout.photo = None;
                 }
                 ui.add(egui::TextEdit::singleline(&mut self.s.ctl_layout.name).desired_width(140.0).hint_text("its name"));
@@ -267,17 +267,17 @@ impl App {
                 if let Some(i) = hover_i {
                     resp.context_menu(|ui| {
                         for (k, n) in ["Pad", "Knob", "Fader", "Button"].iter().enumerate() {
-                            if ui.button(*n).clicked() {
+                            if ui.button(*n).on_hover_text("Draw this control as this kind").clicked() {
                                 self.s.ctl_layout.controls[i].kind = k as u8;
                                 ui.close();
                             }
                         }
                         ui.text_edit_singleline(&mut self.s.ctl_layout.controls[i].label);
-                        if ui.button("Forget what it sends").clicked() {
+                        if ui.button("Forget what it sends").on_hover_text("Forget the note or knob it was taught (Learn teaches it again)").clicked() {
                             self.s.ctl_layout.controls[i].msg = 0;
                             ui.close();
                         }
-                        if ui.button("Take it out").clicked() {
+                        if ui.button("Take it out").on_hover_text("Remove this control from the drawing").clicked() {
                             self.s.ctl_layout.controls.remove(i);
                             ui.close();
                         }

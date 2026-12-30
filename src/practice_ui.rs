@@ -205,7 +205,7 @@ impl App {
             }
         }
         ui.horizontal_wrapped(|ui| {
-            if ui.button(RichText::new("📂 Open a recording…").size(15.0)).clicked() {
+            if ui.button(RichText::new("📂 Open a recording…").size(15.0)).on_hover_text("Open a recording to slow down and loop").clicked() {
                 crate::pick::request(crate::pick::Kind::Recording, "A recording", "Audio", &["mp3", "wav", "flac", "ogg", "m4a", "mp4", "aac"], false);
             }
             if let Some(f) = crate::pick::take(crate::pick::Kind::Recording).and_then(|v| v.into_iter().next()) {
@@ -284,7 +284,7 @@ impl App {
         let mut close = false;
         ui.horizontal(|ui| {
             ui.label(RichText::new(&t.name).size(18.0).strong());
-            close = ui.small_button("✕ Close").clicked();
+            close = ui.small_button("✕ Close").on_hover_text("Close the recording").clicked();
         });
         if close {
             let _ = self.tx.send(Cmd::Practice(Prac::Unload));
@@ -356,13 +356,13 @@ impl App {
             if ui.button(RichText::new("⏮").size(18.0)).on_hover_text("Back to the start (of the loop)").clicked() {
                 let _ = self.tx.send(Cmd::Practice(Prac::Seek(back_to)));
             }
-            if ui.button(RichText::new("−5 s").size(14.0)).clicked() {
+            if ui.button(RichText::new("−5 s").size(14.0)).on_hover_text("Back 5 seconds").clicked() {
                 let _ = self.tx.send(Cmd::Practice(Prac::Seek((pos - 5.0).max(0.0))));
             }
-            if big_toggle(ui, playing, if playing { "⏸ PAUSE" } else { "▶ PLAY" }, GOOD, Vec2::new(110.0, 34.0)).clicked() {
+            if big_toggle(ui, playing, if playing { "⏸ PAUSE" } else { "▶ PLAY" }, GOOD, Vec2::new(110.0, 34.0)).on_hover_text("Play or pause").clicked() {
                 let _ = self.tx.send(Cmd::Practice(Prac::Play(!playing)));
             }
-            if ui.button(RichText::new("+5 s").size(14.0)).clicked() {
+            if ui.button(RichText::new("+5 s").size(14.0)).on_hover_text("On 5 seconds").clicked() {
                 let _ = self.tx.send(Cmd::Practice(Prac::Seek((pos + 5.0).min(total))));
             }
             ui.separator();
@@ -394,13 +394,13 @@ impl App {
             ui.label(RichText::new("Speed").color(text_dim()));
             let mut changed = false;
             for v in [0.5f32, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0] {
-                if ui.selectable_label((self.s.prac_speed - v).abs() < 0.001, format!("{:.0}%", v * 100.0)).clicked() {
+                if ui.selectable_label((self.s.prac_speed - v).abs() < 0.001, format!("{:.0}%", v * 100.0)).on_hover_text("Play at this speed (the pitch stays)").clicked() {
                     self.s.prac_speed = v;
                     changed = true;
                 }
             }
             ui.spacing_mut().slider_width = 220.0;
-            if ui.add(egui::Slider::new(&mut self.s.prac_speed, 0.25..=1.5).step_by(0.01).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))).changed() {
+            if ui.add(egui::Slider::new(&mut self.s.prac_speed, 0.25..=1.5).step_by(0.01).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))).on_hover_text("Play speed (the pitch stays)").changed() {
                 changed = true;
             }
             if changed {
@@ -410,7 +410,7 @@ impl App {
             ui.separator();
             ui.label(RichText::new("Level").color(text_dim()));
             let mut v = self.p.prac_vol.get();
-            if ui.add(egui::Slider::new(&mut v, 0.0..=1.5).show_value(false)).changed() {
+            if ui.add(egui::Slider::new(&mut v, 0.0..=1.5).show_value(false)).on_hover_text("How loud the recording is").changed() {
                 self.p.prac_vol.set(v);
             }
         });
