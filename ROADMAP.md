@@ -27,7 +27,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Controllers
 
-- **See your controller on screen.** (Done in 0.142.0: drawing, SMC-PAD, Learn, photo. Still to do: more built-in layouts, sharing layouts, lighting the device's own pads.) A drawing of the connected device showing every pad, knob, fader and key, each labelled with what it's assigned to, lighting up as you use it.
+- **See your controller on screen.** (Done in 0.142.0: drawing, SMC-PAD, Learn, photo. 0.147.0: MiniLab 3, Chocolate and Traktor S4 layouts, layouts saved and opened as files. Still to do: lighting the device's own pads.) A drawing of the connected device showing every pad, knob, fader and key, each labelled with what it's assigned to, lighting up as you use it.
 - **Layouts:** there's no open database of controller *layouts* with pictures. midi.guide (CC-BY) documents what synths *receive*, and Mixxx's mappings cover DJ controllers. So:
   - built-in layouts for the devices we have, **M-Vave SMC-PAD first**: 16 velocity/aftertouch RGB pads (4×4), 8 endless encoders, 5 buttons, the Shift functions printed on the pads (transpose, octave, swing, latch, tap tempo, note repeat…). Its default notes and CCs aren't published, so the drawing learns them from the device the first time it's touched. Then the Chocolate foot controller, MiniLab 3, Push 1, Traktor S4
   - the pads light the SMC-PAD's own RGB pads back in Noodle's colours where the device accepts it (to find out on the real thing)
@@ -48,6 +48,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.147.0: controller drawings of the Arturia MiniLab 3 (taught already, from its factory messages), the M-Vave Chocolate and the Traktor Kontrol S4; crossfaders, footswitches and jog wheels; 💾 Save / 📂 Open layouts as files to share
 - 0.146.0: tooltips on every button, mode and choice across Noodle, and every knob says what it does
 - 0.145.0: Ear: 🔀 Daily mix (15 questions across the drills, weighted to what you miss, today and on other days); the tunes that start each interval, the old ones playable from the question's note; tooltips on every drill, level, style and answer
 - 0.144.0: breakaway modules: ↗ on any rack device's faceplate pops it into a window of its own; closing the window (or ↙ above the rack) puts it back; popped devices stay popped next time

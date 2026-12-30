@@ -31,6 +31,8 @@ pub enum Kind {
     TuneList,
     /// Controller → a photo of the device
     DevicePhoto,
+    /// Controller → a layout someone shared (.json)
+    CtlLayout,
 }
 
 impl Kind {
@@ -38,7 +40,7 @@ impl Kind {
         self as i32
     }
     pub fn from_id(i: i32) -> Option<Kind> {
-        [Kind::Tunes, Kind::Recordings, Kind::Recording, Kind::JianpuPage, Kind::Camera, Kind::Syx, Kind::Chords, Kind::TuneList, Kind::DevicePhoto].into_iter().find(|k| k.id() == i)
+        [Kind::Tunes, Kind::Recordings, Kind::Recording, Kind::JianpuPage, Kind::Camera, Kind::Syx, Kind::Chords, Kind::TuneList, Kind::DevicePhoto, Kind::CtlLayout].into_iter().find(|k| k.id() == i)
     }
 }
 
