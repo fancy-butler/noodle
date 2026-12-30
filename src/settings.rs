@@ -297,6 +297,8 @@ pub struct Settings {
     pub groove_trk: bool,
     /// the tracker in a window of its own (not in the rack)
     pub trk_window: bool,
+    /// rack devices popped out into windows of their own (their ids)
+    pub popped: Vec<u8>,
     /// while the song plays: jump to the place it's at (orders) and keep its row in view (pattern)
     pub trk_follow_ord: bool,
     pub trk_follow_pat: bool,
@@ -754,6 +756,7 @@ impl Default for Settings {
             show_groove: true,
             groove_trk: false,
             trk_window: false,
+            popped: Vec::new(),
             trk_follow_ord: true,
             trk_follow_pat: true,
             show_bass: true,

@@ -9,7 +9,7 @@ Rules that don't change: no paywalls, no ads, no accounts; features on the phone
 
 ## Standalone modes
 
-- **Breakaway modules.** Any Synth-rack module can pop out into its own full window/screen (and its own phone tab). The **tracker** does (0.135.0); the others next. The rack stays for people who like everything at once; a module that's broken away isn't drawn in the rack.
+- **Breakaway modules.** Any Synth-rack module can pop out into its own full window/screen (and its own phone tab). The **tracker** does (0.135.0), and every other rack device since 0.144.0 (↗ on its faceplate). Still to do: own phone tabs for the ones that haven't one. The rack stays for people who like everything at once; a module that's broken away isn't drawn in the rack.
 
 ## Tracker, after Furnace (github.com/tildearrow/furnace, GPL — fits Noodle's GPL-3.0)
 
@@ -44,6 +44,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.144.0: breakaway modules: ↗ on any rack device's faceplate pops it into a window of its own; closing the window (or ↙ above the rack) puts it back; popped devices stay popped next time
 - 0.143.0: capo on the Page's tab line (frets counted from it, "Capo n" written over the tab); 💾 Save page: the whole page as an A4 PDF cut between lines, plus a PNG, on white paper (Android: the share sheet, to save, print or send)
 - 0.142.0: your controller drawn (rack: Controller): the M-Vave SMC-PAD's layout to start from, Learn any device by touching its controls, move them into place over a photo of it, each lit as you use it with what it does in Noodle
 - 0.141.0: Learn explains itself: ear training's How-it-works card with ▶ Show me (a demonstration that answers out loud), and a how-to card on every Learn page

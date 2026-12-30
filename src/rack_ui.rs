@@ -88,6 +88,56 @@ impl App {
 
     // ---------- module cards ----------
     pub(super) fn rack_device(&mut self, ui: &mut egui::Ui, id: u8) {
+        let prev = POP_DEV.with(|d| d.replace(Some(id)));
+        self.rack_device_draw(ui, id);
+        POP_DEV.with(|d| d.set(prev));
+        if let Some(r) = POP_REQ.with(|q| q.take()) {
+            if r == 7 {
+                self.s.trk_window = true;
+            } else if !self.s.popped.contains(&r) {
+                self.s.popped.push(r);
+            }
+        }
+    }
+
+    /// Rack devices popped out (↗), each in a window of its own; closing one puts it back.
+    pub(super) fn popped_windows(&mut self, ctx: &egui::Context) {
+        if self.pocket_now || self.s.popped.is_empty() {
+            return;
+        }
+        for id in self.s.popped.clone() {
+            let name = POP_NAMES.with(|n| n.borrow().get(&id).cloned()).unwrap_or_else(|| "Device".into());
+            let title = name.split_whitespace().map(|w| { let mut c = w.chars(); c.next().map(|f| f.to_string() + &c.as_str().to_lowercase()).unwrap_or_default() }).collect::<Vec<_>>().join(" ");
+            let vb = egui::ViewportBuilder::default().with_title(format!("Noodle — {title}")).with_inner_size([940.0, 440.0]).with_min_inner_size([420.0, 200.0]);
+            let mut close = false;
+            ctx.show_viewport_immediate(egui::ViewportId::from_hash_of(("noodle_dev", id)), vb, |ctx, class| {
+                let mut body = |ui: &mut egui::Ui| {
+                    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                        let was = RACK.with(|r| r.replace(true));
+                        POP_IN_WINDOW.with(|w| w.set(true));
+                        let prev = POP_DEV.with(|d| d.replace(Some(id)));
+                        self.rack_device_draw(ui, id);
+                        POP_DEV.with(|d| d.set(prev));
+                        POP_IN_WINDOW.with(|w| w.set(false));
+                        RACK.with(|r| r.set(was));
+                    });
+                };
+                if class == egui::ViewportClass::Embedded {
+                    let mut open = true;
+                    egui::Window::new(title.clone()).id(egui::Id::new(("dev_win", id))).open(&mut open).default_size([700.0, 320.0]).show(ctx, |ui| body(ui));
+                    close = !open;
+                } else {
+                    egui::CentralPanel::default().frame(egui::Frame::new().fill(bg()).inner_margin(egui::Margin::same(8))).show(ctx, |ui| body(ui));
+                    close = ctx.input(|i| i.viewport().close_requested());
+                }
+            });
+            if close {
+                self.s.popped.retain(|x| *x != id);
+            }
+        }
+    }
+
+    fn rack_device_draw(&mut self, ui: &mut egui::Ui, id: u8) {
         match id {
             9 => self.synth_device(ui),
             0 => self.fx_card(ui),
@@ -121,6 +171,19 @@ impl App {
     /// The Synth view's rack: the synth across the top, then the smaller devices side by side
     /// in pairs (half-rack units), so nothing sits in a wide empty plate.
     pub(super) fn rack_body(&mut self, ui: &mut egui::Ui, ids: Vec<u8>, full: f32) {
+        // devices popped out into their own windows: not in the rack, a button to bring each back
+        let ids: Vec<u8> = ids.into_iter().filter(|i| !self.s.popped.contains(i)).collect();
+        if !self.s.popped.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("In their own windows:").size(11.5).color(text_dim()));
+                for id in self.s.popped.clone() {
+                    let name = POP_NAMES.with(|n| n.borrow().get(&id).cloned()).unwrap_or_else(|| format!("Device {id}"));
+                    if ui.small_button(format!("↙ {name}")).on_hover_text("Put it back in the rack").clicked() {
+                        self.s.popped.retain(|x| *x != id);
+                    }
+                }
+            });
+        }
         let gap = 6.0;
         let half = (full - gap) / 2.0;
         // a bigger rack: text and buttons grow with the knobs
