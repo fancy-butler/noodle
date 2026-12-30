@@ -14,6 +14,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
 
+#[path = "page_export.rs"]
+pub(crate) mod page_export;
 #[path = "game_screen.rs"]
 mod game_screen;
 #[path = "acc_screen.rs"]
@@ -346,6 +348,9 @@ pub struct App {
     page_from: f64,
     /// a chord being written on the page: (when, in seconds; the text; where to show the box)
     page_edit: Option<(f64, String, Pos2)>,
+    /// 📄 Page being saved as a PDF and a picture, and the note after
+    page_shot: Option<page_export::PageShot>,
+    page_saved: Option<String>,
     /// each finger's pressure, where the screen reports it (0..1)
     touch_force: std::collections::HashMap<u64, f32>,
     pocket: pocket_ui::Pocket,
@@ -1151,6 +1156,8 @@ impl App {
             page_loop: None,
             page_from: 0.0,
             page_edit: None,
+            page_shot: None,
+            page_saved: None,
             touch_force: Default::default(),
             pocket: Default::default(),
             pocket_now: false,

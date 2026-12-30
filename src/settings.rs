@@ -181,6 +181,8 @@ pub struct Settings {
     /// the Page view's tab line: an instrument (255: none) and its tuning
     pub tab_inst: u8,
     pub tab_tuning: u8,
+    /// the tab line's capo (frets written from it)
+    pub tab_capo: u8,
     /// Pocket: the instruments played lately (tab numbers, newest first), for quick switching
     pub pocket_recent: Vec<u8>,
     /// Pocket: each instrument's own sound (tab, bank, program), so the stylophone's buzz stays
@@ -680,6 +682,7 @@ impl Default for Settings {
             acc_full: false,
             tab_inst: 255,
             tab_tuning: 0,
+            tab_capo: 0,
             pocket_recent: Vec::new(),
             surf_sound: Vec::new(),
             stylo_kept: false,

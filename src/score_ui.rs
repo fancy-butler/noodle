@@ -587,6 +587,9 @@ impl App {
                 painter.line_segment([Pos2::new(right, y_s(n - 1)), Pos2::new(right, y_s(0))], Stroke::new(1.2_f32, ink.gamma_multiply(0.75)));
                 let mid = (y_s(n - 1) + y_s(0)) / 2.0;
                 painter.text(Pos2::new(left + 6.0, mid), Align2::LEFT_CENTER, "TAB", FontId::monospace((gap * 1.05).clamp(9.0, 13.0)), ink.gamma_multiply(0.8));
+                if self.s.tab_capo > 0 {
+                    painter.text(Pos2::new(left + 4.0, y_s(n - 1) - 3.0), Align2::LEFT_BOTTOM, format!("Capo {}", self.s.tab_capo), FontId::proportional((gap * 1.0).clamp(9.0, 12.0)), ink.gamma_multiply(0.8));
+                }
                 for b in song.bars.iter() {
                     let x = now_x + ((*b - pos) * px_per_s) as f32;
                     if x > clip_left && x < right && window.is_none_or(|(a, _)| *b > a + 1e-3) {
@@ -907,7 +910,9 @@ impl App {
         // (a 5-string banjo's short g string isn't fretted: tab its four long ones)
         let s: Vec<u8> = if ii == 12 { s[1..].to_vec() } else { s };
         let low = *s.iter().min()?;
-        Some((s, if low < 55 { -12 } else { 0 }))
+        // a capo raises every string: the frets are written from it
+        let capo = self.s.tab_capo.min(12);
+        Some((s.iter().map(|o| o + capo).collect(), if low < 55 { -12 } else { 0 }))
     }
 
     /// 📄 Page: the tune as printed music — whole lines of bars, its chords over them, a tab line
@@ -942,7 +947,11 @@ impl App {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         let bg = if self.s.score_dark { Color32::from_rgb(0x14, 0x17, 0x1c) } else { Color32::from_rgb(0xf3, 0xef, 0xe6) };
         child.painter().rect_filled(rect, 0.0, bg);
-        egui::ScrollArea::vertical().id_salt("page_view").auto_shrink([false, false]).show(&mut child, |ui| {
+        let mut sa = egui::ScrollArea::vertical().id_salt("page_view").auto_shrink([false, false]);
+        if let Some(sh) = &self.page_shot {
+            sa = sa.vertical_scroll_offset(sh.offset);
+        }
+        let out = sa.show(&mut child, |ui| {
             let ink = if self.s.score_dark { Color32::from_rgb(0xd6, 0xdb, 0xe3) } else { Color32::from_rgb(0x1c, 0x1c, 0x22) };
             ui.add_space(10.0);
             ui.vertical_centered(|ui| {
@@ -1014,6 +1023,7 @@ impl App {
             }
             ui.add_space(20.0);
         });
+        self.page_shot_step(ui.ctx(), out.content_size.y, out.inner_rect);
         self.page_chord_box(ui);
         // the loop: past its end, back to its start
         if let Some((la, lb)) = self.page_loop {
@@ -1023,6 +1033,70 @@ impl App {
         }
         if playing {
             ui.ctx().request_repaint();
+        }
+    }
+
+    /// 💾 Save page: start capturing the page (on paper colours, from the top).
+    pub(super) fn page_save_start(&mut self) {
+        let Some(song) = &self.song else { return };
+        let _ = self.tx.send(Cmd::SongPlay(false));
+        self.page_shot = Some(super::page_export::PageShot::new(&song.name, self.s.score_dark));
+        self.s.score_dark = false;
+        self.page_saved = Some("Saving the page…".into());
+    }
+
+    /// A frame of the capture: scroll, let the page draw, ask for a screenshot, keep its rows.
+    fn page_shot_step(&mut self, ctx: &egui::Context, content_h: f32, view: Rect) {
+        let Some(sh) = &mut self.page_shot else { return };
+        sh.content_h = content_h;
+        sh.view = view;
+        let shot = ctx.input(|i| i.raw.events.iter().find_map(|e| if let egui::Event::Screenshot { image, .. } = e { Some(image.clone()) } else { None }));
+        if let Some(img) = shot {
+            if !sh.pending {
+                return;
+            }
+            sh.pending = false;
+            if sh.take(&img, ctx.pixels_per_point()) {
+                let sh = self.page_shot.take().unwrap();
+                self.s.score_dark = sh.was_dark;
+                self.page_saved = Some(self.page_write(&sh));
+            }
+        } else if !sh.pending {
+            sh.settle += 1;
+            if sh.settle >= 3 {
+                sh.pending = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+            }
+        }
+        ctx.request_repaint();
+    }
+
+    /// The captured page written out: a PNG and an A4 PDF (on Android, handed to the share sheet).
+    fn page_write(&self, sh: &super::page_export::PageShot) -> String {
+        let img = sh.image();
+        if img.height() == 0 {
+            return "✗ Couldn't capture the page".into();
+        }
+        let pdf = super::page_export::pdf(&img);
+        #[cfg(target_os = "android")]
+        {
+            let dir = crate::platform::base_dir().cloned().unwrap_or_else(std::env::temp_dir).join("pages");
+            let _ = std::fs::create_dir_all(&dir);
+            let safe: String = sh.name.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
+            let p = dir.join(format!("{safe}.pdf"));
+            if std::fs::write(&p, &pdf).is_err() || !crate::platform::share_file(&p.to_string_lossy()) {
+                return "✗ Couldn't save the page".into();
+            }
+            return "✓ The page as a PDF: pick where it goes".into();
+        }
+        #[allow(unreachable_code)]
+        {
+            let pp = crate::export::file_for(&sh.name, "pdf");
+            let pi = pp.with_extension("png");
+            match (std::fs::write(&pp, &pdf), img.save(&pi)) {
+                (Ok(_), Ok(_)) => format!("✓ Saved {} (and .png) in Music › Noodle", pp.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default()),
+                _ => "✗ Couldn't save the page".into(),
+            }
         }
     }
 

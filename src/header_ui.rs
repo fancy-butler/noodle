@@ -811,6 +811,20 @@ impl App {
                 if self.page_loop.is_some() && ui.small_button("✕ Loop").on_hover_text("Stop looping: play on through").clicked() {
                     self.page_loop = None;
                 }
+                if self.page_shot.is_none() && ui.small_button("💾 Save page").on_hover_text(if cfg!(target_os = "android") { "The page as a PDF (A4) to save, print or send" } else { "The page as a PDF (A4) and a picture (PNG), on paper colours, into Music › Noodle" }).clicked() {
+                    self.page_save_start();
+                }
+                if let Some(m) = &self.page_saved {
+                    let ok = m.starts_with('✓');
+                    let r = ui.add(egui::Label::new(RichText::new(m).size(11.5).color(if ok { GOOD } else if m.starts_with('✗') { BAD } else { LIVE })).sense(egui::Sense::click()));
+                    #[cfg(not(target_os = "android"))]
+                    if ok && r.on_hover_text("Click to open the folder").clicked() {
+                        let opener = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
+                        let _ = std::process::Command::new(opener).arg(crate::export::out_dir()).spawn();
+                    }
+                    #[cfg(target_os = "android")]
+                    let _ = r;
+                }
                 // the tab line: which instrument (and tuning)
                 let names = crate::fretboard::INSTRUMENTS;
                 let cur = names.get(self.s.tab_inst as usize).map(|i| i.name.split(" (").next().unwrap_or(i.name)).unwrap_or("No tab");
@@ -838,6 +852,13 @@ impl App {
                             }
                         });
                     }
+                    // a capo: the frets written from it, the tune sounding where it is
+                    let mut c = self.s.tab_capo;
+                    ui.label("Capo").on_hover_text("Frets in the tab are counted from the capo; the tune still sounds in its key");
+                    if ui.small_button("-").clicked() { c = c.saturating_sub(1); }
+                    ui.label(if c == 0 { "none".to_string() } else { c.to_string() });
+                    if ui.small_button("+").clicked() { c = (c + 1).min(9); }
+                    self.s.tab_capo = c;
                 }
             }
             let lbl = if self.s.score_dark { "🌙 Dark staff" } else { "☀ Paper staff" };

@@ -102,6 +102,30 @@ public class MainActivity extends NativeActivity {
         });
     }
 
+    /** Called from the native side: hand a file (the Page as a PDF…) to another app — save to
+     *  Files or Drive, print, send. It's copied into the shots folder and shared from there. */
+    public void shareFile(final String path) {
+        main.post(() -> {
+            try {
+                File src = new File(path);
+                File dst = new File(ShotProvider.dir(this), src.getName());
+                try (java.io.FileInputStream in = new java.io.FileInputStream(src); java.io.FileOutputStream out = new java.io.FileOutputStream(dst)) {
+                    byte[] b = new byte[65536];
+                    int n;
+                    while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                }
+                android.net.Uri u = android.net.Uri.parse("content://" + ShotProvider.AUTHORITY + "/" + android.net.Uri.encode(dst.getName()));
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType(ShotProvider.mime(dst.getName()));
+                i.putExtra(Intent.EXTRA_STREAM, u);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(i, "Save or send the page"));
+            } catch (Exception e) {
+                note("Couldn't share the page: " + e.getMessage());
+            }
+        });
+    }
+
     /** A crash on the Java side is written down for the next start to show (as Rust panics are). */
     private void keepCrashes() {
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();

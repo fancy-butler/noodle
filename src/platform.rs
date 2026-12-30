@@ -237,6 +237,18 @@ pub fn share_text(_text: &str) -> bool {
     false
 }
 
+/// Hand a file to another app (Android's share sheet: save to Files, Drive, print, send…).
+#[cfg(target_os = "android")]
+pub fn share_file(path: &str) -> bool {
+    android::call_str("shareFile", path).is_ok()
+}
+
+#[cfg(not(target_os = "android"))]
+#[allow(dead_code)]
+pub fn share_file(_path: &str) -> bool {
+    false
+}
+
 /// Noodle's own log: the last few hundred lines (to look at, or send in, from the app).
 static LOG: Mutex<std::collections::VecDeque<String>> = Mutex::new(std::collections::VecDeque::new());
 

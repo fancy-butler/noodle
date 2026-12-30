@@ -32,8 +32,6 @@ Ideas from Furnace and the SID tracker view:
 
 ## Tunes and sessions (carried over)
 
-- Capo on the tab line.
-- Save or share the Page view as a PDF or image.
 - Match the session's YouTube playlist to tunes (needs the playlist page text pasted in).
 - Chordonomicon for pop-song chords.
 
@@ -46,6 +44,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.143.0: capo on the Page's tab line (frets counted from it, "Capo n" written over the tab); 💾 Save page: the whole page as an A4 PDF cut between lines, plus a PNG, on white paper (Android: the share sheet, to save, print or send)
 - 0.142.0: your controller drawn (rack: Controller): the M-Vave SMC-PAD's layout to start from, Learn any device by touching its controls, move them into place over a photo of it, each lit as you use it with what it does in Noodle
 - 0.141.0: Learn explains itself: ear training's How-it-works card with ▶ Show me (a demonstration that answers out loud), and a how-to card on every Learn page
 - 0.140.0: ☕ Cozy as its own mode (desktop tab and phone tab); tracker Follow toggles; tools/build-mac.sh

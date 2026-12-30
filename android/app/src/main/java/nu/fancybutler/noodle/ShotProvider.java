@@ -43,7 +43,14 @@ public class ShotProvider extends ContentProvider {
         return c;
     }
 
-    @Override public String getType(Uri uri) { return "image/jpeg"; }
+    static String mime(String name) {
+        String n = name.toLowerCase();
+        if (n.endsWith(".pdf")) return "application/pdf";
+        if (n.endsWith(".png")) return "image/png";
+        return "image/jpeg";
+    }
+
+    @Override public String getType(Uri uri) { String n = uri.getLastPathSegment(); return mime(n == null ? "" : n); }
     @Override public Uri insert(Uri uri, ContentValues v) { return null; }
     @Override public int delete(Uri uri, String s, String[] a) { return 0; }
     @Override public int update(Uri uri, ContentValues v, String s, String[] a) { return 0; }
