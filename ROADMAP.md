@@ -14,7 +14,7 @@ Rules that don't change: no paywalls, no ads, no accounts; features on the phone
 ## Tracker, after Furnace (github.com/tildearrow/furnace, GPL — fits Noodle's GPL-3.0)
 
 Ideas from Furnace and the SID tracker view:
-- a **dockable layout**: orders, instruments, the pattern and the editor as panels you can move, close and reopen
+- a **dockable layout** (done in 0.148.0: ▦ Layout in the tracker's window: orders, macros, generator and piano each top / left / right / bottom / floating / hidden). Still to do: dragging a panel by its title to dock it, instead of picking from the menu
 
 
 ## Learn modes
@@ -27,6 +27,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Controllers
 
+- Nice to have, not important: Traktor S4 jobs in Noodle (mixer faders as part volumes, crossfader between parts, jogs scrubbing the tape, transport on the beat grid). Use S4 Bridge's drawing of the S4 if this is ever done.
 - **See your controller on screen.** (Done in 0.142.0: drawing, SMC-PAD, Learn, photo. 0.147.0: MiniLab 3, Chocolate and Traktor S4 layouts, layouts saved and opened as files. Still to do: lighting the device's own pads.) A drawing of the connected device showing every pad, knob, fader and key, each labelled with what it's assigned to, lighting up as you use it.
 - **Layouts:** there's no open database of controller *layouts* with pictures. midi.guide (CC-BY) documents what synths *receive*, and Mixxx's mappings cover DJ controllers. So:
   - built-in layouts for the devices we have, **M-Vave SMC-PAD first**: 16 velocity/aftertouch RGB pads (4×4), 8 endless encoders, 5 buttons, the Shift functions printed on the pads (transpose, octave, swing, latch, tap tempo, note repeat…). Its default notes and CCs aren't published, so the drawing learns them from the device the first time it's touched. Then the Chocolate foot controller, MiniLab 3, Push 1, Traktor S4
@@ -48,6 +49,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.148.0: the tracker's window in panels, as in Furnace: the pattern in the middle; orders, macros, generator and piano each left, right, top, bottom, floating or hidden (▦ Layout), panels sized by dragging their edges
 - 0.147.0: controller drawings of the Arturia MiniLab 3 (taught already, from its factory messages), the M-Vave Chocolate and the Traktor Kontrol S4; crossfaders, footswitches and jog wheels; 💾 Save / 📂 Open layouts as files to share
 - 0.146.0: tooltips on every button, mode and choice across Noodle, and every knob says what it does
 - 0.145.0: Ear: 🔀 Daily mix (15 questions across the drills, weighted to what you miss, today and on other days); the tunes that start each interval, the old ones playable from the question's note; tooltips on every drill, level, style and answer

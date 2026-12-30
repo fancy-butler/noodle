@@ -18,8 +18,27 @@ const HEX: [(Key, u8); 16] = [
     (Key::Num8, 8), (Key::Num9, 9), (Key::A, 10), (Key::B, 11), (Key::C, 12), (Key::D, 13), (Key::E, 14), (Key::F, 15),
 ];
 
+/// The tracker's parts (which of them a panel draws): the transport bar, the orders, the options
+/// row, the generator, the macros, the scopes and pattern, the piano.
+pub(super) const P_TOP: u8 = 1;
+pub(super) const P_ORDERS: u8 = 2;
+pub(super) const P_OPTS: u8 = 4;
+pub(super) const P_GEN: u8 = 8;
+pub(super) const P_MACROS: u8 = 16;
+pub(super) const P_GRID: u8 = 32;
+pub(super) const P_PIANO: u8 = 64;
+/// the movable panels of the tracker's window: their parts, names, and where they start
+/// (0 top, 1 left, 2 right, 3 bottom, 4 floating, 5 hidden)
+const DOCK_PARTS: [u8; 4] = [P_ORDERS, P_MACROS, P_GEN, P_PIANO];
+const DOCK_NAMES: [&str; 4] = ["Orders", "Macros", "Generate", "Piano"];
+const DOCK_DEFAULT: [u8; 4] = [1, 2, 2, 3];
+
 #[derive(Default)]
 pub(super) struct TrkUi {
+    /// the parts not being drawn now (none, but in the panels of the tracker's window)
+    pub hide: u8,
+    /// drawing the panels of the tracker's own window
+    pub docked: bool,
     pub focus: bool,
     /// cursor: row, channel, column (0 note, 1 volume, 2 effect, 3 parameter)
     row: usize,
@@ -659,6 +678,16 @@ impl App {
         let id = egui::ViewportId::from_hash_of("noodle_tracker");
         let vb = egui::ViewportBuilder::default().with_title("Noodle — Tracker").with_inner_size([1180.0, 820.0]).with_min_inner_size([640.0, 420.0]);
         ctx.show_viewport_immediate(id, vb, |ctx, class| {
+            if class != egui::ViewportClass::Embedded {
+                self.tracker_docked(ctx);
+                if ctx.input(|i| i.viewport().close_requested()) {
+                    self.s.trk_window = false;
+                }
+                if self.trk.focus {
+                    self.tracker_keys(ctx);
+                }
+                return;
+            }
             let mut body = |ui: &mut egui::Ui| {
                 egui::ScrollArea::horizontal().show(ui, |ui| self.tracker_body(ui, true));
             };
@@ -679,6 +708,102 @@ impl App {
                 self.tracker_keys(ctx);
             }
         });
+    }
+
+    /// The tracker's own window, in panels (as in Furnace): the transport bar along the top, the
+    /// pattern in the middle, and the orders, macros, generator and piano each where you put
+    /// them: left, right, along the bottom, floating, or hidden (▦ Layout).
+    fn tracker_docked(&mut self, ctx: &egui::Context) {
+        let fill = egui::Frame::new().fill(bg()).inner_margin(egui::Margin::same(8));
+        let dock = self.s.trk_dock;
+        let shown = |i: usize, s: &Self| match i {
+            1 => s.trk.macro_open,
+            2 => s.trk.gen_open,
+            _ => true,
+        };
+        let parts_at = |place: u8, s: &Self| -> u8 { (0..4).filter(|i| dock[*i] == place && shown(*i, s)).map(|i| DOCK_PARTS[i]).fold(0, |a, b| a | b) };
+        let all = P_TOP | P_ORDERS | P_OPTS | P_GEN | P_MACROS | P_GRID | P_PIANO;
+        self.trk.docked = true;
+        // along the top: the transport and the options
+        egui::TopBottomPanel::top("trk_top").frame(fill).show(ctx, |ui| {
+            self.trk.hide = all & !(P_TOP | P_OPTS);
+            self.tracker_body(ui, true);
+        });
+        for (place, side) in [(1u8, egui::panel::Side::Left), (2, egui::panel::Side::Right)] {
+            let parts = parts_at(place, self);
+            if parts != 0 {
+                egui::SidePanel::new(side, egui::Id::new(("trk_side", place))).resizable(true).default_width(if place == 1 { 330.0 } else { 380.0 }).frame(fill).show(ctx, |ui| {
+                    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                        self.trk.hide = all & !parts;
+                        self.tracker_body(ui, true);
+                    });
+                });
+            }
+        }
+        let parts = parts_at(3, self);
+        if parts != 0 {
+            egui::TopBottomPanel::bottom("trk_bottom").resizable(true).frame(fill).show(ctx, |ui| {
+                egui::ScrollArea::both().auto_shrink([false, true]).show(ui, |ui| {
+                    self.trk.hide = all & !parts;
+                    self.tracker_body(ui, true);
+                });
+            });
+        }
+        for i in 0..4 {
+            if dock[i] == 4 && shown(i, self) {
+                egui::Window::new(DOCK_NAMES[i]).id(egui::Id::new(("trk_float", i))).default_width(420.0).show(ctx, |ui| {
+                    self.trk.hide = all & !DOCK_PARTS[i];
+                    self.tracker_body(ui, true);
+                });
+            }
+        }
+        // the pattern, with anything left "in line" above it
+        egui::CentralPanel::default().frame(fill).show(ctx, |ui| {
+            egui::ScrollArea::horizontal().show(ui, |ui| {
+                self.trk.hide = all & !(P_GRID | parts_at(0, self));
+                self.tracker_body(ui, true);
+            });
+        });
+        self.trk.hide = 0;
+        self.trk.docked = false;
+    }
+
+    /// ▦ Layout: where each panel of the tracker's window goes.
+    fn trk_layout_menu(&mut self, ui: &mut egui::Ui) {
+        ui.menu_button(RichText::new("▦ Layout").size(12.0), |ui| {
+            ui.label(RichText::new("Where each panel goes").size(12.0).color(text_dim()));
+            egui::Grid::new("trk_layout").num_columns(7).spacing([6.0, 4.0]).show(ui, |ui| {
+                for i in 0..4 {
+                    ui.label(DOCK_NAMES[i]);
+                    for (pl, n, tip) in [
+                        (0u8, "Top", "Above the pattern"),
+                        (1, "Left", "Down the left side (drag its edge to size it)"),
+                        (2, "Right", "Down the right side (drag its edge to size it)"),
+                        (3, "Bottom", "Along the bottom (drag its edge to size it)"),
+                        (4, "Float", "In a little window of its own: drag it anywhere"),
+                        (5, "Hide", "Out of sight"),
+                    ] {
+                        if ui.selectable_label(self.s.trk_dock[i] == pl, n).on_hover_text(tip).clicked() {
+                            self.s.trk_dock[i] = pl;
+                        }
+                    }
+                    ui.end_row();
+                }
+            });
+            ui.horizontal(|ui| {
+                if ui.button("Like Furnace").on_hover_text("Orders and piano along the top and bottom, macros and generator on the right").clicked() {
+                    self.s.trk_dock = [0, 2, 2, 3];
+                }
+                if ui.button("Sides").on_hover_text("Orders on the left, macros and generator on the right, piano at the bottom").clicked() {
+                    self.s.trk_dock = DOCK_DEFAULT;
+                }
+                if ui.button("Just the pattern").on_hover_text("Everything but the pattern hidden (▦ Layout brings them back)").clicked() {
+                    self.s.trk_dock = [5, 5, 5, 5];
+                }
+            });
+        })
+        .response
+        .on_hover_text("Move the tracker's panels: orders, macros, generator and piano, each left, right, top, bottom, floating or hidden");
     }
 
     /// The tracker itself: in its rack card, or (`big`) filling its own window or the phone's
@@ -707,6 +832,7 @@ impl App {
             }
             // (the place's length is channel 1's pattern's)
             self.trk.pat = self.s.tracker.pat_of(self.trk.ord, 0).min(np - 1);
+if self.trk.hide & P_TOP == 0 {
             ui.horizontal_wrapped(|ui| {
                 if big_toggle(ui, playing, if playing { "■ STOP" } else { "▶ SONG" }, GOOD, Vec2::new(78.0, 26.0)).on_hover_text("Play the song from this place in the order (Enter)").clicked() {
                     self.trk_toggle(false);
@@ -759,8 +885,12 @@ impl App {
                     p.trk_vol.set(v);
                 }
             });
-            // the orders matrix: a row per place in the song, a pattern number per channel
-            self.trk_orders(ui, k, big, playing, pord);
+}
+                        // the orders matrix: a row per place in the song, a pattern number per channel
+            if self.trk.hide & P_ORDERS == 0 {
+                self.trk_orders(ui, k, big, playing, pord);
+            }
+if self.trk.hide & P_OPTS == 0 {
             ui.horizontal_wrapped(|ui| {
                 let rows = self.s.tracker.patterns[self.trk.pat].rows.len();
                 ui.label(RichText::new("Rows").size(11.5).color(text_dim()));
@@ -797,22 +927,26 @@ impl App {
                 if ui.selectable_label(self.trk.gen_open, RichText::new("⚄ Generate").size(12.0)).on_hover_text("Roll a chiptune song: pick a style and let the dice write it").clicked() {
                     self.trk.gen_open = !self.trk.gen_open;
                 }
+                if self.trk.docked {
+                    self.trk_layout_menu(ui);
+                }
                 if !big && !self.pocket_now && ui.button(RichText::new("↗ Own window").size(12.0)).on_hover_text("Take the tracker out of the rack into a window of its own (put it on another screen, make it big)").clicked() {
                     self.s.trk_window = true;
                 }
             });
-            if self.trk.gen_open {
+}
+                        if self.trk.gen_open && self.trk.hide & P_GEN == 0 {
                 self.trk_gen_panel(ui, k);
             }
 
-            if self.trk.macro_open {
+            if self.trk.macro_open && self.trk.hide & P_MACROS == 0 {
                 self.trk_macros(ui, k);
             }
             // the grid
             // a wide rack: the text grows a little and the channels spread across the row
             // the width from the last frame (the first frame, before the rack has settled,
             // starts narrow), so a scrollbar turning up can't push the grid past the rack
-            let aid = egui::Id::new("trk_avail");
+            let aid = egui::Id::new(("trk_avail", self.trk.hide));
             let now_w = ui.available_width();
             let avail = ui.ctx().data(|d| d.get_temp::<f32>(aid)).unwrap_or(0.0).min(now_w);
             if ui.ctx().data(|d| d.get_temp::<f32>(aid)) != Some(now_w) {
@@ -831,6 +965,7 @@ impl App {
             // in its own window: as many rows as fit (less the line of help under it)
             let vis = if big { (((ui.available_height() - 22.0 * k - 40.0) / rh).floor() as usize).clamp(8, 64) } else { 20usize };
             let pat_len = self.s.tracker.patterns[self.trk.pat].rows.len();
+if self.trk.hide & P_GRID == 0 {
             // a scope for each channel, in its colour, with the note it's playing
             {
                 let sh = if big { 78.0 } else { 46.0 } * k;
@@ -1012,7 +1147,9 @@ impl App {
                     }
                 }
             }
-            // the keys each channel is playing, on a piano under the pattern (numbered by channel)
+}
+                        // the keys each channel is playing, on a piano under the pattern (numbered by channel)
+if self.trk.hide & P_PIANO == 0 {
             {
                 let ph = if big { 64.0 } else { 44.0 } * k;
                 let (pr, _) = ui.allocate_exact_size(Vec2::new(w, ph), Sense::hover());
@@ -1051,9 +1188,11 @@ impl App {
                     }
                 }
             }
-            if playing || self.trk.focus {
+}
+                        if playing || self.trk.focus {
                 ui.ctx().request_repaint();
             }
+if self.trk.hide & P_GRID == 0 {
             ui.label(
                 RichText::new(if self.trk.focus {
                     "Typing into the pattern: Z–M and Q–U play notes (2 3 5 6 7 the black keys), 1 = note off, Del clears, arrows move, Tab next channel, + − octave, Space loops the pattern, Enter plays the song, Esc lets go. A MIDI keyboard types notes in too."
@@ -1063,6 +1202,7 @@ impl App {
                 .size(11.0 * k)
                 .color(text_dim()),
             );
-        }
+}
+                    }
     }
 }
