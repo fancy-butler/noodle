@@ -90,6 +90,61 @@ const PROGS: [(&str, &[(u8, &[u8])], u8); 17] = [
     ("Blues: I7 – IV7 – I7 – V7", &[(0, D7), (5, D7), (0, D7), (7, D7)], 4),
 ];
 
+/// Tunes that start with each interval, to hang it on: (interval index, going up, the tune,
+/// its opening as (semitones from its first note, beats), the note the interval starts on).
+/// Openings are only of tunes old enough to be anyone's (traditional, or long out of copyright);
+/// newer ones are just named.
+type Opening = &'static [(i8, f32)];
+const TUNE_REFS: [(usize, bool, &str, Opening, usize); 23] = [
+    (1, false, "Für Elise (Beethoven)", &[(0, 0.5), (-1, 0.5), (0, 0.5), (-1, 0.5), (0, 0.5), (-5, 0.5), (-2, 0.5), (-4, 0.5), (-7, 1.5)], 0),
+    (1, true, "Jaws", &[], 0),
+    (2, true, "Frère Jacques", &[(0, 1.0), (2, 1.0), (4, 1.0), (0, 1.0)], 0),
+    (2, false, "Mary Had a Little Lamb", &[(0, 1.0), (-2, 1.0), (-4, 1.0), (-2, 1.0), (0, 1.0), (0, 1.0), (0, 2.0)], 0),
+    (3, true, "Greensleeves", &[(0, 1.0), (3, 2.0), (5, 1.0), (7, 1.5), (8, 0.5), (7, 1.0), (5, 2.0), (2, 1.0)], 0),
+    (3, false, "This Old Man", &[(0, 1.0), (-3, 1.0), (0, 2.0)], 0),
+    (4, true, "Oh When the Saints", &[(0, 1.0), (4, 1.0), (5, 1.0), (7, 4.0)], 0),
+    (4, false, "Swing Low, Sweet Chariot", &[(0, 1.5), (-4, 2.5)], 0),
+    (5, true, "Here Comes the Bride (Wagner)", &[(0, 1.0), (5, 0.75), (5, 0.25), (5, 2.0)], 0),
+    (5, true, "Amazing Grace", &[(0, 1.0), (5, 2.0), (9, 0.5), (5, 0.5), (9, 2.0), (7, 1.0), (5, 2.0), (2, 1.0), (0, 2.0)], 0),
+    (5, false, "Eine kleine Nachtmusik (Mozart)", &[(0, 1.0), (-5, 0.5), (0, 1.0), (-5, 0.5), (0, 0.5), (-5, 0.5), (0, 0.5), (4, 0.5), (7, 1.5)], 0),
+    (6, true, "Maria (West Side Story), The Simpsons", &[], 0),
+    (7, true, "Twinkle Twinkle Little Star", &[(0, 1.0), (0, 1.0), (7, 1.0), (7, 1.0), (9, 1.0), (9, 1.0), (7, 2.0)], 1),
+    (7, false, "The Flintstones", &[], 0),
+    (8, true, "The Entertainer (Joplin)", &[(0, 0.5), (1, 0.5), (2, 0.5), (10, 1.0), (2, 0.5), (10, 1.0), (2, 0.5), (10, 2.0)], 2),
+    (8, false, "Love Story", &[], 0),
+    (9, true, "My Bonnie Lies Over the Ocean", &[(0, 1.0), (9, 1.5), (7, 0.5), (5, 1.0), (7, 1.0), (5, 1.0), (2, 1.0), (0, 2.0)], 0),
+    (9, false, "Nobody Knows the Trouble I've Seen", &[(0, 1.0), (-9, 2.0)], 0),
+    (10, true, "Somewhere (West Side Story), the Star Trek theme", &[], 0),
+    (10, false, "Watermelon Man", &[], 0),
+    (11, true, "Take On Me (the chorus)", &[], 0),
+    (12, true, "Somewhere Over the Rainbow", &[], 0),
+    (12, false, "Willow Weep for Me", &[], 0),
+];
+
+/// a word on each chord, for its tooltip
+const CHORD_HINTS: [&str; 16] = [
+    "Bright and settled: root, major 3rd, 5th",
+    "Darker, sadder: root, minor 3rd, 5th",
+    "Tense and squeezed: two minor 3rds stacked",
+    "Dreamy, unresolved: two major 3rds stacked",
+    "Open, waiting: the 3rd swapped for a 4th, wants to fall back to major",
+    "Open and airy: the 3rd swapped for a 2nd",
+    "Soft, jazzy, lush: major with the major 7th (a semitone under the octave)",
+    "Bluesy, pulling home: major with a flat 7th (the V7 sound)",
+    "Mellow: minor with a flat 7th",
+    "Dark and restless (m7♭5): a diminished triad with a flat 7th",
+    "Spooky, symmetrical: minor 3rds all the way up",
+    "Sweet, old-fashioned: major with a 6th on top",
+    "Bittersweet, Bond-ish: minor with a major 6th",
+    "Noir, suspenseful: minor with a major 7th",
+    "Rich funk/jazz colour: dominant 7 plus the 9th",
+    "Floating dominant: a 7th with the 4th instead of the 3rd",
+];
+
+/// the drills a daily mix draws from (not the mic ones), and how many questions it is
+const MIX_KINDS: [u8; 5] = [0, 1, 2, 3, 5];
+const MIX_LEN: u32 = 15;
+
 const KINDS: [&str; 8] = ["Intervals", "Chords", "Scales", "Progressions", "🎤 Sing it", "Notes", "🎤 Match it", "Phrases"];
 
 /// Phrases: the scales a phrase is made from (major at first; then the session modes)
@@ -197,6 +252,9 @@ pub(super) struct Ear {
     demo: Option<(u8, u8, f64)>,
     /// what the demonstration is saying
     demo_say: String,
+    /// a daily mix under way: (questions asked, right); and how the last one went
+    mix: Option<(u32, u32)>,
+    mix_done: Option<(u32, u32, String)>,
 }
 
 /// How each kind works: three steps, and what to listen for.
@@ -214,7 +272,7 @@ const GUIDES: [(&str, [&str; 3], &str); 8] = [
 impl Default for Ear {
     fn default() -> Self {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7) | 1;
-        Ear { q: None, picked: None, right: 0, asked: 0, streak: 0, best: 0, missed: HashMap::new(), play: Arc::new(AtomicU32::new(0)), rng: seed, hold: None, opened_mic: false, stats: EarStats::load(), show_stats: std::env::var_os("NOODLE_EAR_STATS").is_some(), got: Vec::new(), mode: 0, listen_from: f64::MAX, guide: false, demo: None, demo_say: String::new() }
+        Ear { q: None, picked: None, right: 0, asked: 0, streak: 0, best: 0, missed: HashMap::new(), play: Arc::new(AtomicU32::new(0)), rng: seed, hold: None, opened_mic: false, stats: EarStats::load(), show_stats: std::env::var_os("NOODLE_EAR_STATS").is_some(), got: Vec::new(), mode: 0, listen_from: f64::MAX, guide: false, demo: None, demo_say: String::new(), mix: None, mix_done: None }
     }
 }
 
@@ -254,14 +312,80 @@ impl App {
         }
     }
 
+    /// A daily mix: 15 questions across intervals, chords, scales, progressions and notes, more
+    /// of the drills (and things) you get wrong most.
+    fn ear_mix_start(&mut self) {
+        self.ear.mix = Some((0, 0));
+        self.ear.mix_done = None;
+        self.ear.demo = None;
+        self.ear.guide = false;
+        self.ear_new();
+    }
+
+    /// how often wrong in a drill, from the stats (things never tried count as half wrong)
+    fn ear_kind_miss(&self, kind: u8) -> f32 {
+        let (mut a, mut r) = (0u32, 0u32);
+        for (k, v) in &self.ear.stats.items {
+            if k.split(':').next() == Some(&kind.to_string()) {
+                a += v.0;
+                r += v.1;
+            }
+        }
+        if a < 4 { 0.5 } else { 1.0 - r as f32 / a as f32 }
+    }
+
     pub(super) fn ear_new(&mut self) {
+        if let Some((n, right)) = self.ear.mix {
+            if n >= MIX_LEN {
+                // done: the score, and the thing missed most often in it
+                let worst = self.ear.missed.iter().max_by_key(|(_, m)| **m).filter(|(_, m)| **m > 0).map(|((k, i), _)| (*k, *i));
+                let say = worst
+                    .and_then(|(k, i)| {
+                        let was = self.s.ear_kind;
+                        self.s.ear_kind = k;
+                        let n = self.ear_items().into_iter().find(|x| x.0 == i).map(|x| format!("{} ({})", x.1, KINDS[k as usize]));
+                        self.s.ear_kind = was;
+                        n
+                    })
+                    .map(|n| format!("Worth another look: {n}."))
+                    .unwrap_or_else(|| "Nothing missed twice. Lovely.".into());
+                self.ear.mix = None;
+                self.ear.mix_done = Some((right, n, say));
+                self.ear.q = None;
+                self.ear.picked = None;
+                return;
+            }
+            // the next drill: weighted to the ones you miss most
+            let w: Vec<f32> = MIX_KINDS.iter().map(|k| 0.4 + self.ear_kind_miss(*k)).collect();
+            let total: f32 = w.iter().sum();
+            let mut r = (self.ear.rand() % 10_000) as f32 / 10_000.0 * total;
+            let mut pick = MIX_KINDS[0];
+            for (k, x) in MIX_KINDS.iter().zip(&w) {
+                if r < *x {
+                    pick = *k;
+                    break;
+                }
+                r -= x;
+            }
+            self.s.ear_kind = pick;
+            if self.s.ear_kind == 0 && self.s.ear_style > 2 {
+                self.s.ear_style = 0;
+            }
+        }
         let items = self.ear_items();
         if items.is_empty() {
             return;
         }
         let kind = self.s.ear_kind;
         // missed ones come round more often; never the same one three times running is fine
-        let w: Vec<u32> = items.iter().map(|(i, _, _)| 2 + 3 * self.ear.missed.get(&(kind, *i)).copied().unwrap_or(0).min(4)).collect();
+        // (and the ones your stats say you get wrong, from earlier days)
+        let w: Vec<u32> = items
+            .iter()
+            .map(|(i, n, _)| {
+                let old = self.ear.stats.items.get(&format!("{kind}:{n}")).map(|(a, r)| if *a >= 3 && r * 5 < a * 4 { 2 } else { 0 }).unwrap_or(0);
+                2 + old + 3 * self.ear.missed.get(&(kind, *i)).copied().unwrap_or(0).min(4)
+            })
+            .collect();
         let total: u32 = w.iter().sum();
         let mut r = (self.ear.rand() % total as u64) as u32;
         let mut pick = 0;
@@ -478,8 +602,20 @@ impl App {
         let big = |s: &str| egui::Button::new(RichText::new(s).size(15.0)).min_size(Vec2::new(0.0, 36.0));
         // ---- what to train, how hard, how it's played ----
         ui.horizontal_wrapped(|ui| {
+            const KIND_TIPS: [&str; 8] = [
+                "Two notes: name the distance between them",
+                "A chord: say what kind (major, minor, 7th…)",
+                "A scale: say which (major, the modes, pentatonics…)",
+                "A chord progression in a random key: say which",
+                "Noodle plays a note and names an interval: sing it into the mic",
+                "One note: name it (perfect pitch practice; \"After a C\" makes it relative)",
+                "Noodle plays a note: sing it into the mic and hold it in tune",
+                "A short phrase: play it back, the way tunes are learnt by ear",
+            ];
+            let in_mix = self.ear.mix.is_some();
             for (i, k) in KINDS.iter().enumerate() {
-                if ui.add(big(k).selected(self.s.ear_kind == i as u8)).clicked() && self.s.ear_kind != i as u8 {
+                if ui.add(big(k).selected(!in_mix && self.s.ear_kind == i as u8)).on_hover_text(KIND_TIPS[i]).clicked() && (in_mix || self.s.ear_kind != i as u8) {
+                    self.ear.mix = None;
                     self.s.ear_kind = i as u8;
                     self.ear.q = None;
                     if i != 4 && i != 6 && self.ear.opened_mic {
@@ -488,8 +624,11 @@ impl App {
                     }
                 }
             }
+            if ui.add(big("🔀 Daily mix").selected(in_mix)).on_hover_text(format!("{MIX_LEN} questions across intervals, chords, scales, progressions and notes, each at its own level: more of what you get wrong (today and on other days). A few minutes a day.")).clicked() && !in_mix {
+                self.ear_mix_start();
+            }
             ui.separator();
-            ui.label(RichText::new("Level").size(14.0).color(text_dim()));
+            ui.label(RichText::new("Level").size(14.0).color(text_dim())).on_hover_text("How much there is to tell apart in this drill (each drill keeps its own level)");
             let kind = (self.s.ear_kind as usize).min(KINDS.len() - 1);
             if self.s.ear_level.len() < KINDS.len() {
                 self.s.ear_level.resize(KINDS.len(), 1);
@@ -509,8 +648,22 @@ impl App {
                 5 => &["Cold", "After a C"],
                 _ => &[],
             };
+            let style_tip = |k: usize, i: usize| -> &'static str {
+                match (k, i) {
+                    (0, 0) => "The lower note first, then the higher",
+                    (0, 1) => "The higher note first, then the lower",
+                    (0, 2) => "Both notes at once (harder: listen for how smooth or clashing)",
+                    (1, 0) => "All the chord's notes at once",
+                    (1, 1) => "One note at a time going up, then all together",
+                    (2, 0) => "Up to the octave",
+                    (2, 1) => "Up to the octave and back down",
+                    (5, 0) => "Just the note: name it from nothing (perfect pitch)",
+                    (5, 1) => "A C first, then the note: count up from the C (relative pitch)",
+                    _ => "",
+                }
+            };
             for (i, s) in styles.iter().enumerate() {
-                if ui.add(big(s).selected(self.s.ear_style == i as u8)).clicked() {
+                if ui.add(big(s).selected(self.s.ear_style == i as u8)).on_hover_text(style_tip(kind, i)).clicked() {
                     self.s.ear_style = i as u8;
                 }
             }
@@ -519,7 +672,7 @@ impl App {
             }
             ui.separator();
             let pct = if self.ear.asked > 0 { format!(" ({:.0}%)", 100.0 * self.ear.right as f32 / self.ear.asked as f32) } else { String::new() };
-            ui.label(RichText::new(format!("{} / {}{pct}   streak {}   best {}", self.ear.right, self.ear.asked, self.ear.streak, self.ear.best)).size(14.0));
+            ui.label(RichText::new(format!("{} / {}{pct}   streak {}   best {}", self.ear.right, self.ear.asked, self.ear.streak, self.ear.best)).size(14.0)).on_hover_text("This session: right / asked, right in a row, and your best run");
             ui.separator();
             if ui.toggle_value(&mut self.ear.guide, RichText::new("? How it works").size(15.0)).on_hover_text("What this drill does and what to listen for, with a demonstration").changed() && !self.ear.guide {
                 self.ear.demo = None;
@@ -543,6 +696,11 @@ impl App {
         if self.ear.show_stats {
             self.ear_stats(ui);
             ui.separator();
+        }
+        if let Some((n, r)) = self.ear.mix {
+            ui.label(RichText::new(format!("🔀 Daily mix: question {} of {MIX_LEN}, {r} right so far. Now: {}", (n + 1).min(MIX_LEN), KINDS[self.s.ear_kind as usize])).size(15.0).color(LIVE));
+        } else if let Some((r, n, say)) = &self.ear.mix_done {
+            ui.label(RichText::new(format!("🔀 Today's mix: {r} of {n} right. {say}")).size(15.0).color(GOOD));
         }
         ui.add_space(6.0);
         // ---- the question ----
@@ -589,7 +747,7 @@ impl App {
                 ui.label(RichText::new(format!("✓ {}", name(ans))).size(20.0).color(GOOD).strong());
                 // right: on to the next by itself (not in a demonstration: it moves on at its own pace)
                 if self.ear.demo.is_some() {
-                } else if now - t > 1.1 {
+                } else if now - t > if self.s.ear_kind == 0 { 2.4 } else { 1.1 } {
                     self.ear_new();
                 } else {
                     ui.ctx().request_repaint();
@@ -604,6 +762,11 @@ impl App {
                         self.ear_play(Some(p));
                     }
                 });
+            }
+        }
+        if self.s.ear_kind == 0 {
+            if let (Some((ans, notes)), Some(_)) = (self.ear.q.clone(), self.ear.picked) {
+                self.ear_tunes(ui, ans, notes[0]);
             }
         }
         ui.add_space(8.0);
@@ -622,7 +785,9 @@ impl App {
                         _ => card_hi(),
                     };
                     let ink = if self.ear.picked.is_some() && (*i == ans || self.ear.picked.map(|p| p.0) == Some(*i)) { Color32::BLACK } else { fg() };
+                    let tip = self.ear_item_tip(*i);
                     let r = ui.add(egui::Button::new(RichText::new(*n).size(17.0).color(ink)).fill(fill).min_size(Vec2::new(bw, 56.0)));
+                    let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
                     if r.clicked() && self.ear.demo.is_some() {
                         // (a tap during a demonstration ends it: your turn)
                         self.ear.demo = None;
@@ -646,6 +811,59 @@ impl App {
                 ui.label(RichText::new("Tap any answer to hear it from the same note.").size(12.0).color(text_dim()));
             }
         }
+    }
+
+    /// The tooltip for an answer: what it is, and (intervals) the tunes that start with it.
+    fn ear_item_tip(&self, i: usize) -> String {
+        match self.s.ear_kind {
+            0 | 4 => {
+                let st = INTERVALS.get(i).map(|x| x.1[0]).unwrap_or(0);
+                let mut s = format!("{st} semitone{} apart", if st == 1 { "" } else { "s" });
+                for up in [true, false] {
+                    let names: Vec<&str> = TUNE_REFS.iter().filter(|r| r.0 == i && r.1 == up).map(|r| r.2).collect();
+                    if !names.is_empty() {
+                        s += &format!("\n{} like: {}", if up { "Up," } else { "Down," }, names.join("; "));
+                    }
+                }
+                s
+            }
+            1 => CHORD_HINTS.get(i).map(|h| h.to_string()).unwrap_or_default(),
+            2 => SCALE_SET.get(i).and_then(|(n, _)| SCALES.iter().find(|s| s.name == *n)).map(|s| if s.aka.is_empty() { s.hint.to_string() } else { format!("{} Also: {}", s.hint, s.aka) }).unwrap_or_default(),
+            3 => PROGS.get(i).map(|p| format!("{} chords; the numbers are each chord's place in the key (capitals major, small minor)", p.1.len())).unwrap_or_default(),
+            5 | 6 => "Tap to answer; afterwards, tap to hear it".into(),
+            _ => String::new(),
+        }
+    }
+
+    /// Tunes that start with this interval (in the direction it was played), each to hear from
+    /// the same note.
+    fn ear_tunes(&mut self, ui: &mut egui::Ui, ans: usize, root: u8) {
+        let up = self.s.ear_style != 1;
+        let refs: Vec<_> = TUNE_REFS.iter().filter(|r| r.0 == ans && r.1 == up).collect();
+        if refs.is_empty() {
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(format!("🎵 {} {} starts:", INTERVALS[ans].0, if up { "up" } else { "down" })).size(14.0).color(text_dim()));
+            for r in refs {
+                if r.3.is_empty() {
+                    ui.label(RichText::new(r.2).size(14.0)).on_hover_text("(not played here: it isn't old enough to be anyone's)");
+                } else if ui.button(RichText::new(format!("▶ {}", r.2)).size(14.0)).on_hover_text("Hear its opening, from the same note").clicked() {
+                    // the interval's first note on the question's: the tune around it
+                    let base = root as i32 - r.3[r.4].0 as i32;
+                    let beat = 420.0;
+                    let mut t = 0.0f32;
+                    let mut ev = Vec::new();
+                    for (s, b) in r.3.iter() {
+                        let k = (base + *s as i32).clamp(24, 108) as u8;
+                        ev.push((t as u64, k, true));
+                        ev.push(((t + b * beat - 30.0) as u64, k, false));
+                        t += b * beat;
+                    }
+                    self.ear_play_notes(ev);
+                }
+            }
+        });
     }
 
     /// How this kind works, and ▶ Show me.
@@ -823,6 +1041,10 @@ impl App {
     fn ear_score(&mut self, ans: usize, right: bool) {
         let kind = self.s.ear_kind;
         self.ear.asked += 1;
+        if let Some(m) = &mut self.ear.mix {
+            m.0 += 1;
+            m.1 += right as u32;
+        }
         if right {
             self.ear.right += 1;
             self.ear.streak += 1;
@@ -1060,3 +1282,24 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+mod tune_tests {
+    use super::*;
+
+    /// Every tune played for an interval really starts with it: from its marked note to the
+    /// next, that many semitones, that way.
+    #[test]
+    fn each_tune_starts_with_its_interval() {
+        for (iv, up, name, tune, at) in TUNE_REFS {
+            if tune.is_empty() {
+                continue;
+            }
+            let step = tune[at + 1].0 as i32 - tune[at].0 as i32;
+            let want = INTERVALS[iv].1[0] as i32 * if up { 1 } else { -1 };
+            assert_eq!(step, want, "{name}");
+        }
+        assert_eq!(CHORD_HINTS.len(), CHORDS.len());
+    }
+}
+

@@ -19,7 +19,11 @@ Ideas from Furnace and the SID tracker view:
 
 ## Learn modes
 
-- Interval references (public-domain songs and session tunes) and a daily practice mix.
+- Interval references from session tunes (needs tunes checked by ear: which ones start with which interval).
+
+## Tooltips
+
+- A tooltip on every button, mode and item across the app (Ear done in 0.145.0; the rest next).
 
 ## Controllers
 
@@ -44,6 +48,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.145.0: Ear: 🔀 Daily mix (15 questions across the drills, weighted to what you miss, today and on other days); the tunes that start each interval, the old ones playable from the question's note; tooltips on every drill, level, style and answer
 - 0.144.0: breakaway modules: ↗ on any rack device's faceplate pops it into a window of its own; closing the window (or ↙ above the rack) puts it back; popped devices stay popped next time
 - 0.143.0: capo on the Page's tab line (frets counted from it, "Capo n" written over the tab); 💾 Save page: the whole page as an A4 PDF cut between lines, plus a PNG, on white paper (Android: the share sheet, to save, print or send)
 - 0.142.0: your controller drawn (rack: Controller): the M-Vave SMC-PAD's layout to start from, Learn any device by touching its controls, move them into place over a photo of it, each lit as you use it with what it does in Noodle
