@@ -28,6 +28,7 @@ Ideas from Furnace and the SID tracker view:
 ## Controllers
 
 - Nice to have, not important: Traktor S4 jobs in Noodle (mixer faders as part volumes, crossfader between parts, jogs scrubbing the tape, transport on the beat grid). Use S4 Bridge's drawing of the S4 if this is ever done.
+- SMC-PAD drawing: the Shift functions printed on its pads (transpose, octave, swing, latch, tap tempo, note repeat). NEEDS THE DEVICE (or a clear photo of it): which pad has which isn't published.
 - **See your controller on screen.** (Done in 0.142.0: drawing, SMC-PAD, Learn, photo. 0.147.0: MiniLab 3, Chocolate and Traktor S4 layouts, layouts saved and opened as files. Still to do: lighting the device's own pads.) A drawing of the connected device showing every pad, knob, fader and key, each labelled with what it's assigned to, lighting up as you use it.
 - **Layouts:** there's no open database of controller *layouts* with pictures. midi.guide (CC-BY) documents what synths *receive*, and Mixxx's mappings cover DJ controllers. So:
   - built-in layouts for the devices we have, **M-Vave SMC-PAD first**: 16 velocity/aftertouch RGB pads (4×4), 8 endless encoders, 5 buttons, the Shift functions printed on the pads (transpose, octave, swing, latch, tap tempo, note repeat…). Its default notes and CCs aren't published, so the drawing learns them from the device the first time it's touched. Then the Chocolate foot controller, MiniLab 3, Push 1, Traktor S4
@@ -42,8 +43,8 @@ Ideas from Furnace and the SID tracker view:
 
 ## Sheet-music scanner (carried over)
 
-- Missed barlines: leaning ones fixed in 0.149.0 (metre 12 → 15 of 21 photos). Still missed: p06 (barlines broken by the photo), p07 (6/8 read as 8/8).
-- Sharps fused to the clef: one welded sharp, and sharps whose uprights the photo lost, fixed in 0.149.0 (keys 12 → 14 of 21). Still missed: p03 (both sharps welded on), p06, and flats on p05 / p13 / w02 / w07.
+- Missed barlines: leaning ones fixed in 0.149.0 (metre 12 → 15 of 21 photos). Still missed: p06 (barlines broken by the photo), p07 (6/8 read as 8/8: its barlines touch the notes beside them, so they're swallowed into bigger shapes; needs barlines found inside shapes, as full-staff-height strokes).
+- Sharps fused to the clef: one welded sharp, and sharps whose uprights the photo lost, fixed in 0.149.0 (keys 12 → 14 of 21). Still missed: p03 (both sharps welded on), p06, and flats on p05 / p13 / w02 / w07 (small pages, a space under 9 px: a flat's stem reads like a one-stroke sharp; the obvious fix broke w05).
 - Notes on badly curved photos (p13 reads few of its notes).
 - Noodle's own scanner without Google Play services: 0.152.0 adds the switch (camera + Noodle's corner screen, nothing through Google) and a tune's pages one after another. Still to do: a live viewfinder that finds the page and takes it when steady, like Google's (needs testing on a phone).
 
