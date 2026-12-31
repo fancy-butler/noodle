@@ -42,13 +42,15 @@ Ideas from Furnace and the SID tracker view:
 
 ## Sheet-music scanner (carried over)
 
-- Missed barlines on long bars (photos p06/p08/p13).
-- Sharps fused to the clef.
+- Missed barlines: leaning ones fixed in 0.149.0 (metre 12 → 15 of 21 photos). Still missed: p06 (barlines broken by the photo), p07 (6/8 read as 8/8).
+- Sharps fused to the clef: one welded sharp, and sharps whose uprights the photo lost, fixed in 0.149.0 (keys 12 → 14 of 21). Still missed: p03 (both sharps welded on), p06, and flats on p05 / p13 / w02 / w07.
+- Notes on badly curved photos (p13 reads few of its notes).
 - Noodle's own scanner without Google Play services.
 
 
 ## Done
 
+- 0.149.0: the scanner reads leaning barlines on skewed photos, a sharp welded onto the clef, and sharps whose thin strokes the photo lost; the metre from real metres' bar lengths (21 real photos: keys 12 → 14, metres 12 → 15)
 - 0.148.0: the tracker's window in panels, as in Furnace: the pattern in the middle; orders, macros, generator and piano each left, right, top, bottom, floating or hidden (▦ Layout), panels sized by dragging their edges
 - 0.147.0: controller drawings of the Arturia MiniLab 3 (taught already, from its factory messages), the M-Vave Chocolate and the Traktor Kontrol S4; crossfaders, footswitches and jog wheels; 💾 Save / 📂 Open layouts as files to share
 - 0.146.0: tooltips on every button, mode and choice across Noodle, and every knob says what it does

@@ -438,12 +438,53 @@ fn pitch_dn(st: &Staff, y: f32) -> i32 {
     st.bottom + ((st.lines[4] - y) / (st.d / 2.0)).round() as i32
 }
 
+/// Sharps whose thin uprights a photo lost: what's left of each is its two thick slanted bars, a
+/// small blob stacked a space above another, packed in a row just after the clef. Their indices
+/// in `mine` (both bars of each), and how many, and the first one's middle.
+fn bare_sharps(mine: &[&Comp], clef_end: i32, top: f32, bot: f32, d: f32) -> (Vec<usize>, i32, Option<f32>) {
+    let bar = |c: &Comp| {
+        let (w, h) = (c.w() as f32, c.h() as f32);
+        c.x0 >= clef_end - (0.4 * d) as i32 && c.x1 <= clef_end + (7.0 * d) as i32 && (0.6 * d..=1.8 * d).contains(&w) && (0.35 * d..=1.15 * d).contains(&h) && c.fill() > 0.25 && c.cy() > top - 1.2 * d && c.cy() < bot + 0.6 * d
+    };
+    let mut cand: Vec<usize> = (0..mine.len()).filter(|i| bar(mine[*i])).collect();
+    if std::env::var_os("KEY_DEBUG").is_some() {
+        for c in mine.iter().filter(|c| c.x0 > clef_end - (1.0 * d) as i32 && c.x0 < clef_end + (6.0 * d) as i32 && c.h() as f32 <= 1.2 * d) {
+            eprintln!("   small x{} y{} {:.1}x{:.1} fill {:.2} bar {}", c.x0, c.y0, c.w() as f32 / d, c.h() as f32 / d, c.fill(), bar(c));
+        }
+    }
+    cand.sort_by_key(|i| mine[*i].x0);
+    let mut used = vec![false; mine.len()];
+    let (mut out, mut n, mut first, mut last_x) = (Vec::new(), 0, None, clef_end as f32);
+    for &i in &cand {
+        if used[i] {
+            continue;
+        }
+        let a = mine[i];
+        // its partner: about the same place across, a space or so above or below
+        let Some(&j) = cand.iter().find(|&&j| j != i && !used[j] && (mine[j].cx() - a.cx()).abs() <= 0.7 * d && (0.6 * d..=1.6 * d).contains(&(mine[j].cy() - a.cy()).abs())) else { continue };
+        let x = a.cx().min(mine[j].cx());
+        // (packed in a row from the clef: a gap means the key signature has ended)
+        if x - last_x > 2.6 * d {
+            break;
+        }
+        used[i] = true;
+        used[j] = true;
+        out.extend([i, j]);
+        n += 1;
+        last_x = x;
+        if first.is_none() {
+            first = Some((a.cy() + mine[j].cy()) / 2.0);
+        }
+    }
+    (out, n, first)
+}
+
 /// The symbols on one staff, left to right, and any key signature at its start.
 /// The key signature: what's between the clef and the first note (stopping at a time
 /// signature, the shape that fills the staff top to bottom), each accidental-sized shape counted
 /// (run-together ones split by their uprights), sharps told from flats by their uprights: two to
 /// a sharp, one to a flat. Sharps count up, flats down; None when the zone is empty.
-fn key_signature(st: &Staff, mine: &[&Comp], clef_end: i32, first_head: i32) -> Option<i32> {
+fn key_signature(st: &Staff, mine: &[&Comp], clef_end: i32, first_head: i32, bare: (i32, Option<f32>)) -> Option<i32> {
     let d = st.d;
     let (top, bot) = (st.lines[0], st.lines[4]);
     let mut end = first_head.min(clef_end + (9.0 * d) as i32);
@@ -473,7 +514,8 @@ fn key_signature(st: &Staff, mine: &[&Comp], clef_end: i32, first_head: i32) -> 
             continue;
         }
         let ups = stems(c, 1.4 * d, 0.45 * d).len() as i32;
-        if ups == 0 {
+        // (a sharp that's lost its uprights still reads as one next to bare sharps)
+        if ups == 0 && !(bare.0 > 0 && matches!(accidental(c, d), Some(Acc::Natural | Acc::Sharp))) {
             continue;
         }
         if first.is_none() {
@@ -483,9 +525,14 @@ fn key_signature(st: &Staff, mine: &[&Comp], clef_end: i32, first_head: i32) -> 
         let n = ((w / (1.05 * d)).round() as i32).max(1);
         let per = ups as f32 / n as f32;
         match accidental(c, d) {
-            Some(Acc::Sharp) if n == 1 => sharps += 1,
+            Some(Acc::Sharp) if n == 1 || ups == 0 => sharps += 1,
             Some(Acc::Flat) if n == 1 => flats += 1,
-            Some(Acc::Natural) if n == 1 => {}
+            // (a key signature has no naturals: beside bare sharps, a sharp missing a stroke)
+            Some(Acc::Natural) if n == 1 || ups == 0 => {
+                if bare.0 > 0 {
+                    sharps += 1;
+                }
+            }
             _ => {
                 if per >= 1.5 {
                     sharps += (ups + 1) / 2;
@@ -496,7 +543,30 @@ fn key_signature(st: &Staff, mine: &[&Comp], clef_end: i32, first_head: i32) -> 
         }
     }
     if std::env::var_os("STAFF_NOTES").is_some() {
-        eprintln!("key zone {clef_end}..{end} at staff {:.0}: {sharps} sharps, {flats} flats", top);
+        eprintln!("key zone {clef_end}..{end} (first head {first_head}) at staff {:.0} d {d:.1}: {sharps} sharps, {flats} flats", top);
+        if std::env::var_os("KEY_DEBUG").is_some() {
+            for c in mine.iter().filter(|c| c.x1 > clef_end - (5.0 * d) as i32 && c.x0 < clef_end + (10.0 * d) as i32) {
+                eprintln!("   comp x {}..{} y {}..{} ({:.1}d x {:.1}d) ups {} acc {:?}", c.x0, c.x1, c.y0, c.y1, c.w() as f32 / d, c.h() as f32 / d, stems(c, 1.4 * d, 0.45 * d).len(), accidental(c, d));
+            }
+        }
+    }
+    // the bare sharps (see bare_sharps); and, when they start at C♯ (the 2nd sharp) with nothing
+    // counted before them, the F♯ is welded onto the clef, which is then too wide for a clef alone
+    if bare.0 > 0 {
+        let clef_w = mine.iter().filter(|c| c.x1 == clef_end).map(|c| c.w() as f32 / d).fold(0.0, f32::max);
+        let c_sharp = bare.1.is_some_and(|m| (1.1..=2.3).contains(&((m - top) / d)));
+        let welded = c_sharp && sharps == 0 && clef_w >= 2.9;
+        if std::env::var_os("STAFF_NOTES").is_some() {
+            eprintln!("  bare sharps {} (first at {:.1} spaces), clef {clef_w:.1} wide{}", bare.0, bare.1.map_or(0.0, |m| (m - top) / d), if welded { ": F♯ welded on" } else { "" });
+        }
+        if c_sharp && sharps == 0 && !welded {
+            // (C♯ can't come first: not a key signature after all)
+        } else {
+            sharps += bare.0 + welded as i32;
+            if first.is_none() || welded {
+                first = Some((clef_end, top));
+            }
+        }
     }
     // (a key signature starts in its place: the first sharp is F♯, on the top line; the first
     // flat is B♭, its middle a little above the middle line. Anything else isn't one: a time
@@ -551,7 +621,14 @@ fn read_staff(st: &Staff, comps: &[Comp]) -> (Vec<Sym>, i32) {
     let mut bars: Vec<f32> = Vec::new();
     let mut rests: Vec<(f32, u32)> = Vec::new();
     let mut merged_sharps = 0;
+    let (bare_idx, bare_n, bare_first) = bare_sharps(&mine, clef_end, top, bot, d);
+    for i in bare_idx {
+        used[i] = true;
+    }
     for (ci, c) in mine.iter().enumerate() {
+        if used[ci] {
+            continue;
+        }
         if c.x1 <= clef_end {
             used[ci] = true;
             continue;
@@ -561,10 +638,36 @@ fn read_staff(st: &Staff, comps: &[Comp]) -> (Vec<Sym>, i32) {
         // (its width from the columns that run most of its height: bits of staff line can
         // cling to it on a photo)
         let core = || (c.x0..=c.x1).filter(|&x| (c.y0..=c.y1).filter(|&y| at(c, x, y)).count() as f32 >= 0.6 * h).count() as f32;
-        if w <= 1.0 * d && (c.y0 as f32 - top).abs() < 0.5 * d && (c.y1 as f32 - bot).abs() < 0.5 * d && core() <= 0.6 * d && core() >= 1.0 {
+        // (on a skewed photo it leans: then no one column runs its height, but every row of it
+        // is a thin stroke)
+        let leaning = || {
+            let mut thin = 0;
+            let mut xs = Vec::new();
+            for y in c.y0..=c.y1 {
+                let row: Vec<i32> = (c.x0..=c.x1).filter(|x| at(c, *x, y)).collect();
+                if let (Some(a), Some(b)) = (row.first(), row.last()) {
+                    if ((b - a + 1) as f32) <= 0.5 * d {
+                        thin += 1;
+                        xs.push((a + b) as f32 / 2.0);
+                    }
+                }
+            }
+            // (thin nearly all the way, and running in one direction: not a stem with its head)
+            let steady = xs.windows(2).all(|p| (p[1] - p[0]).abs() <= (0.15 * d).max(2.0));
+            thin as f32 >= 0.9 * h && steady
+        };
+        let straight = w <= 1.0 * d && core() <= 0.6 * d && core() >= 1.0;
+        let aligned = (c.y0 as f32 - top).abs() < 0.5 * d && (c.y1 as f32 - bot).abs() < 0.5 * d;
+        if std::env::var_os("BAR_DEBUG").is_some() && aligned && !straight && w <= 1.7 * d && leaning() {
+            eprintln!("  LEANING bar at x {} y {} ({:.1}x{:.1}d)", c.x0, c.y0, w / d, h / d);
+        }
+        if aligned && (straight || (w <= 1.7 * d && leaning())) {
             bars.push(c.cx());
             used[ci] = true;
             continue;
+        }
+        if std::env::var_os("BAR_DEBUG").is_some() && w <= 1.6 * d && h >= 2.8 * d {
+            eprintln!("  tall thin x{} y {:.1}..{:.1} spaces from top, {:.1}x{:.1}, core {:.1}", c.x0, (c.y0 as f32 - top) / d, (c.y1 as f32 - top) / d, w / d, h / d, core() / d);
         }
         // the time signature: near the start, its digits fill the staff from the top line to
         // the bottom (one blob or two stacked), and they're solid (a note is mostly stem)
@@ -699,7 +802,7 @@ fn read_staff(st: &Staff, comps: &[Comp]) -> (Vec<Sym>, i32) {
     heads.sort_by(|a, b| a.x.total_cmp(&b.x));
     // accidentals and dots, by where they sit against the heads
     let first_head = heads.first().map(|h| h.x0).unwrap_or(st.x1);
-    let zone_key = key_signature(st, &mine, clef_end, first_head);
+    let zone_key = key_signature(st, &mine, clef_end, first_head, (bare_n, bare_first));
     let mut key = merged_sharps;
     let mut accs: Vec<(usize, Acc)> = Vec::new();
     let mut dotted = vec![false; heads.len()];
@@ -1483,7 +1586,11 @@ pub fn to_abc(s: &Score, title: &str) -> String {
     for l in &lens {
         *counts.entry(*l).or_default() += 1;
     }
-    let bar = counts.into_iter().max_by_key(|(l, n)| (*n, *l)).map(|(l, _)| l).unwrap_or(16);
+    let mode = counts.iter().max_by_key(|(l, n)| (**n, **l)).map(|(l, _)| *l).unwrap_or(16);
+    // (a photo's misread note or two puts many bars a little out: the bar is the length of a
+    // real metre's bar that most of them are, or are within a 16th of)
+    let near = |c: u32| -> usize { lens.iter().map(|l| if *l == c { 2 } else if l.abs_diff(c) == 1 { 1 } else { 0 }).sum() };
+    let bar = [6u32, 8, 12, 16, 18, 24].into_iter().map(|c| (near(c), c)).filter(|x| x.0 > 0).max_by_key(|x| (x.0, x.1 == mode, x.1)).map(|x| x.1).unwrap_or(mode);
     let meter = match bar {
         16 => "4/4",
         12 => "3/4",
@@ -1510,6 +1617,9 @@ pub fn to_abc(s: &Score, title: &str) -> String {
         _ => None,
     };
     if std::env::var_os("STAFF_NOTES").is_some() {
+        let mut h: Vec<(u32, usize)> = lens.iter().fold(std::collections::BTreeMap::new(), |mut m, l| { *m.entry(*l).or_insert(0) += 1; m }).into_iter().collect();
+        h.sort_by_key(|x| std::cmp::Reverse(x.1));
+        eprintln!("bar lengths (16ths, count): {:?}", &h[..h.len().min(8)]);
         eprintln!("metre: printed {:?}, bars {bar} (16ths) -> {printed:?}", s.metre);
     }
     let meter = printed.as_deref().unwrap_or(meter);
