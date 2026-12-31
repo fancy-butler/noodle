@@ -38,18 +38,19 @@ Ideas from Furnace and the SID tracker view:
 ## Tunes and sessions (carried over)
 
 - Match the session's YouTube playlist to tunes (needs the playlist page text pasted in).
-- Chordonomicon for pop-song chords.
+- Chordonomicon for pop-song chords. NEEDS STANLEY: the dataset has no titles or artists, only Spotify IDs (so: paste a Spotify link, get its chords; or the commonest progressions by genre and decade). Hugging Face is blocked from the sandbox: allow huggingface.co, or attach the first few hundred lines of chordonomicon.csv, so the parser's built on the real columns.
 
 ## Sheet-music scanner (carried over)
 
 - Missed barlines: leaning ones fixed in 0.149.0 (metre 12 → 15 of 21 photos). Still missed: p06 (barlines broken by the photo), p07 (6/8 read as 8/8).
 - Sharps fused to the clef: one welded sharp, and sharps whose uprights the photo lost, fixed in 0.149.0 (keys 12 → 14 of 21). Still missed: p03 (both sharps welded on), p06, and flats on p05 / p13 / w02 / w07.
 - Notes on badly curved photos (p13 reads few of its notes).
-- Noodle's own scanner without Google Play services.
+- Noodle's own scanner without Google Play services: 0.152.0 adds the switch (camera + Noodle's corner screen, nothing through Google) and a tune's pages one after another. Still to do: a live viewfinder that finds the page and takes it when steady, like Google's (needs testing on a phone).
 
 
 ## Done
 
+- 0.152.0: Noodle's own scanner (a switch beside 📸 Scan a page: the camera and Noodle's corner screen, not Google's), and + Next page for a tune over several pages, read together as one
 - 0.151.0: on the phone, ↗ beside a device's name opens it on a page of its own (← Rack goes back); the ↗ moved beside the name on desktop too
 - 0.150.0: tracker panels move by dragging their title bar: drop on the left, right, top or bottom of the window, or anywhere else to float; × hides one
 - 0.149.0: the scanner reads leaning barlines on skewed photos, a sharp welded onto the clef, and sharps whose thin strokes the photo lost; the metre from real metres' bar lengths (21 real photos: keys 12 → 14, metres 12 → 15)

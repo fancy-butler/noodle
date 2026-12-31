@@ -13,6 +13,8 @@ pub(super) struct JpReader {
     pub pages: Vec<egui::TextureHandle>,
     page: usize,
     pub note: Option<String>,
+    /// pages straightened so far, for a tune over several pages (read together)
+    pub queue: Vec<image::GrayImage>,
     /// a photo being straightened before it's read
     crop: Option<Crop>,
 }
@@ -66,6 +68,10 @@ impl App {
                 crate::pick::camera();
                 self.notice("Opening the camera…".into(), YOURS, 3.0);
             }
+            if crate::platform::HAS_CAMERA {
+                ui.checkbox(&mut self.s.own_scanner, RichText::new("Noodle's own scanner").size(12.0)).on_hover_text("Scan with the camera and Noodle's corner screen, not Google's document scanner: nothing goes through Google, and you can take a tune's pages one after another");
+            }
+            crate::platform::OWN_SCANNER.store(self.s.own_scanner, std::sync::atomic::Ordering::Relaxed);
             if let Some(f) = crate::pick::take(crate::pick::Kind::JianpuPage).and_then(|v| v.into_iter().next()) {
                 self.jp_page_in(f, ui.ctx());
             }
@@ -165,17 +171,27 @@ impl App {
     /// The photo with the page's four corners to drag into place; then flatten, even the light, read.
     fn jp_crop(&mut self, ui: &mut egui::Ui) {
         let mut read: Option<image::GrayImage> = None;
+        let mut next: Option<image::GrayImage> = None;
         let mut cancel = false;
         let mut redo = false;
         let mut turn = false;
         let ctx = ui.ctx().clone();
-        let Some(c) = self.jpr.crop.as_mut() else { return };
+        if self.jpr.crop.is_none() {
+            return;
+        }
         ui.add_space(4.0);
         ui.label(RichText::new("Drag the four corners onto the page's corners, then Straighten & read.").size(14.0).strong());
+        if !self.jpr.queue.is_empty() {
+            ui.label(RichText::new(format!("Page {} of the tune ({} straightened already: read together)", self.jpr.queue.len() + 1, self.jpr.queue.len())).size(12.5).color(LIVE));
+        }
+        let Some(c) = self.jpr.crop.as_mut() else { return };
         ui.horizontal_wrapped(|ui| {
             let b = |s: &str| egui::Button::new(RichText::new(s).size(15.0)).min_size(Vec2::new(0.0, 36.0));
             if ui.add(egui::Button::new(RichText::new("✓ Straighten & read").size(15.0).color(Color32::BLACK)).fill(YOURS).min_size(Vec2::new(0.0, 36.0))).on_hover_text("Straighten the photo to these corners and read the notes").clicked() {
                 read = Some(crate::scan::straighten(&c.img, &c.corners, c.contrast));
+            }
+            if crate::platform::HAS_CAMERA && ui.add(b("+ Next page")).on_hover_text("Straighten this page and take the next one: the pages are read together as one tune").clicked() {
+                next = Some(crate::scan::straighten(&c.img, &c.corners, c.contrast));
             }
             if ui.add(b("↻ Turn")).on_hover_text("A quarter turn clockwise").clicked() {
                 turn = true;
@@ -233,9 +249,19 @@ impl App {
             p.circle_stroke(*q, grab * 0.5, Stroke::new(3.0_f32, if on { GOOD } else { YOURS }));
             p.circle_filled(*q, 3.0, YOURS);
         }
+        if let Some(flat) = next {
+            self.jpr.queue.push(flat);
+            self.jpr.crop = None;
+            crate::pick::camera();
+            self.notice(format!("Page {} straightened: now the next one", self.jpr.queue.len()), YOURS, 3.0);
+            return;
+        }
         if cancel {
             self.jpr.crop = None;
+            self.jpr.queue.clear();
         } else if let Some(flat) = read {
+            // (the earlier pages first, one under the other, all the same width)
+            let flat = if self.jpr.queue.is_empty() { flat } else { stack_pages(std::mem::take(&mut self.jpr.queue), flat) };
             let name = self.jpr.crop.take().and_then(|c| c.name);
             let dir = crate::sounds::user_dir().join("scans");
             let _ = std::fs::create_dir_all(&dir);
@@ -331,4 +357,24 @@ mod tests {
         assert_eq!(j.lines().next(), Some("title=Mo Li Hua"));
         assert_eq!(title_of(&with_title(&j, "Jasmine")), "Jasmine");
     }
+}
+
+/// A tune's pages one under the other (each scaled to the first's width, a gap between), to be
+/// read as one.
+fn stack_pages(mut pages: Vec<image::GrayImage>, last: image::GrayImage) -> image::GrayImage {
+    pages.push(last);
+    let w = pages[0].width();
+    let scaled: Vec<image::GrayImage> = pages
+        .into_iter()
+        .map(|p| if p.width() == w { p } else { image::imageops::resize(&p, w, (p.height() as u64 * w as u64 / p.width().max(1) as u64) as u32, image::imageops::FilterType::Triangle) })
+        .collect();
+    let gap = w / 20;
+    let h: u32 = scaled.iter().map(|p| p.height() + gap).sum();
+    let mut out = image::GrayImage::from_pixel(w, h, image::Luma([255]));
+    let mut y = 0;
+    for p in &scaled {
+        image::imageops::replace(&mut out, p, 0, y as i64);
+        y += p.height() + gap;
+    }
+    out
 }

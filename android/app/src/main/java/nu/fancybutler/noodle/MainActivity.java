@@ -609,6 +609,13 @@ public class MainActivity extends NativeActivity {
         });
     }
 
+    /** Called from the native side: Noodle's own scanner (the camera, then Noodle's corner
+     *  screen), skipping Google's even where it's there. */
+    public void openOwnCamera(final int id) {
+        say("camera: Noodle's own scanner (request " + id + ")");
+        plainCamera(id);
+    }
+
     /** Google's document scanner, where the phone has Google Play services: its own viewfinder
      *  finds the page, captures when it's steady, flattens and cleans it. False if it can't start
      *  (then the plain camera); a failure after starting falls back too. */

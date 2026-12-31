@@ -161,10 +161,15 @@ pub fn open_picker(id: i32, exts: &[String], many: bool) -> bool {
     android::call_picker(id, &mimes, many).is_ok()
 }
 
+/// Use Noodle's own scanner (the camera, then Noodle's corner screen) even where Google's
+/// document scanner is there.
+pub static OWN_SCANNER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// The phone's camera app, saving its photo where Noodle can read it. false if there's none.
 #[cfg(target_os = "android")]
 pub fn open_camera(id: i32) -> bool {
-    let r = android::call_int("openCamera", id);
+    let own = OWN_SCANNER.load(std::sync::atomic::Ordering::Relaxed);
+    let r = android::call_int(if own { "openOwnCamera" } else { "openCamera" }, id);
     log_line(format!("rust: openCamera → {r:?}"));
     r.is_ok()
 }

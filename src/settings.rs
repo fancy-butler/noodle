@@ -152,6 +152,8 @@ pub struct Settings {
     pub pocket_tab: u8,
     /// on the phone, a rack device opened on a page of its own (255: none)
     pub pocket_solo: u8,
+    /// scan pages with Noodle's own scanner, not Google's
+    pub own_scanner: bool,
     #[serde(default = "pocket_base")]
     pub pocket_base: u8,
     #[serde(default = "one")]
@@ -669,6 +671,7 @@ impl Default for Settings {
             pocket: 0,
             pocket_tab: 0,
             pocket_solo: 255,
+            own_scanner: false,
             pocket_base: pocket_base(),
             pocket_rows: 1,
             pads_strum: 0,
