@@ -14,7 +14,7 @@ Rules that don't change: no paywalls, no ads, no accounts; features on the phone
 ## Tracker, after Furnace (github.com/tildearrow/furnace, GPL — fits Noodle's GPL-3.0)
 
 Ideas from Furnace and the SID tracker view:
-- a **dockable layout** (done in 0.148.0: ▦ Layout in the tracker's window: orders, macros, generator and piano each top / left / right / bottom / floating / hidden). Still to do: dragging a panel by its title to dock it, instead of picking from the menu
+- a **dockable layout** (done in 0.148.0: ▦ Layout in the tracker's window: orders, macros, generator and piano each top / left / right / bottom / floating / hidden). Dragging a panel by its title to dock it: done in 0.150.0.
 
 
 ## Learn modes
@@ -50,6 +50,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.150.0: tracker panels move by dragging their title bar: drop on the left, right, top or bottom of the window, or anywhere else to float; × hides one
 - 0.149.0: the scanner reads leaning barlines on skewed photos, a sharp welded onto the clef, and sharps whose thin strokes the photo lost; the metre from real metres' bar lengths (21 real photos: keys 12 → 14, metres 12 → 15)
 - 0.148.0: the tracker's window in panels, as in Furnace: the pattern in the middle; orders, macros, generator and piano each left, right, top, bottom, floating or hidden (▦ Layout), panels sized by dragging their edges
 - 0.147.0: controller drawings of the Arturia MiniLab 3 (taught already, from its factory messages), the M-Vave Chocolate and the Traktor Kontrol S4; crossfaders, footswitches and jog wheels; 💾 Save / 📂 Open layouts as files to share

@@ -39,6 +39,10 @@ pub(super) struct TrkUi {
     pub hide: u8,
     /// drawing the panels of the tracker's own window
     pub docked: bool,
+    /// a panel being dragged to dock it elsewhere
+    pub drag: Option<usize>,
+    /// where a panel dropped to float goes
+    float_at: [Option<Pos2>; 4],
     pub focus: bool,
     /// cursor: row, channel, column (0 note, 1 volume, 2 effect, 3 parameter)
     row: usize,
@@ -721,7 +725,7 @@ impl App {
             2 => s.trk.gen_open,
             _ => true,
         };
-        let parts_at = |place: u8, s: &Self| -> u8 { (0..4).filter(|i| dock[*i] == place && shown(*i, s)).map(|i| DOCK_PARTS[i]).fold(0, |a, b| a | b) };
+        let at = |place: u8, s: &Self| -> Vec<usize> { (0..4).filter(|i| dock[*i] == place && shown(*i, s)).collect() };
         let all = P_TOP | P_ORDERS | P_OPTS | P_GEN | P_MACROS | P_GRID | P_PIANO;
         self.trk.docked = true;
         // along the top: the transport and the options
@@ -730,42 +734,109 @@ impl App {
             self.tracker_body(ui, true);
         });
         for (place, side) in [(1u8, egui::panel::Side::Left), (2, egui::panel::Side::Right)] {
-            let parts = parts_at(place, self);
-            if parts != 0 {
+            let here = at(place, self);
+            if !here.is_empty() {
                 egui::SidePanel::new(side, egui::Id::new(("trk_side", place))).resizable(true).default_width(if place == 1 { 330.0 } else { 380.0 }).frame(fill).show(ctx, |ui| {
-                    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-                        self.trk.hide = all & !parts;
-                        self.tracker_body(ui, true);
+                    egui::ScrollArea::both().auto_shrink([false, false]).scroll_source(egui::scroll_area::ScrollSource { drag: false, ..egui::scroll_area::ScrollSource::ALL }).show(ui, |ui| {
+                        for i in here {
+                            self.trk_panel(ui, i, all);
+                        }
                     });
                 });
             }
         }
-        let parts = parts_at(3, self);
-        if parts != 0 {
+        let here = at(3, self);
+        if !here.is_empty() {
             egui::TopBottomPanel::bottom("trk_bottom").resizable(true).frame(fill).show(ctx, |ui| {
-                egui::ScrollArea::both().auto_shrink([false, true]).show(ui, |ui| {
-                    self.trk.hide = all & !parts;
-                    self.tracker_body(ui, true);
+                egui::ScrollArea::both().auto_shrink([false, true]).scroll_source(egui::scroll_area::ScrollSource { drag: false, ..egui::scroll_area::ScrollSource::ALL }).show(ui, |ui| {
+                    for i in here {
+                        self.trk_panel(ui, i, all);
+                    }
                 });
             });
         }
-        for i in 0..4 {
-            if dock[i] == 4 && shown(i, self) {
-                egui::Window::new(DOCK_NAMES[i]).id(egui::Id::new(("trk_float", i))).default_width(420.0).show(ctx, |ui| {
-                    self.trk.hide = all & !DOCK_PARTS[i];
-                    self.tracker_body(ui, true);
-                });
+        for i in at(4, self) {
+            let mut w = egui::Window::new(DOCK_NAMES[i]).id(egui::Id::new(("trk_float", i))).default_width(420.0).title_bar(false);
+            if let Some(p) = self.trk.float_at[i].take() {
+                w = w.current_pos(p);
             }
+            w.show(ctx, |ui| {
+                self.trk_panel(ui, i, all);
+            });
         }
-        // the pattern, with anything left "in line" above it
+        // the pattern, with anything put "top" above it
+        let top_parts = at(0, self);
         egui::CentralPanel::default().frame(fill).show(ctx, |ui| {
+            for i in top_parts {
+                self.trk_panel(ui, i, all);
+            }
             egui::ScrollArea::horizontal().show(ui, |ui| {
-                self.trk.hide = all & !(P_GRID | parts_at(0, self));
+                self.trk.hide = all & !P_GRID;
                 self.tracker_body(ui, true);
             });
         });
         self.trk.hide = 0;
         self.trk.docked = false;
+        self.trk_drop_zones(ctx);
+    }
+
+    /// One movable panel: its title bar (drag it to dock it elsewhere; × hides it), then it.
+    fn trk_panel(&mut self, ui: &mut egui::Ui, i: usize, all: u8) {
+        ui.horizontal(|ui| {
+            let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width() - 24.0, 18.0), Sense::drag());
+            let dragging = self.trk.drag == Some(i);
+            ui.painter().rect_filled(r, 3.0, if dragging || resp.hovered() { LIVE.gamma_multiply(0.35) } else { Color32::from_white_alpha(10) });
+            ui.painter().text(r.left_center() + Vec2::new(6.0, 0.0), Align2::LEFT_CENTER, format!("⠿ {}", DOCK_NAMES[i]), FontId::proportional(12.0), text_dim());
+            let resp = resp.on_hover_text("Drag to move this panel: drop it on the left, right, top or bottom of the window, or anywhere else to float it");
+            if resp.drag_started() || (resp.dragged() && self.trk.drag.is_none()) {
+                self.trk.drag = Some(i);
+            }
+            if resp.hovered() || dragging {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+            }
+            if ui.small_button("×").on_hover_text("Hide this panel (▦ Layout brings it back)").clicked() {
+                match i {
+                    1 => self.trk.macro_open = false,
+                    2 => self.trk.gen_open = false,
+                    _ => self.s.trk_dock[i] = 5,
+                }
+            }
+        });
+        self.trk.hide = all & !DOCK_PARTS[i];
+        self.tracker_body(ui, true);
+        ui.add_space(6.0);
+    }
+
+    /// While a panel's being dragged: where it can go, lit as the pointer's over it; let go to
+    /// put it there.
+    fn trk_drop_zones(&mut self, ctx: &egui::Context) {
+        let Some(i) = self.trk.drag else { return };
+        let screen = ctx.content_rect();
+        let Some(pos) = ctx.pointer_latest_pos() else { return };
+        let edge = (screen.width().min(screen.height()) * 0.18).clamp(70.0, 180.0);
+        let zones = [
+            (1u8, Rect::from_min_max(screen.min, Pos2::new(screen.left() + edge, screen.bottom())), "Left"),
+            (2, Rect::from_min_max(Pos2::new(screen.right() - edge, screen.top()), screen.max), "Right"),
+            (0, Rect::from_min_max(Pos2::new(screen.left() + edge, screen.top()), Pos2::new(screen.right() - edge, screen.top() + edge)), "Top"),
+            (3, Rect::from_min_max(Pos2::new(screen.left() + edge, screen.bottom() - edge), Pos2::new(screen.right() - edge, screen.bottom())), "Bottom"),
+        ];
+        let over = zones.iter().find(|z| z.1.contains(pos)).map(|z| z.0);
+        let pa = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("trk_drop")));
+        for (pl, r, name) in zones {
+            let on = over == Some(pl);
+            pa.rect_filled(r.shrink(6.0), 8.0, LIVE.gamma_multiply(if on { 0.35 } else { 0.1 }));
+            pa.text(r.center(), Align2::CENTER_CENTER, name, FontId::proportional(16.0), if on { Color32::WHITE } else { text_dim() });
+        }
+        pa.text(pos + Vec2::new(14.0, 14.0), Align2::LEFT_TOP, format!("{}{}", DOCK_NAMES[i], if over.is_none() { " (float)" } else { "" }), FontId::proportional(13.0), Color32::WHITE);
+        if ctx.input(|inp| inp.pointer.any_released()) {
+            self.s.trk_dock[i] = over.unwrap_or(4);
+            if over.is_none() {
+                // (the floating window where it was dropped)
+                self.trk.float_at[i] = Some(pos - Vec2::new(20.0, 10.0));
+            }
+            self.trk.drag = None;
+        }
+        ctx.request_repaint();
     }
 
     /// ▦ Layout: where each panel of the tracker's window goes.
