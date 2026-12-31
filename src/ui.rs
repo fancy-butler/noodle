@@ -1098,14 +1098,15 @@ fn rack_unit<R>(ui: &mut egui::Ui, title: &str, height: f32, add: impl FnOnce(&m
     let led = Pos2::new(rect.left() + ear + 14.0, rect.top() + 14.0);
     p.circle_filled(led, 6.0, col.gamma_multiply(0.25));
     p.circle_filled(led, 3.5, col);
-    p.text(Pos2::new(led.x + 12.0, led.y), Align2::LEFT_CENTER, format!("{} {title}", if folded { "▸" } else { "▾" }), FontId::monospace(13.0), ink);
+    let title_r = p.text(Pos2::new(led.x + 12.0, led.y), Align2::LEFT_CENTER, format!("{} {title}", if folded { "▸" } else { "▾" }), FontId::monospace(13.0), ink);
     p.text(Pos2::new(rect.right() - ear - 12.0, led.y), Align2::RIGHT_CENTER, "NOODLE", FontId::monospace(10.0), ink.gamma_multiply(0.55));
     // ↗: this device in a window of its own (beside Noodle, or on another screen)
     if let Some(dev) = POP_DEV.with(|d| d.get()) {
         POP_NAMES.with(|n| n.borrow_mut().insert(dev, title.to_string()));
         if !POP_IN_WINDOW.with(|w| w.get()) && dev != 9 {
-            let r = Rect::from_center_size(Pos2::new(rect.right() - ear - 84.0, led.y), Vec2::new(22.0, 18.0));
-            let resp = ui.interact(r, fid.with("pop"), Sense::click()).on_hover_text("Pop out: this device in a window of its own (close the window to put it back)");
+            // (beside its name, where it's on screen even when the faceplate is wider than a phone)
+            let r = Rect::from_center_size(Pos2::new(title_r.right() + 18.0, led.y), Vec2::new(24.0, 20.0));
+            let resp = ui.interact(r, fid.with("pop"), Sense::click()).on_hover_text("Pop out: this device in a window of its own (close the window to put it back); on a phone, on a page of its own");
             let c = if resp.hovered() { ink } else { ink.gamma_multiply(0.6) };
             ui.painter().text(r.center(), Align2::CENTER_CENTER, "↗", FontId::proportional(15.0), c);
             if resp.clicked() {
@@ -1113,7 +1114,7 @@ fn rack_unit<R>(ui: &mut egui::Ui, title: &str, height: f32, add: impl FnOnce(&m
             }
         }
     }
-    let hit = Rect::from_min_size(Pos2::new(led.x - 8.0, rect.top() + 4.0), Vec2::new(180.0, 20.0));
+    let hit = Rect::from_min_max(Pos2::new(led.x - 8.0, rect.top() + 4.0), Pos2::new(title_r.right() + 4.0, rect.top() + 24.0));
     if ui.interact(hit, fid.with("hit"), Sense::click()).on_hover_text(if folded { "Unfold" } else { "Fold down to a 1U strip" }).clicked() {
         ui.ctx().data_mut(|d| d.insert_temp(fid, !folded));
     }

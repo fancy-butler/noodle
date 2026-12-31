@@ -92,7 +92,14 @@ impl App {
         self.rack_device_draw(ui, id);
         POP_DEV.with(|d| d.set(prev));
         if let Some(r) = POP_REQ.with(|q| q.take()) {
-            if r == 7 {
+            if self.pocket_now {
+                // on the phone: the tracker has its own tab; anything else gets a page of its own
+                if r == 7 {
+                    self.s.pocket_tab = 14;
+                } else {
+                    self.s.pocket_solo = r;
+                }
+            } else if r == 7 {
                 self.s.trk_window = true;
             } else if !self.s.popped.contains(&r) {
                 self.s.popped.push(r);
@@ -137,7 +144,7 @@ impl App {
         }
     }
 
-    fn rack_device_draw(&mut self, ui: &mut egui::Ui, id: u8) {
+    pub(super) fn rack_device_draw(&mut self, ui: &mut egui::Ui, id: u8) {
         match id {
             9 => self.synth_device(ui),
             0 => self.fx_card(ui),

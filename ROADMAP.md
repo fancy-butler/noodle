@@ -9,7 +9,7 @@ Rules that don't change: no paywalls, no ads, no accounts; features on the phone
 
 ## Standalone modes
 
-- **Breakaway modules.** Any Synth-rack module can pop out into its own full window/screen (and its own phone tab). The **tracker** does (0.135.0), and every other rack device since 0.144.0 (↗ on its faceplate). Still to do: own phone tabs for the ones that haven't one. The rack stays for people who like everything at once; a module that's broken away isn't drawn in the rack.
+- **Breakaway modules.** Any Synth-rack module can pop out into its own full window/screen (and its own phone tab). The **tracker** does (0.135.0), and every other rack device since 0.144.0 (↗ on its faceplate). On the phone, ↗ opens a device on a page of its own (0.151.0). The rack stays for people who like everything at once; a module that's broken away isn't drawn in the rack.
 
 ## Tracker, after Furnace (github.com/tildearrow/furnace, GPL — fits Noodle's GPL-3.0)
 
@@ -50,6 +50,7 @@ Ideas from Furnace and the SID tracker view:
 
 ## Done
 
+- 0.151.0: on the phone, ↗ beside a device's name opens it on a page of its own (← Rack goes back); the ↗ moved beside the name on desktop too
 - 0.150.0: tracker panels move by dragging their title bar: drop on the left, right, top or bottom of the window, or anywhere else to float; × hides one
 - 0.149.0: the scanner reads leaning barlines on skewed photos, a sharp welded onto the clef, and sharps whose thin strokes the photo lost; the metre from real metres' bar lengths (21 real photos: keys 12 → 14, metres 12 → 15)
 - 0.148.0: the tracker's window in panels, as in Furnace: the pattern in the middle; orders, macros, generator and piano each left, right, top, bottom, floating or hidden (▦ Layout), panels sized by dragging their edges

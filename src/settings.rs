@@ -150,6 +150,8 @@ pub struct Settings {
     /// keyboard's lowest note, one or two rows; pads' broken chords (ms between notes, 0 = off)
     pub pocket: u8,
     pub pocket_tab: u8,
+    /// on the phone, a rack device opened on a page of its own (255: none)
+    pub pocket_solo: u8,
     #[serde(default = "pocket_base")]
     pub pocket_base: u8,
     #[serde(default = "one")]
@@ -666,6 +668,7 @@ impl Default for Settings {
             show_live: false,
             pocket: 0,
             pocket_tab: 0,
+            pocket_solo: 255,
             pocket_base: pocket_base(),
             pocket_rows: 1,
             pads_strum: 0,

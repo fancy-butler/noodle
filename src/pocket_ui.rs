@@ -1186,6 +1186,31 @@ impl App {
     /// Phone mode's Synth tab: the four knobs and the synth on top, then the devices you've put
     /// in (chips to add or take them out), one above the other, scrolling.
     pub(super) fn pocket_synth(&mut self, ui: &mut egui::Ui) {
+        // a device opened on a page of its own (↗ on its faceplate)
+        if self.s.pocket_solo != 255 {
+            let id = self.s.pocket_solo;
+            let mut back = false;
+            ui.horizontal(|ui| {
+                back = ui.add(egui::Button::new(RichText::new("← Rack").size(15.0)).min_size(Vec2::new(0.0, 36.0))).on_hover_text("Back to all the devices").clicked();
+                let name = POP_NAMES.with(|n| n.borrow().get(&id).cloned()).unwrap_or_default();
+                let title: String = name.split_whitespace().map(|w| { let mut c = w.chars(); c.next().map(|f| f.to_string() + &c.as_str().to_lowercase()).unwrap_or_default() }).collect::<Vec<_>>().join(" ");
+                ui.label(RichText::new(title).size(17.0).strong());
+            });
+            ui.add_space(4.0);
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                let was = RACK.with(|r| r.replace(true));
+                POP_IN_WINDOW.with(|w| w.set(true));
+                let prev = POP_DEV.with(|d| d.replace(Some(id)));
+                self.rack_device_draw(ui, id);
+                POP_DEV.with(|d| d.set(prev));
+                POP_IN_WINDOW.with(|w| w.set(false));
+                RACK.with(|r| r.set(was));
+            });
+            if back {
+                self.s.pocket_solo = 255;
+            }
+            return;
+        }
         // which devices are in (the same switches as the desktop's Panels menu)
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Add:").size(13.0).color(text_dim()));
